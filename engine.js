@@ -2145,8 +2145,8 @@ function apply3DLightingSettings() {
   const sys = systemsData[currentSystemId];
   if (!sys) return;
 
-  if (ambientLight3D) ambientLight3D.intensity = realisticLighting ? 0.04 : 0.9;
-  if (dirLight3D) dirLight3D.intensity = realisticLighting ? 0.0 : 0.5;
+  if (ambientLight3D) ambientLight3D.intensity = realisticLighting ? 0.15 : 1.35;
+  if (dirLight3D) dirLight3D.intensity = realisticLighting ? 0.0 : 0.65;
   if (starLight3D) {
     starLight3D.color.setHex(0xffffff);
     starLight3D.intensity = realisticLighting ? 2.4 : 1.5;
@@ -2154,8 +2154,8 @@ function apply3DLightingSettings() {
   if (starGlowMesh3D) starGlowMesh3D.visible = true;
   planetMeshes3D.forEach(item => {
     if (item.mesh && item.mesh.material) {
-      item.mesh.material.roughness = realisticLighting ? 0.85 : 0.55;
-      item.mesh.material.metalness = realisticLighting ? 0.03 : 0.08;
+      item.mesh.material.roughness = realisticLighting ? 0.85 : 0.65;
+      item.mesh.material.metalness = realisticLighting ? 0.03 : 0.05;
       item.mesh.material.needsUpdate = true;
     }
   });
@@ -3274,7 +3274,12 @@ function init3D() {
   camera3D = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.0001, 320000);
   camera3D.position.set(0, 450, 650);
 
-  renderer3D = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+  renderer3D = new THREE.WebGLRenderer({
+    antialias: true,
+    alpha: false,
+    logarithmicDepthBuffer: true,
+    powerPreference: "high-performance"
+  });
   renderer3D.setClearColor(showStarfield ? 0x010206 : 0x000000, 1);
   renderer3D.setSize(window.innerWidth, window.innerHeight);
   renderer3D.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -3294,10 +3299,10 @@ function init3D() {
 
   init3DStars();
 
-  ambientLight3D = new THREE.AmbientLight(0xffffff, 0.9);
+  ambientLight3D = new THREE.AmbientLight(0xffffff, 1.35);
   scene3D.add(ambientLight3D);
 
-  dirLight3D = new THREE.DirectionalLight(0xffffff, 0.5);
+  dirLight3D = new THREE.DirectionalLight(0xffffff, 0.65);
   dirLight3D.position.set(0, 500, 0);
   scene3D.add(dirLight3D);
 
@@ -3573,8 +3578,8 @@ function build3DScene() {
       bumpMap: surfaceTex,
       bumpScale: isFluidEnvelope ? 0.002 : 0.025,
       color: 0xffffff,
-      roughness: realisticLighting ? 0.85 : 0.55,
-      metalness: realisticLighting ? 0.03 : 0.08
+      roughness: realisticLighting ? 0.85 : 0.65,
+      metalness: realisticLighting ? 0.03 : 0.05
     });
     const planetMesh = new THREE.Mesh(planetGeo, planetMat);
     planetMesh.userData = { data: p, type: "planet" };
@@ -4316,14 +4321,14 @@ function setupEventListeners() {
     customForm.addEventListener("submit", handleSaveCustomSystem);
   }
 
-  // System Search Input & Clear Button
+  // Search Input
   const searchInput = document.getElementById("system-search-input");
   const clearSearchBtn = document.getElementById("btn-clear-search");
   if (searchInput && searchInput.dataset.boundSearch !== "1") {
     searchInput.dataset.boundSearch = "1";
     searchInput.addEventListener("input", (e) => {
       systemSearchQuery = e.target.value;
-      if (clearSearchBtn) clearSearchBtn.classList.toggle("hidden", !systemSearchQuery);
+      if (clearSearchBtn) clearSearchBtn.classList.toggle("hidden", systemSearchQuery.trim() === "");
       if (typeof renderSystemList === "function") renderSystemList();
     });
   }
@@ -4334,44 +4339,16 @@ function setupEventListeners() {
     if (typeof renderSystemList === "function") renderSystemList();
   });
 
-  // Close Settings Panel when clicking outside
-  document.addEventListener("click", (e) => {
-    if (!isSettingsOpen) return;
-    const panel = document.getElementById("settings-panel");
-    const btn = document.getElementById("btn-settings-toggle");
-    if (panel && !panel.contains(e.target) && btn && !btn.contains(e.target)) {
-      toggleSettingsPanel(false);
-    }
-  });
+  // Close settings panel when clicking outside
+  if (document.body.dataset.boundOutsideSettings !== "1") {
+    document.body.dataset.boundOutsideSettings = "1";
+    document.addEventListener("click", (e) => {
+      if (!isSettingsOpen) return;
+      const panel = document.getElementById("settings-panel");
+      const btn = document.getElementById("btn-settings-toggle");
+      if (panel && !panel.contains(e.target) && btn && !btn.contains(e.target)) {
+        toggleSettingsPanel(false);
+      }
+    });
+  }
 }
-
-// --- Global Window Exports (รองรับ inline onclick ใน index.html และระบบภายนอก) ---
-window.forceDismissPreloader = forceDismissPreloader;
-window.setLanguage = setLanguage;
-window.togglePlanetStrip = togglePlanetStrip;
-window.toggleSpeedBar = toggleSpeedBar;
-window.toggleUnifiedBottomDock = toggleUnifiedBottomDock;
-window.setPresetSpeed = setPresetSpeed;
-window.toggleSettingsPanel = toggleSettingsPanel;
-window.setStarfieldMode = setStarfieldMode;
-window.setRealisticLighting = setRealisticLighting;
-window.toggleSystemSidebar = toggleSystemSidebar;
-window.selectSystem = selectSystem;
-window.deleteCustomSystem = deleteCustomSystem;
-window.switchViewMode = switchViewMode;
-window.toggleHabitableZone = toggleHabitableZone;
-window.togglePlayPause = togglePlayPause;
-window.updateSpeed = updateSpeed;
-window.toggleScaleMode = toggleScaleMode;
-window.toggleOrbits = toggleOrbits;
-window.toggleLabels = toggleLabels;
-window.resetCamera = resetCamera;
-window.showInfoDrawer = showInfoDrawer;
-window.closeInfoDrawer = closeInfoDrawer;
-window.toggleTrackObject = toggleTrackObject;
-window.toggleTrackSelected = toggleTrackSelected;
-window.stopTracking = stopTracking;
-window.openAddSystemModal = openAddSystemModal;
-window.closeAddSystemModal = closeAddSystemModal;
-window.addPlanetInputRow = addPlanetInputRow;
-window.handleSaveCustomSystem = handleSaveCustomSystem;
