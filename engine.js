@@ -177,15 +177,15 @@ function getPlanetClassificationInfo(item, type) {
     };
   }
 
-  if (comp.biome === "arid_terran") {
+  if (comp.biome === "arid_terran" || comp.biome === "mars") {
     return {
       label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
       title: isEn
-        ? (isSuperEarthSize ? "Arid Super-Earth (Rocky)" : "Arid Terrestrial World")
-        : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธแห้งแล้ง (Arid Super-Earth)" : "ดาวเคราะห์หินกึ่งแห้งแล้ง (Arid Rocky)"),
+        ? (isSuperEarthSize ? "Arid Super-Earth (Rocky)" : "Arid / Desert Rocky World")
+        : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธแห้งแล้ง (Arid Super-Earth)" : "ดาวเคราะห์หินแห้งแล้ง (Arid / Desert Rocky)"),
       sub: isEn
-        ? "Warm silicate-iron rocky terrain with sparse surface basins"
-        : "พื้นผิวหินและทะเลทรายอุดมแร่เหล็ก มีแหล่งน้ำขนาดเล็ก",
+        ? "Iron-rich rocky desert terrain with thin atmosphere"
+        : "พื้นผิวหินและทะเลทรายอุดมแร่เหล็ก บรรยากาศเบาบาง",
       icon: "fa-mountain-sun",
       badgeClass: "bg-amber-950/45 border-amber-500/40 text-amber-200",
       iconClass: "text-amber-400"
@@ -234,6 +234,21 @@ function getPlanetClassificationInfo(item, type) {
       icon: "fa-smog",
       badgeClass: "bg-yellow-950/45 border-yellow-600/40 text-yellow-200",
       iconClass: "text-yellow-400"
+    };
+  }
+
+  if (comp.biome === "cratered") {
+    return {
+      label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
+      title: isEn
+        ? (isSuperEarthSize ? "Barren Cratered Super-Earth" : (isSubEarthSize ? "Barren Sub-Earth (Mercury-like)" : "Barren Cratered Rocky World"))
+        : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธหินแห้งแล้ง (Barren Super-Earth)" : (isSubEarthSize ? "ดาวเคราะห์หินขนาดเล็กไร้บรรยากาศ (Sub-Earth)" : "ดาวเคราะห์หินแห้งแล้งมีหลุมอุกกาบาต")),
+      sub: isEn
+        ? "Airless silicate-iron rocky surface exposed to stellar radiation"
+        : "พื้นผิวหินแห้งแล้งไร้ชั้นบรรยากาศและแหล่งน้ำ (คล้ายดาวพุธ)",
+      icon: "fa-circle-dot",
+      badgeClass: "bg-stone-800/80 border-stone-600/50 text-stone-200",
+      iconClass: "text-stone-300"
     };
   }
 
@@ -982,7 +997,8 @@ function analyzePlanetComposition(p) {
     return { biome: "ice_world", tempK, densityGcm3: densityGcm3 || 3.4, waterRatio: 0.8 };
   }
 
-  if (p.habitable || (tempK >= 200 && tempK <= 360)) {
+  // Only allow liquid surface oceans & continents when the planet is actually inside the Habitable Zone (p.habitable === true)
+  if (p.habitable) {
     if (isExplicitOcean || (densityGcm3 !== null && densityGcm3 >= 2.8 && densityGcm3 < 4.3)) {
       return { biome: "ocean_world", tempK, densityGcm3: densityGcm3 || 3.7, waterRatio: 0.92 };
     }
@@ -996,8 +1012,12 @@ function analyzePlanetComposition(p) {
     return { biome: "temperate_rocky", tempK, densityGcm3: densityGcm3 || 5.3, waterRatio: waterFrac };
   }
 
+  // Outside the Habitable Zone (!p.habitable): classify as scorching greenhouse, barren cratered, or dry rocky world
   if (tempK > 450) {
     return { biome: "venus", tempK, densityGcm3: densityGcm3 || 5.1, waterRatio: 0 };
+  }
+  if (tempK >= 250 || earthR < 0.9) {
+    return { biome: "cratered", tempK, densityGcm3: densityGcm3 || 5.0, waterRatio: 0 };
   }
   return { biome: "rocky", tempK, densityGcm3: densityGcm3 || 5.0, waterRatio: 0 };
 }
