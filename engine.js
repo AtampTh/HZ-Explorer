@@ -1,0 +1,3048 @@
+// --- Localization Helpers ---
+let currentLang = localStorage.getItem("hz_explorer_lang") === "en" ? "en" : "th";
+
+function t(key) {
+  return (I18N[currentLang] && I18N[currentLang][key]) || I18N.th[key] || key;
+}
+
+function getDisplaySystemName(sys) {
+  if (!sys) return "";
+  if (sys.id === "sol") return t("solarSystemName");
+  return sys.name;
+}
+
+function getDisplayStarName(sys) {
+  if (!sys || !sys.star) return "";
+  if (sys.id === "sol") return t("sunName");
+  return sys.star.name;
+}
+
+function getDisplayPlanetName(p) {
+  if (!p) return "";
+  if (currentLang === "en" && p.nameEn) return p.nameEn;
+  return p.name;
+}
+
+function getDisplayDesc(item, sys) {
+  if (!item) return "-";
+  if (currentLang === "en") {
+    if (item.descEn) return item.descEn;
+    if (item.realDistAU !== undefined && sys) {
+      return `Confirmed exoplanet in the ${sys.name} system orbiting at ${Number(item.realDistAU).toFixed(3)} AU (NASA Exoplanet Archive).`;
+    }
+    if (sys && sys.hzMinAU !== undefined && sys.hzMaxAU !== undefined) {
+      return `Host star of ${sys.name} • Habitable Zone: ${sys.hzMinAU} – ${sys.hzMaxAU} AU.`;
+    }
+  }
+  return item.desc || "-";
+}
+
+function getDisplayFunFact(item, sys) {
+  if (!item) return t("noMoreInfo");
+  if (currentLang === "en") {
+    if (item.funFactEn) return item.funFactEn;
+    if (item.periodDays !== undefined && sys) {
+      return `Completes one full orbit around ${sys.name} every ${Number(item.periodDays).toFixed(1)} Earth days.`;
+    }
+  }
+  return item.funFact || t("noMoreInfo");
+}
+
+function getDisplayDistance(item, type, sys) {
+  if (type === "star") return t("starCenterLabel");
+  const au = item._resolvedAU || resolvePlanetAU(sys, item);
+  if (!au || isNaN(au) || au <= 0) return "-";
+  const millionKm = au * 149.598;
+  const auText = au < 0.1 ? au.toFixed(4) : (au < 10 ? au.toFixed(2) : au.toFixed(1));
+  const kmText = millionKm < 10 ? millionKm.toFixed(2) : (millionKm < 100 ? millionKm.toFixed(1) : Math.round(millionKm).toLocaleString());
+  return `${auText} AU (${kmText} ${t("millionKmUnit")})`;
+}
+
+function getDisplayRotation(item, type, sys) {
+  if (type === "star") {
+    if (currentLang === "en" && item.rotationEn) return item.rotationEn;
+    if (item.rotation) return item.rotation;
+    return currentLang === "en" ? "~25.4 days (Equator)" : "ประมาณ 25.4 วัน (เส้นศูนย์สูตร)";
+  }
+  if (currentLang === "en" && item.rotationEn) return item.rotationEn;
+  if (item.rotation) return item.rotation;
+
+  const au = item._resolvedAU || resolvePlanetAU(sys, item);
+  const period = Number(item.periodDays) || 0;
+  const isCoolStar = isRedOrCoolDwarfStar(sys);
+  const tidalLockThresholdAU = isCoolStar ? 0.25 : 0.15;
+
+  if ((au > 0 && au <= tidalLockThresholdAU) || (period > 0 && period <= 35)) {
+    return t("tidallyLockedText");
+  }
+
+  const earthR = item._parsedEarthR || parsePlanetEarthRadius(item);
+  if (earthR >= 6.0) {
+    return `${t("estimatedRotationPrefix")} 10–17 ${t("hoursUnit")}`;
+  }
+  return `${t("estimatedRotationPrefix")} 18–36 ${t("hoursUnit")}`;
+}
+
+function getFeaturedMeta(sys) {
+  if (!sys || !sys.name || sys.id === "sol") return null;
+  const cleanName = sys.name.trim();
+  for (const item of FAMOUS_SYSTEMS_META) {
+    if (item.key === sys.id || item.match.test(cleanName)) {
+      return item;
+    }
+  }
+  return null;
+}
+
+function getFeaturedTag(feat) {
+  if (!feat) return "";
+  return currentLang === "en" ? feat.tagEn : feat.tagTh;
+}
+
+function getFeaturedNote(feat) {
+  if (!feat) return "";
+  return currentLang === "en" ? feat.noteEn : feat.noteTh;
+}
+
+function setLanguage(lang) {
+  currentLang = lang === "en" ? "en" : "th";
+  localStorage.setItem("hz_explorer_lang", currentLang);
+  document.documentElement.lang = currentLang;
+
+  const btnTh = document.getElementById("btn-lang-th");
+  const btnEn = document.getElementById("btn-lang-en");
+  if (btnTh && btnEn) {
+    btnTh.className = currentLang === "th"
+      ? "py-1.5 px-2 rounded-lg font-semibold text-[11px] bg-blue-600 text-white shadow transition-all flex items-center justify-center gap-1.5"
+      : "py-1.5 px-2 rounded-lg font-semibold text-[11px] text-slate-400 hover:text-white transition-all flex items-center justify-center gap-1.5";
+    btnEn.className = currentLang === "en"
+      ? "py-1.5 px-2 rounded-lg font-semibold text-[11px] bg-blue-600 text-white shadow transition-all flex items-center justify-center gap-1.5"
+      : "py-1.5 px-2 rounded-lg font-semibold text-[11px] text-slate-400 hover:text-white transition-all flex items-center justify-center gap-1.5";
+  }
+
+  const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+  setTxt("header-featured-badge-text", t("featuredBadge"));
+  setTxt("settings-btn-label", t("settingsBtn"));
+  setTxt("settings-modal-title", t("settingsTitle"));
+  setTxt("settings-lang-label", t("langLabel"));
+  setTxt("settings-bg-label", t("bgLabel"));
+  setTxt("settings-bg-stars-text", t("bgStars"));
+  setTxt("settings-bg-black-text", t("bgBlack"));
+  setTxt("settings-light-label", t("lightLabel"));
+  setTxt("settings-light-desc", t("lightDesc"));
+  setTxt("btn-light-normal", t("lightNormal"));
+  setTxt("btn-light-realistic", t("lightRealistic"));
+  setTxt("sidebar-title-text", t("sidebarTitle"));
+  setTxt("filter-label-text", t("filterLabel"));
+  setTxt("btn-add-system-text", t("addSystemBtn"));
+  setTxt("info-featured-title", t("featuredInfoTitle"));
+  setTxt("info-mass-label", t("massLabel"));
+  setTxt("info-radius-label", t("radiusLabel"));
+  setTxt("info-period-label", t("periodLabel"));
+  setTxt("info-temp-label", t("tempLabel"));
+  setTxt("info-distance-label", t("distanceLabel"));
+  setTxt("info-rotation-label", t("rotationLabel"));
+  setTxt("info-funfact-label", t("funFactLabel"));
+  setTxt("tracking-prefix-text", t("trackingBannerPrefix"));
+  setTxt("tracking-cancel-text", t("cancelBtn"));
+  setTxt("mini-planet-strip-label", t("miniPlanetStrip"));
+  setTxt("mini-speed-prefix", t("miniSpeedPrefix"));
+  setTxt("modal-add-title", t("modalAddTitle"));
+  setTxt("modal-sys-name-label", t("modalSysName"));
+  setTxt("modal-sys-year-label", t("modalSysYear"));
+  setTxt("modal-star-section-title", t("modalStarTitle"));
+  setTxt("modal-star-name-label", t("modalStarName"));
+  setTxt("modal-star-color-label", t("modalStarColor"));
+  setTxt("modal-planets-section-title", t("modalPlanetsTitle"));
+  setTxt("modal-btn-add-planet", t("modalAddPlanetBtn"));
+  setTxt("modal-btn-cancel", t("cancelBtn"));
+  setTxt("modal-btn-submit", t("modalSubmitBtn"));
+
+  const searchInput = document.getElementById("system-search-input");
+  if (searchInput) searchInput.placeholder = t("searchPlaceholder");
+
+  const sys = systemsData[currentSystemId];
+  if (sys) {
+    const feat = sys._featured;
+    const subtitleEl = document.getElementById("current-system-subtitle");
+    if (subtitleEl) {
+      subtitleEl.innerText = currentSystemId === "sol"
+        ? `${t("ourSolarTag")} • 8 ${t("planetUnit")}`
+        : feat
+          ? `${getDisplaySystemName(sys)} • ${getFeaturedTag(feat)} (${sys.discoveryYear})`
+          : `${getDisplaySystemName(sys)} • ${sys.type} (${sys.discoveryYear})`;
+    }
+  }
+
+  renderPrefixFilterChips();
+  renderSystemList();
+  updateTrackingUI();
+
+  if (selectedObject && sys) {
+    const isStar = selectedObject === sys.star;
+    showInfoDrawer(selectedObject, isStar ? "star" : "planet");
+  }
+
+  if (starLabel3D && sys) {
+    const sName = getDisplayStarName(sys);
+    starLabel3D.textContent = sys._featured ? `★ ${sName}` : sName;
+  }
+  planetLabels3D.forEach(item => {
+    item.el.textContent = getDisplayPlanetName(item.data);
+  });
+}
+
+// --- Preloader Controller ---
+function startPreloaderSequence() {
+  const preloader = document.getElementById("hz-preloader");
+  const progressBar = document.getElementById("loader-progress-bar");
+  const statusText = document.getElementById("loader-status-text");
+  const percentText = document.getElementById("loader-percent-text");
+  const subDetail = document.getElementById("loader-sub-detail");
+
+  if (!preloader) return;
+
+  const totalSystemCount = Object.keys(systemsData).length;
+  const featuredCount = Object.values(systemsData).filter(s => s._featured).length;
+  const totalDurationMs = 3500;
+  const startTime = performance.now();
+
+  const stages = currentLang === "en" ? [
+    { maxPct: 20, label: "assets & textures", detail: "Loading planetary textures and shaders..." },
+    { maxPct: 45, label: "NASA exoplanet archive", detail: `Filtering Habitable Zone systems (${totalSystemCount} systems)...` },
+    { maxPct: 70, label: "Iconic Systems Bookmark", detail: `Bookmarking ${featuredCount} iconic systems...` },
+    { maxPct: 90, label: "Habitable Zone (HZ)", detail: "Calculating 2D/3D Habitable Zone boundaries..." },
+    { maxPct: 100, label: "Ready", detail: `Launching HZ Explorer (${totalSystemCount} systems)...` }
+  ] : [
+    { maxPct: 20, label: "assets & textures", detail: "กำลังโหลดทรัพยากรกราฟิกและพื้นผิวดาว..." },
+    { maxPct: 45, label: "NASA exoplanet archive", detail: `กำลังคัดกรองระบบดาวที่มีดาวเคราะห์ใน HZ (${totalSystemCount} ระบบ)...` },
+    { maxPct: 70, label: "Iconic Systems Bookmark", detail: `กำลังปักหมุดระบบดาวเด่น (${featuredCount} ระบบ)...` },
+    { maxPct: 90, label: "Habitable Zone (HZ)", detail: "กำลังคำนวณขอบเขตโซนเอื้อต่อสิ่งมีชีวิต 2D/3D..." },
+    { maxPct: 100, label: "ระบบทั้งหมดเสร็จสมบูรณ์", detail: `พร้อมเข้าสู่ HZ Explorer (${totalSystemCount} ระบบดาว)...` }
+  ];
+
+  function updateLoader(now) {
+    const elapsed = now - startTime;
+    const rawProgress = Math.min(1, elapsed / totalDurationMs);
+    const easedProgress = rawProgress < 0.5
+      ? 2 * rawProgress * rawProgress
+      : 1 - Math.pow(-2 * rawProgress + 2, 2) / 2;
+
+    const pct = Math.min(100, Math.floor(easedProgress * 100));
+    progressBar.style.width = `${pct}%`;
+    percentText.textContent = `${pct}%`;
+
+    const currentStage = stages.find(s => pct <= s.maxPct) || stages[stages.length - 1];
+    statusText.textContent = currentStage.label;
+    subDetail.textContent = currentStage.detail;
+
+    if (rawProgress < 1) {
+      requestAnimationFrame(updateLoader);
+    } else {
+      percentText.textContent = "100%";
+      progressBar.style.width = "100%";
+      setTimeout(() => {
+        preloader.style.opacity = "0";
+        preloader.style.visibility = "hidden";
+        preloader.style.pointerEvents = "none";
+        setTimeout(() => {
+          preloader.style.display = "none";
+        }, 680);
+      }, 200);
+    }
+  }
+
+  requestAnimationFrame(updateLoader);
+}
+
+// --- Merge NASA Data + Default Solar System + Custom Systems ---
+const colabSystems = window.NASA_COLAB_SYSTEMS || {};
+let systemsData = Object.keys(colabSystems).length > 0
+  ? { sol: defaultSystemsData.sol, ...colabSystems }
+  : { ...defaultSystemsData };
+
+const savedCustomSystems = localStorage.getItem("custom_stellar_systems");
+if (savedCustomSystems) {
+  try {
+    const parsed = JSON.parse(savedCustomSystems);
+    systemsData = { ...systemsData, ...parsed };
+  } catch(e) { console.error("Error loading saved systems", e); }
+}
+
+// --- Physics & Orbital Calibration Helpers ---
+function isRedOrCoolDwarfStar(sys) {
+  if (!sys || !sys.star) return false;
+  const s = sys.star;
+  const sysName = (sys.name || "").toLowerCase();
+  const specType = String(s.type || s.st_spectype || "").toUpperCase();
+  const colorHex = String(s.color || "").toLowerCase();
+
+  if (/trappist|proxima|gj\s*\d+|gl\s*\d+|lhs\s*\d+|lp\s*\d+|wolf\s*\d+|ross\s*\d+|barnard|teegarden|luyten|k2-18|toi-700|kepler-186|kepler-1649|kepler-1229|kepler-296/.test(sysName)) {
+    return true;
+  }
+  if (/^M\d|RED\s*DWARF|ULTRA-?COOL|M-DWARF/.test(specType)) {
+    return true;
+  }
+  if (colorHex.startsWith("#") && colorHex.length === 7) {
+    const r = parseInt(colorHex.slice(1, 3), 16);
+    const g = parseInt(colorHex.slice(3, 5), 16);
+    const b = parseInt(colorHex.slice(5, 7), 16);
+    if (r >= 180 && g <= 130 && b <= 110) return true;
+  }
+  return false;
+}
+
+function extractNumberFromField(val, isJupiterUnitCheck = false) {
+  if (val === undefined || val === null) return null;
+  if (typeof val === "number" && !isNaN(val) && val > 0) return val;
+  const str = String(val).trim();
+  const m = str.match(/([0-9]+(?:\.[0-9]+)?)/);
+  if (m) {
+    const num = parseFloat(m[1]);
+    if (!isNaN(num) && num > 0) {
+      if (isJupiterUnitCheck && /R_?J|M_?J|Jup/i.test(str)) {
+        return num * 11.209;
+      }
+      return num;
+    }
+  }
+  return null;
+}
+
+function parseStarSolarRadius(sys) {
+  if (!sys || !sys.star) return 1.0;
+  const s = sys.star;
+  const sysName = (sys.name || "").toLowerCase();
+  const isCoolRedDwarf = isRedOrCoolDwarfStar(sys);
+
+  if (/trappist-?1/.test(sysName)) return 0.1192;
+  if (/proxima\s*cen/.test(sysName)) return 0.1542;
+
+  const directCandidates = [s.realRadiusSolar, s.st_rad, s.starRadiusSolar, s.radiusSolar];
+  for (const cand of directCandidates) {
+    if (cand === undefined || cand === null) continue;
+    const str = String(cand);
+    const val = extractNumberFromField(cand, false);
+    if (val !== null && val > 0.02 && val < 500) {
+      if (/R_?⊕|Earth/i.test(str) || (isCoolRedDwarf && val > 2.5)) {
+        return parseFloat((val / SOLAR_TO_EARTH_RADII).toFixed(4));
+      }
+      return val;
+    }
+  }
+
+  const textFields = [s.displayRadius, s.radiusText, s.desc, s.funFact];
+  for (const txt of textFields) {
+    if (!txt) continue;
+    const str = String(txt);
+
+    const earthUnitMatch = str.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:R⊕|R_?⊕|R_?Earth|Earth\s*Radii)/i);
+    if (earthUnitMatch) {
+      const eVal = parseFloat(earthUnitMatch[1]);
+      if (eVal > 1.0 && eVal < 50000) {
+        return parseFloat((eVal / SOLAR_TO_EARTH_RADII).toFixed(4));
+      }
+    }
+
+    const solarMatch = str.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:R☉|R_?Sun|Solar\s*Radii|R_?☉)/i);
+    if (solarMatch) {
+      const v = parseFloat(solarMatch[1]);
+      if (v > 0.02 && v < 500) {
+        if (isCoolRedDwarf && v > 2.5) {
+          return parseFloat((v / SOLAR_TO_EARTH_RADII).toFixed(4));
+        }
+        return v;
+      }
+    }
+  }
+
+  const massCandidates = [s.st_mass, s.mass];
+  for (const mCand of massCandidates) {
+    if (!mCand) continue;
+    const str = String(mCand);
+    const mVal = extractNumberFromField(str, false);
+    if (mVal !== null && mVal > 0.05 && mVal < 150) {
+      const exp = mVal < 0.6 ? 0.88 : 0.80;
+      return parseFloat(Math.pow(mVal, exp).toFixed(4));
+    }
+  }
+
+  const tempVal = extractNumberFromField(s.st_teff || s.temp, false);
+  if (tempVal !== null && tempVal >= 2200 && tempVal <= 15000) {
+    if (tempVal < 2700) return 0.12;
+    if (tempVal < 3100) return 0.16;
+    if (tempVal < 3500) return 0.28;
+    if (tempVal < 3900) return 0.45;
+    if (tempVal < 5200) return 0.74;
+    if (tempVal < 6000) return 1.00;
+    return 1.35;
+  }
+
+  if (isCoolRedDwarf) return 0.24;
+  return 0.85;
+}
+
+function parsePlanetEarthRadius(p) {
+  if (!p) return 1.0;
+
+  const earthCandidates = [p.realRadiusEarth, p.pl_rade, p.radiusEarth, p.earthRadius];
+  for (const cand of earthCandidates) {
+    const val = extractNumberFromField(cand, false);
+    if (val !== null && val > 0.1 && val < 50) return val;
+  }
+
+  const jupVal = extractNumberFromField(p.pl_radj, false);
+  if (jupVal !== null && jupVal > 0.01 && jupVal < 5) {
+    return parseFloat((jupVal * 11.209).toFixed(3));
+  }
+
+  const textFields = [p.radius, p.radiusText, p.desc, p.funFact];
+  for (const txt of textFields) {
+    if (!txt) continue;
+    const str = String(txt);
+    const jupMatch = str.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:R_?J|Rjup|Jupiter)/i);
+    if (jupMatch) {
+      const v = parseFloat(jupMatch[1]);
+      if (v > 0.01 && v < 5) return parseFloat((v * 11.209).toFixed(3));
+    }
+    const earthMatch = str.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:R⊕|R_?⊕|R_?Earth|Earth\s*Radii)/i);
+    if (earthMatch) {
+      const v = parseFloat(earthMatch[1]);
+      if (v > 0.1 && v < 50) return v;
+    }
+    if (txt === p.radius) {
+      const num = extractNumberFromField(str, true);
+      if (num !== null && num > 0.1 && num < 50) return num;
+    }
+  }
+
+  const massCandidates = [p.pl_bmasse, p.mass];
+  for (const mCand of massCandidates) {
+    if (!mCand) continue;
+    const str = String(mCand);
+    let earthMass = extractNumberFromField(str, false);
+    if (earthMass !== null && earthMass > 0) {
+      if (/M_?J|Mjup|Jupiter/i.test(str) || mCand === p.pl_bmassj) {
+        earthMass *= 317.8;
+      }
+      if (earthMass < 2.0) return parseFloat(Math.pow(earthMass, 0.28).toFixed(3));
+      if (earthMass < 130.0) return parseFloat(Math.pow(earthMass, 0.59).toFixed(3));
+      return 11.2;
+    }
+  }
+
+  const sz = Number(p.size);
+  if (!isNaN(sz) && sz > 0 && sz !== 6) {
+    return parseFloat((sz / 6).toFixed(2));
+  }
+  return 1.15;
+}
+
+function resolvePlanetAU(sys, p) {
+  const directCandidates = [p.realDistAU, p.pl_orbsmax, p.semiMajorAxis];
+  for (const cand of directCandidates) {
+    const val = parseFloat(cand);
+    if (!isNaN(val) && val > 0) return val;
+  }
+
+  if (p.desc) {
+    const m = String(p.desc).match(/([0-9]+(?:\.[0-9]+)?)\s*AU/i);
+    if (m) {
+      const parsedDescAU = parseFloat(m[1]);
+      if (!isNaN(parsedDescAU) && parsedDescAU > 0) return parsedDescAU;
+    }
+  }
+
+  const period = parseFloat(p.periodDays || p.pl_orbper);
+  if (!isNaN(period) && period > 0) {
+    const starMassMatch = String(sys.star?.mass || sys.star?.st_mass || "0.8").match(/([0-9]+(?:\.[0-9]+)?)/);
+    const starMass = starMassMatch ? Math.max(0.08, parseFloat(starMassMatch[1])) : 0.8;
+    const years = period / 365.25;
+    const derivedAU = Math.cbrt(starMass * years * years);
+    if (derivedAU > 0) return derivedAU;
+  }
+
+  const validOthers = (sys.planets || []).filter(other => parseFloat(other.realDistAU) > 0 && Number(other.dist) > 0);
+  if (validOthers.length > 0 && Number(p.dist) > 0) {
+    const ref = validOthers[0];
+    return parseFloat(ref.realDistAU) * (Number(p.dist) / Number(ref.dist));
+  }
+
+  return Math.max(0.02, (Number(p.dist) || 50) / 135);
+}
+
+function calibrateSystemOrbits(sys) {
+  if (!sys || !sys.star || !Array.isArray(sys.planets) || sys.planets.length === 0) return;
+
+  sys.star._parsedSolarR = parseStarSolarRadius(sys);
+  if (sys.star.realRadiusSolar === undefined || isNaN(parseFloat(sys.star.realRadiusSolar)) || (isRedOrCoolDwarfStar(sys) && parseFloat(sys.star.realRadiusSolar) > 2.5)) {
+    sys.star.realRadiusSolar = sys.star._parsedSolarR;
+  }
+  if (!sys.star.displayRadius) {
+    sys.star.displayRadius = `${sys.star._parsedSolarR.toFixed(2)} R☉`;
+  }
+
+  const isCoolStar = isRedOrCoolDwarfStar(sys);
+
+  sys.planets.forEach(p => {
+    p._parsedEarthR = parsePlanetEarthRadius(p);
+    if (p.realRadiusEarth === undefined || isNaN(parseFloat(p.realRadiusEarth))) {
+      p.realRadiusEarth = p._parsedEarthR;
+    }
+    if (!p.radius || p.radius === "-") {
+      p.radius = `${p._parsedEarthR.toFixed(2)} R⊕`;
+    }
+
+    if (!p._schematicAdjusted) {
+      const rEarth = p._parsedEarthR;
+      const baseScale = isCoolStar ? 2.4 : 3.6;
+      const multScale = isCoolStar ? 1.1 : 1.8;
+      p._computedSchematicSize = Math.max(2.4, Math.min(isCoolStar ? 5.2 : 10.5, baseScale + Math.pow(rEarth, 0.45) * multScale));
+      p._schematicAdjusted = true;
+    }
+
+    p._resolvedAU = resolvePlanetAU(sys, p);
+    if (!p.realDistAU || parseFloat(p.realDistAU) <= 0) {
+      p.realDistAU = parseFloat(p._resolvedAU.toFixed(4));
+    }
+    if (sys.hzMinAU && sys.hzMaxAU && p._resolvedAU > 0) {
+      const inZone = p._resolvedAU >= parseFloat(sys.hzMinAU) && p._resolvedAU <= parseFloat(sys.hzMaxAU);
+      if (inZone) p.habitable = true;
+    }
+  });
+
+  const rawStarR = Number(sys.star.radius) || 20;
+  const schematicStarR = isCoolStar ? 22 : Math.max(16, Math.min(24, rawStarR));
+  sys.star._safeSchematicRadius = schematicStarR;
+
+  const sorted = [...sys.planets].sort((a, b) => a._resolvedAU - b._resolvedAU);
+
+  const minAU = Math.max(0.001, sorted[0]._resolvedAU);
+  const maxAU = Math.max(minAU * 1.0001, sorted[sorted.length - 1]._resolvedAU);
+  const minSafeSchematicDist = schematicStarR + 28;
+  const maxTargetSchematicDist = Math.max(minSafeSchematicDist + 45, Math.min(340, minSafeSchematicDist + sorted.length * 48));
+
+  let prevOuterEdge = schematicStarR + 12;
+
+  sorted.forEach((p, idx) => {
+    const origSize = p._computedSchematicSize || Number(p.size) || 6;
+
+    let candidateDist;
+    if (sorted.length === 1) {
+      candidateDist = Math.max(Number(p.dist) || 95, minSafeSchematicDist + 20);
+    } else if (maxAU > minAU * 1.01) {
+      const t = (Math.log10(p._resolvedAU) - Math.log10(minAU)) / (Math.log10(maxAU) - Math.log10(minAU));
+      candidateDist = minSafeSchematicDist + t * (maxTargetSchematicDist - minSafeSchematicDist);
+    } else {
+      candidateDist = minSafeSchematicDist + idx * 36;
+    }
+
+    const ringMultiplier = p.hasRing ? 1.85 : 1.05;
+    let maxAllowedSize = (candidateDist - schematicStarR - 10) / ringMultiplier;
+
+    let safeSize = Math.min(origSize, isCoolStar ? 5.2 : 10.5);
+    if (maxAllowedSize < safeSize) {
+      safeSize = Math.max(2.4, maxAllowedSize);
+    }
+
+    const absoluteMinDist = schematicStarR + (safeSize * ringMultiplier) + 12;
+    if (candidateDist < absoluteMinDist) {
+      candidateDist = absoluteMinDist;
+    }
+
+    const minStepFromPrev = prevOuterEdge + (safeSize * ringMultiplier) + 15;
+    if (candidateDist < minStepFromPrev) {
+      candidateDist = minStepFromPrev;
+    }
+
+    p._safeSchematicDist = candidateDist;
+    p._safeSchematicSize = safeSize;
+    prevOuterEdge = candidateDist + (safeSize * ringMultiplier);
+  });
+
+  if (sys.hzMinAU !== undefined && sys.hzMaxAU !== undefined && sorted.length > 0) {
+    const hzMinAU = parseFloat(sys.hzMinAU);
+    const hzMaxAU = parseFloat(sys.hzMaxAU);
+    if (!isNaN(hzMinAU) && !isNaN(hzMaxAU) && hzMaxAU > hzMinAU) {
+      const auToSchematicPx = (targetAU) => {
+        if (sorted.length === 1 || maxAU <= minAU * 1.01) {
+          return sorted[0]._safeSchematicDist * (targetAU / minAU);
+        }
+        const t = (Math.log10(Math.max(0.0005, targetAU)) - Math.log10(minAU)) / (Math.log10(maxAU) - Math.log10(minAU));
+        return sorted[0]._safeSchematicDist + t * (sorted[sorted.length - 1]._safeSchematicDist - sorted[0]._safeSchematicDist);
+      };
+      sys._safeHzMin = Math.max(schematicStarR + 6, auToSchematicPx(hzMinAU));
+      sys._safeHzMax = Math.max(sys._safeHzMin + 14, auToSchematicPx(hzMaxAU));
+    }
+  } else if (sys.hzMin !== undefined && sys.hzMax !== undefined) {
+    sys._safeHzMin = Math.max(schematicStarR + 8, Number(sys.hzMin));
+    sys._safeHzMax = Math.max(sys._safeHzMin + 16, Number(sys.hzMax));
+  }
+
+  sys._safeRealAuScale = REAL_AU_BASE_PX;
+}
+
+const filteredSystemsData = {};
+Object.entries(systemsData).forEach(([id, sys]) => {
+  calibrateSystemOrbits(sys);
+  const hasPlanetInHZ = sys.isCustom || (Array.isArray(sys.planets) && sys.planets.some(p => {
+    if (p.habitable) return true;
+    if (sys.hzMinAU && sys.hzMaxAU && p._resolvedAU) {
+      return p._resolvedAU >= sys.hzMinAU && p._resolvedAU <= sys.hzMaxAU;
+    }
+    return false;
+  }));
+  if (hasPlanetInHZ) {
+    sys._featured = getFeaturedMeta(sys);
+    filteredSystemsData[id] = sys;
+  }
+});
+systemsData = filteredSystemsData;
+
+// --- State Variables ---
+let currentSystemId = "sol";
+let systemSearchQuery = "";
+let selectedPrefixFilter = "";
+let isSystemSidebarOpen = window.innerWidth >= 768;
+let isSettingsOpen = false;
+let isPlanetStripOpen = true;
+let isSpeedBarOpen = true;
+let showStarfield = true;
+let realisticLighting = false;
+let viewMode = "2d";
+let isPlaying = true;
+let timeSpeed = 1.0;
+let isRealisticScale = false;
+let showOrbits = true;
+let showLabels = true;
+let showHabitableZone = false;
+let selectedObject = null;
+let trackedObject = null;
+let lastFrameTime = performance.now();
+
+// 2D State
+let canvas2D, ctx2D;
+let panX = 0, panY = 0;
+let zoom2D = 1;
+let isDragging2D = false;
+let dragStartX = 0, dragStartY = 0;
+let dragMovedDist = 0;
+let stars2D = [];
+const starTextureCache2D = new Map();
+
+// 2D Touch Gestures State
+let isTouchPanning2D = false;
+let isTouchPinching2D = false;
+let touchStartX = 0, touchStartY = 0;
+let touchMovedDist = 0;
+let lastPinchDist = 0;
+let lastPinchCenterX = 0, lastPinchCenterY = 0;
+
+// 3D State
+let scene3D, camera3D, renderer3D, controls3D;
+let ambientLight3D = null, dirLight3D = null, starLight3D = null, starGlowMesh3D = null;
+let starGroup3D = null;
+let starMesh3D, starSurfaceUniforms3D = null, planetMeshes3D = [], orbitLines3D = [], hzMesh3D = null, trackRing3D = null;
+let starLabel3D = null, planetLabels3D = [];
+let raycaster3D, mouse3D;
+let lastTrackedPos3D = new THREE.Vector3();
+
+// --- Vertical Cartographic AU Scale Bar Updater ---
+function formatAuTickLabel(val, step) {
+  if (val === 0) return "0.00 AU";
+  let decimals = 2;
+  if (step < 0.001) decimals = 4;
+  else if (step < 0.01) decimals = 3;
+  else if (step < 1) decimals = 2;
+  else if (step < 10) decimals = 1;
+  else decimals = 0;
+
+  return `${val.toFixed(decimals)} AU`;
+}
+
+function updateScaleBar() {
+  const container = document.getElementById("au-scale-bar");
+  const ticksEl = document.getElementById("au-scale-ticks");
+  const labelsEl = document.getElementById("au-scale-labels");
+  if (!container || !ticksEl || !labelsEl) return;
+
+  if (!isRealisticScale) {
+    container.classList.add("hidden");
+    return;
+  }
+
+  const sys = systemsData[currentSystemId];
+  if (!sys) {
+    container.classList.add("hidden");
+    return;
+  }
+
+  const baseAuPx = getAuScale(sys);
+  let pxPerAU = 0;
+
+  if (viewMode === "2d") {
+    pxPerAU = baseAuPx * zoom2D;
+  } else if (camera3D && controls3D) {
+    const distToPlane = Math.max(0.001, camera3D.position.distanceTo(controls3D.target));
+    const vFovRad = (camera3D.fov * Math.PI) / 180;
+    const pxPerWorldUnit = (window.innerHeight * 0.5) / (distToPlane * Math.tan(vFovRad * 0.5));
+    pxPerAU = baseAuPx * pxPerWorldUnit;
+  }
+
+  if (!pxPerAU || !isFinite(pxPerAU) || pxPerAU <= 0) {
+    container.classList.add("hidden");
+    return;
+  }
+
+  container.classList.remove("hidden");
+
+  const maxBarPx = window.innerWidth < 640 ? 120 : 155;
+  const targetStepPx = window.innerWidth < 640 ? 32 : 40;
+
+  const rawStepAU = targetStepPx / pxPerAU;
+  const exp = Math.floor(Math.log10(rawStepAU));
+  const base = Math.pow(10, exp);
+  const frac = rawStepAU / base;
+
+  let stepAU;
+  if (frac < 1.5) stepAU = 1 * base;
+  else if (frac < 3.5) stepAU = 2 * base;
+  else if (frac < 7.5) stepAU = 5 * base;
+  else stepAU = 10 * base;
+
+  const stepPx = stepAU * pxPerAU;
+  const numIntervals = Math.max(2, Math.min(5, Math.floor(maxBarPx / stepPx)));
+  const totalHeightPx = Math.round(numIntervals * stepPx);
+
+  ticksEl.style.height = `${totalHeightPx}px`;
+  labelsEl.style.height = `${totalHeightPx}px`;
+
+  let ticksHtml = "";
+  let labelsHtml = "";
+
+  for (let i = 0; i <= numIntervals; i++) {
+    const bottomPx = Math.round(i * stepPx);
+    const valAU = i * stepAU;
+    const isZero = i === 0;
+    const isTop = i === numIntervals;
+
+    ticksHtml += `<div class="absolute right-0 ${isZero || isTop ? 'w-3 border-cyan-300' : 'w-2 border-cyan-400/80'} border-t-2" style="bottom: ${bottomPx}px;"></div>`;
+    labelsHtml += `<div class="absolute left-0 leading-none whitespace-nowrap ${isZero ? 'text-cyan-400 font-bold' : 'text-slate-200'}" style="bottom: ${bottomPx}px; transform: translateY(50%);">${formatAuTickLabel(valAU, stepAU)}</div>`;
+
+    if (i < numIntervals && stepPx >= 24) {
+      const midBottomPx = Math.round((i + 0.5) * stepPx);
+      ticksHtml += `<div class="absolute right-0 w-1.5 border-t border-cyan-400/45" style="bottom: ${midBottomPx}px;"></div>`;
+    }
+  }
+
+  ticksEl.innerHTML = ticksHtml;
+  labelsEl.innerHTML = labelsHtml;
+}
+
+// --- Proportional Orbital Velocity Helper ---
+function getPlanetAngularSpeed(sys, planet) {
+  if (!sys || !planet || !sys.planets || sys.planets.length === 0) return 0;
+
+  if (sys.id === "sol") {
+    const earthPeriodDays = 365.25;
+    const planetPeriodDays = Number(planet.periodDays) || earthPeriodDays;
+    const orbitDurationSec = 15 * (planetPeriodDays / earthPeriodDays);
+    return (Math.PI * 2) / orbitDurationSec;
+  } else {
+    let innermost = sys.planets[0];
+    for (let i = 1; i < sys.planets.length; i++) {
+      const p = sys.planets[i];
+      const pDist = p._resolvedAU || Number(p.realDistAU) || Number(p.dist);
+      const minDist = innermost._resolvedAU || Number(innermost.realDistAU) || Number(innermost.dist);
+      if (pDist < minDist) innermost = p;
+    }
+    const innerPeriod = Number(innermost.periodDays) || 1;
+    const planetPeriod = Number(planet.periodDays) || innerPeriod;
+    const orbitDurationSec = 10 * (planetPeriod / innerPeriod);
+    return (Math.PI * 2) / orbitDurationSec;
+  }
+}
+
+function colorToRgba(colorStr, alpha) {
+  if (!colorStr) return `rgba(255, 255, 255, ${alpha})`;
+  if (colorStr.startsWith("#")) {
+    let hex = colorStr.slice(1);
+    if (hex.length === 3) hex = hex.split("").map(c => c + c).join("");
+    const num = parseInt(hex, 16);
+    if (!isNaN(num)) {
+      const r = (num >> 16) & 255;
+      const g = (num >> 8) & 255;
+      const b = num & 255;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+  }
+  return `rgba(255, 220, 150, ${alpha})`;
+}
+
+// --- 2D Procedural Solar Plasma Sphere Generator ---
+function get2DStarPlasmaSprite(colorHex) {
+  const key = (colorHex || "#ffaa00").toLowerCase();
+  if (starTextureCache2D.has(key)) return starTextureCache2D.get(key);
+
+  const size = 256;
+  const off = document.createElement("canvas");
+  off.width = size;
+  off.height = size;
+  const octx = off.getContext("2d");
+  const img = octx.createImageData(size, size);
+  const data = img.data;
+
+  const baseCol = new THREE.Color(key);
+  const deepCol = baseCol.clone().multiplyScalar(0.32);
+  deepCol.r = Math.min(1, deepCol.r * 1.35);
+  const brightCol = baseCol.clone().lerp(new THREE.Color(0xffffff), 0.78);
+
+  const half = size * 0.5;
+  const maxR = half - 2;
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (x - half) / maxR;
+      const dy = (y - half) / maxR;
+      const r2 = dx * dx + dy * dy;
+      const idx = (y * size + x) * 4;
+
+      if (r2 > 1.0) {
+        data[idx + 3] = 0;
+        continue;
+      }
+
+      const dz = Math.sqrt(Math.max(0, 1.0 - r2));
+      const sx = dx * 7.5;
+      const sy = dy * 7.5;
+      const sz = dz * 7.5;
+
+      const n1 = Math.sin(sx * 1.7 + Math.cos(sy * 1.9 + sz * 1.3) * 1.8) * Math.cos(sy * 1.6 + Math.sin(sz * 2.1 + sx * 1.2) * 1.8);
+      const n2 = Math.sin(sx * 3.8 + sz * 3.4 + Math.cos(sy * 4.1) * 1.5) * Math.cos(sy * 3.7 - sx * 3.2);
+      const n3 = Math.sin(sx * 8.2 + sy * 7.9 + sz * 8.5);
+      const ridge = 1.0 - Math.abs(n1 * 0.6 + n2 * 0.4);
+      const gran = Math.max(0, Math.min(1, Math.pow(ridge, 1.55) * 0.85 + n3 * 0.14 + 0.15));
+
+      const flare = Math.max(0, (gran - 0.78) / 0.22);
+      const limb = Math.pow(dz, 0.46);
+
+      let r = deepCol.r + (baseCol.r - deepCol.r) * gran;
+      let g = deepCol.g + (baseCol.g - deepCol.g) * gran;
+      let b = deepCol.b + (baseCol.b - deepCol.b) * gran;
+
+      r = r + (brightCol.r - r) * (flare * flare * 0.92);
+      g = g + (brightCol.g - g) * (flare * flare * 0.92);
+      b = b + (brightCol.b - b) * (flare * flare * 0.92);
+
+      r *= (0.42 + 0.68 * limb);
+      g *= (0.36 + 0.72 * limb);
+      b *= (0.32 + 0.74 * limb);
+
+      const edgeAlpha = r2 > 0.96 ? Math.max(0, (1.0 - r2) / 0.04) : 1.0;
+
+      data[idx] = Math.min(255, Math.max(0, Math.round(r * 255)));
+      data[idx + 1] = Math.min(255, Math.max(0, Math.round(g * 255)));
+      data[idx + 2] = Math.min(255, Math.max(0, Math.round(b * 255)));
+      data[idx + 3] = Math.round(edgeAlpha * 255);
+    }
+  }
+
+  octx.putImageData(img, 0, 0);
+  starTextureCache2D.set(key, off);
+  return off;
+}
+
+// --- 3D 360-Degree Seamless Solar Plasma Material ---
+function createSolarSurfaceMaterial3D(starColorHex) {
+  const baseCol = new THREE.Color(starColorHex || "#ffaa00");
+  const deepCol = baseCol.clone().multiplyScalar(0.28);
+  deepCol.r = Math.min(1.0, deepCol.r * 1.45);
+  const brightCol = baseCol.clone().lerp(new THREE.Color(0xffffff), 0.82);
+
+  const uniforms = {
+    uTime: { value: 0 },
+    uBaseColor: { value: baseCol },
+    uDeepColor: { value: deepCol },
+    uBrightColor: { value: brightCol }
+  };
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: uniforms,
+    vertexShader: `
+      varying vec3 vObjPos;
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+      void main() {
+        vObjPos = normalize(position);
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vNormalView = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      precision highp float;
+      uniform float uTime;
+      uniform vec3 uBaseColor;
+      uniform vec3 uDeepColor;
+      uniform vec3 uBrightColor;
+      varying vec3 vObjPos;
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+
+      vec4 permute(vec4 x) { return mod(((x * 34.0) + 1.0) * x, 289.0); }
+      vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+
+      float snoise(vec3 v) {
+        const vec2 C = vec2(1.0 / 6.0, 1.0 / 3.0);
+        const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+        vec3 i  = floor(v + dot(v, C.yyy));
+        vec3 x0 = v - i + dot(i, C.xxx);
+        vec3 g = step(x0.yzx, x0.xyz);
+        vec3 l = 1.0 - g;
+        vec3 i1 = min(g.xyz, l.zxy);
+        vec3 i2 = max(g.xyz, l.zxy);
+        vec3 x1 = x0 - i1 + C.xxx;
+        vec3 x2 = x0 - i2 + C.yyy;
+        vec3 x3 = x0 - D.yyy;
+        i = mod(i, 289.0);
+        vec4 p = permute(permute(permute(
+                  i.z + vec4(0.0, i1.z, i2.z, 1.0))
+                + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+                + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+        float n_ = 0.142857142857;
+        vec3 ns = n_ * D.wyz - D.xzx;
+        vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+        vec4 x_ = floor(j * ns.z);
+        vec4 y_ = floor(j - 7.0 * x_);
+        vec4 x = x_ * ns.x + ns.yyyy;
+        vec4 y = y_ * ns.x + ns.yyyy;
+        vec4 h = 1.0 - abs(x) - abs(y);
+        vec4 b0 = vec4(x.xy, y.xy);
+        vec4 b1 = vec4(x.zw, y.zw);
+        vec4 s0 = floor(b0) * 2.0 + 1.0;
+        vec4 s1 = floor(b1) * 2.0 + 1.0;
+        vec4 sh = -step(h, vec4(0.0));
+        vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
+        vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
+        vec3 p0 = vec3(a0.xy, h.x);
+        vec3 p1 = vec3(a0.zw, h.y);
+        vec3 p2 = vec3(a1.xy, h.z);
+        vec3 p3 = vec3(a1.zw, h.w);
+        vec4 norm = taylorInvSqrt(vec4(dot(p0, p0), dot(p1, p1), dot(p2, p2), dot(p3, p3)));
+        p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+        vec4 m = max(0.6 - vec4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.0);
+        m = m * m;
+        return 42.0 * dot(m * m, vec4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
+      }
+
+      float plasmaFbm(vec3 p) {
+        float sum = 0.0;
+        float amp = 0.52;
+        float freq = 1.0;
+        for (int i = 0; i < 4; i++) {
+          float n = snoise(p * freq);
+          float ridge = 1.0 - abs(n);
+          sum += (ridge * ridge) * amp;
+          freq *= 2.12;
+          amp *= 0.48;
+        }
+        return sum;
+      }
+
+      void main() {
+        vec3 p = vObjPos * 5.2;
+        float flow = uTime * 0.14;
+
+        float nMain = plasmaFbm(p + vec3(flow, -flow * 0.7, flow * 0.4));
+        float nFine = snoise(vObjPos * 18.5 - vec3(flow * 1.4));
+        float heat = clamp(nMain * 1.05 + nFine * 0.14, 0.0, 1.35);
+
+        float activeFlare = smoothstep(0.84, 1.18, heat);
+
+        vec3 col = mix(uDeepColor, uBaseColor, smoothstep(0.22, 0.85, heat));
+        col = mix(col, uBrightColor, activeFlare * 0.92);
+
+        float ndotv = clamp(dot(normalize(vNormalView), normalize(vViewDir)), 0.0, 1.0);
+        float limb = pow(ndotv, 0.42);
+        col *= (0.44 + 0.66 * limb);
+
+        float rim = pow(1.0 - ndotv, 3.2);
+        col += uBaseColor * rim * 0.42;
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  });
+
+  return { material: mat, uniforms: uniforms };
+}
+
+// --- UI Toggles ---
+function togglePlanetStrip(forceState) {
+  const strip = document.getElementById("planet-selector-strip");
+  const miniBtn = document.getElementById("btn-open-planet-strip");
+  if (!strip || !miniBtn) return;
+
+  isPlanetStripOpen = forceState !== undefined ? forceState : !isPlanetStripOpen;
+  strip.classList.toggle("hidden", !isPlanetStripOpen);
+  miniBtn.classList.toggle("hidden", isPlanetStripOpen);
+}
+
+function toggleSpeedBar(forceState) {
+  const bar = document.getElementById("speed-controls-bar");
+  const miniBtn = document.getElementById("btn-open-speed-bar");
+  if (!bar || !miniBtn) return;
+
+  isSpeedBarOpen = forceState !== undefined ? forceState : !isSpeedBarOpen;
+  bar.classList.toggle("hidden", !isSpeedBarOpen);
+  miniBtn.classList.toggle("hidden", isSpeedBarOpen);
+}
+
+function setPresetSpeed(mult) {
+  const slider = document.getElementById("speed-slider");
+  if (slider) slider.value = mult;
+  updateSpeed(mult);
+}
+
+function syncSpeedPresetButtons() {
+  const buttons = document.querySelectorAll(".speed-preset-btn");
+  buttons.forEach(btn => {
+    const btnSpeed = parseFloat(btn.getAttribute("data-speed"));
+    const isActive = Math.abs(timeSpeed - btnSpeed) < 0.01;
+    btn.className = isActive
+      ? "speed-preset-btn px-2 py-0.5 md:px-2.5 md:py-1 rounded-lg text-[11px] font-semibold bg-blue-600 text-white shadow transition-all"
+      : "speed-preset-btn px-2 py-0.5 md:px-2.5 md:py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white transition-all";
+  });
+}
+
+function toggleSettingsPanel(forceState) {
+  const panel = document.getElementById("settings-panel");
+  const btn = document.getElementById("btn-settings-toggle");
+  if (!panel) return;
+
+  isSettingsOpen = forceState !== undefined ? forceState : !isSettingsOpen;
+  panel.classList.toggle("hidden", !isSettingsOpen);
+  if (btn) {
+    btn.className = isSettingsOpen
+      ? "px-2 md:px-2.5 py-1.5 md:py-2 text-xs rounded-lg bg-blue-600 text-white transition-all border border-blue-400 flex items-center gap-1.5 glow-effect"
+      : "px-2 md:px-2.5 py-1.5 md:py-2 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition-all border border-slate-700 flex items-center gap-1.5";
+  }
+}
+
+function setStarfieldMode(enabled) {
+  showStarfield = !!enabled;
+  const btnStars = document.getElementById("btn-bg-stars");
+  const btnBlack = document.getElementById("btn-bg-black");
+
+  if (btnStars && btnBlack) {
+    btnStars.className = showStarfield
+      ? "py-1.5 px-2 rounded-lg font-semibold text-[11px] bg-blue-600 text-white shadow transition-all flex items-center justify-center gap-1.5"
+      : "py-1.5 px-2 rounded-lg font-semibold text-[11px] text-slate-400 hover:text-white transition-all flex items-center justify-center gap-1.5";
+    btnBlack.className = !showStarfield
+      ? "py-1.5 px-2 rounded-lg font-semibold text-[11px] bg-blue-600 text-white shadow transition-all flex items-center justify-center gap-1.5"
+      : "py-1.5 px-2 rounded-lg font-semibold text-[11px] text-slate-400 hover:text-white transition-all flex items-center justify-center gap-1.5";
+  }
+
+  const bgColor = showStarfield ? "#010206" : "#000000";
+  document.documentElement.style.backgroundColor = bgColor;
+  document.body.style.backgroundColor = bgColor;
+
+  if (renderer3D) renderer3D.setClearColor(showStarfield ? 0x010206 : 0x000000, 1);
+  if (starGroup3D) starGroup3D.visible = showStarfield;
+}
+
+function setRealisticLighting(enabled) {
+  realisticLighting = !!enabled;
+  const btnNormal = document.getElementById("btn-light-normal");
+  const btnRealistic = document.getElementById("btn-light-realistic");
+
+  if (btnNormal && btnRealistic) {
+    btnNormal.className = !realisticLighting
+      ? "py-1.5 px-2 rounded-lg font-semibold text-[11px] bg-blue-600 text-white shadow transition-all"
+      : "py-1.5 px-2 rounded-lg font-semibold text-[11px] text-slate-400 hover:text-white transition-all";
+    btnRealistic.className = realisticLighting
+      ? "py-1.5 px-2 rounded-lg font-semibold text-[11px] bg-blue-600 text-white shadow transition-all"
+      : "py-1.5 px-2 rounded-lg font-semibold text-[11px] text-slate-400 hover:text-white transition-all";
+  }
+
+  apply3DLightingSettings();
+}
+
+function apply3DLightingSettings() {
+  const sys = systemsData[currentSystemId];
+  if (!sys) return;
+
+  if (ambientLight3D) ambientLight3D.intensity = realisticLighting ? 0.04 : 0.9;
+  if (dirLight3D) dirLight3D.intensity = realisticLighting ? 0.0 : 0.5;
+  if (starLight3D) {
+    starLight3D.color.setHex(0xffffff);
+    starLight3D.intensity = realisticLighting ? 2.4 : 1.5;
+  }
+  if (starGlowMesh3D) starGlowMesh3D.visible = true;
+  planetMeshes3D.forEach(item => {
+    if (item.mesh && item.mesh.material) {
+      item.mesh.material.roughness = realisticLighting ? 0.82 : 0.5;
+      item.mesh.material.metalness = realisticLighting ? 0.04 : 0.1;
+      item.mesh.material.needsUpdate = true;
+    }
+  });
+}
+
+function toggleSystemSidebar(forceState) {
+  const sidebar = document.getElementById("system-sidebar");
+  const toggleBtn = document.getElementById("btn-toggle-systems");
+  if (!sidebar) return;
+
+  isSystemSidebarOpen = forceState !== undefined ? forceState : !isSystemSidebarOpen;
+
+  if (isSystemSidebarOpen) {
+    sidebar.classList.remove("hidden");
+    sidebar.classList.add("flex");
+    if (toggleBtn) toggleBtn.className = "px-2.5 py-1.5 rounded-lg bg-blue-600/50 hover:bg-blue-600/70 border border-blue-400/60 text-white text-xs font-semibold flex items-center gap-1.5 flex-shrink-0 transition-all";
+  } else {
+    sidebar.classList.add("hidden");
+    sidebar.classList.remove("flex");
+    if (toggleBtn) toggleBtn.className = "px-2.5 py-1.5 rounded-lg bg-blue-600/30 hover:bg-blue-600/50 border border-blue-500/40 text-blue-300 text-xs font-semibold flex items-center gap-1.5 flex-shrink-0 transition-all";
+  }
+}
+
+// --- True Astronomical Scale Helpers ---
+function getAuScale(sys) {
+  return sys._safeRealAuScale || REAL_AU_BASE_PX;
+}
+
+function getStarBaseRadius(sys) {
+  if (!isRealisticScale) {
+    return sys.star._safeSchematicRadius || Number(sys.star.radius) || 20;
+  }
+  const solarR = sys.star._parsedSolarR !== undefined ? sys.star._parsedSolarR : parseStarSolarRadius(sys);
+  return solarR * REAL_SOLAR_RADIUS_PX;
+}
+
+function getPlanetSchematicSize(p) {
+  return p._safeSchematicSize !== undefined ? p._safeSchematicSize : (Number(p.size) || 6);
+}
+
+function getPlanetRealRadius(p, sys) {
+  const earthR = p._parsedEarthR !== undefined ? p._parsedEarthR : parsePlanetEarthRadius(p);
+  const rawR = earthR * REAL_EARTH_RADIUS_PX;
+  if (sys) {
+    const starR = getStarBaseRadius(sys);
+    const maxRatio = p.hasRing ? 0.08 : 0.095;
+    return Math.min(rawR, starR * maxRatio);
+  }
+  return rawR;
+}
+
+function getPlanetDist(sys, p) {
+  const starR = getStarBaseRadius(sys);
+  const ringMult = p.hasRing ? 2.1 : 1.15;
+
+  if (!isRealisticScale) {
+    const baseDist = p._safeSchematicDist !== undefined ? p._safeSchematicDist : Number(p.dist);
+    const pSize = getPlanetSchematicSize(p);
+    return Math.max(baseDist, starR + pSize * ringMult + 14);
+  }
+
+  const au = p._resolvedAU || resolvePlanetAU(sys, p);
+  const rawDist = au * getAuScale(sys);
+  const pRealR = getPlanetRealRadius(p, sys);
+  const minSafeSurfaceDist = starR + (pRealR * ringMult) + Math.max(4, starR * 0.12);
+
+  return Math.max(rawDist, minSafeSurfaceDist);
+}
+
+function autoFitCameraForSystem() {
+  const sys = systemsData[currentSystemId];
+  if (!sys || !sys.planets || sys.planets.length === 0) return;
+
+  if (!isRealisticScale) {
+    panX = 0;
+    panY = 0;
+    zoom2D = 1;
+    if (camera3D && controls3D) {
+      camera3D.position.set(0, 450, 650);
+      controls3D.target.set(0, 0, 0);
+      controls3D.update();
+    }
+    return;
+  }
+
+  const starR = getStarBaseRadius(sys);
+  const targetStarScreenR = 36;
+  const idealZoom2D = Math.max(0.02, Math.min(120.0, targetStarScreenR / Math.max(0.1, starR)));
+
+  panX = 0;
+  panY = 0;
+  zoom2D = idealZoom2D;
+
+  if (camera3D && controls3D) {
+    const vFovRad = (camera3D.fov * Math.PI) / 180;
+    const halfScreenH = Math.max(200, window.innerHeight * 0.5);
+    const targetDist3D = (starR * halfScreenH) / (targetStarScreenR * Math.tan(vFovRad / 2));
+    const fitDist3D = Math.max(1.0, Math.min(90000, targetDist3D));
+
+    camera3D.position.set(0, fitDist3D * 0.48, fitDist3D * 0.88);
+    controls3D.target.set(0, 0, 0);
+    controls3D.update();
+  }
+}
+
+function getHZBounds(sys) {
+  if (!isRealisticScale) {
+    return {
+      min: sys._safeHzMin !== undefined ? sys._safeHzMin : sys.hzMin,
+      max: sys._safeHzMax !== undefined ? sys._safeHzMax : sys.hzMax
+    };
+  }
+  const scale = getAuScale(sys);
+  if (sys.hzMinAU !== undefined && sys.hzMaxAU !== undefined) {
+    return { min: sys.hzMinAU * scale, max: sys.hzMaxAU * scale };
+  }
+  const ratio = scale / 135;
+  return { min: sys.hzMin * ratio, max: sys.hzMax * ratio };
+}
+
+// --- Tracking Helpers ---
+function isObjectTracked(obj) {
+  if (!trackedObject || !obj) return false;
+  if (trackedObject === obj) return true;
+  if (trackedObject.id && obj.id && trackedObject.id === obj.id) return true;
+  return false;
+}
+
+function zoomCameraToTrackedObject(obj) {
+  if (!obj) return;
+  const sys = systemsData[currentSystemId];
+  if (!sys) return;
+
+  const isStar = obj === sys.star;
+  const starBaseR = getStarBaseRadius(sys);
+  const starR2D = isRealisticScale ? starBaseR : Math.min(24, Math.max(16, starBaseR));
+  const starR3D = isRealisticScale ? starBaseR : starBaseR * 0.7;
+
+  const objRadius2D = isStar
+    ? starR2D
+    : (isRealisticScale ? getPlanetRealRadius(obj, sys) : getPlanetSchematicSize(obj));
+  const objRadius3D = isStar
+    ? starR3D
+    : (isRealisticScale ? getPlanetRealRadius(obj, sys) : getPlanetSchematicSize(obj) * 0.48);
+
+  const targetScreenRadius = isStar ? 46 : 28;
+
+  if (objRadius2D > 0) {
+    zoom2D = Math.max(0.05, Math.min(2000.0, targetScreenRadius / objRadius2D));
+  }
+
+  if (camera3D && controls3D) {
+    let targetPos;
+    if (isStar) {
+      targetPos = new THREE.Vector3(0, 0, 0);
+    } else {
+      const dist = getPlanetDist(sys, obj);
+      targetPos = new THREE.Vector3(Math.cos(obj.angle) * dist, 0, Math.sin(obj.angle) * dist);
+    }
+
+    const vFovRad = (camera3D.fov * Math.PI) / 180;
+    const halfScreenH = Math.max(240, window.innerHeight * 0.5);
+    const idealCamDist = (Math.max(0.01, objRadius3D) * halfScreenH) / (targetScreenRadius * Math.tan(vFovRad / 2));
+    const clampedCamDist = Math.max(0.08, Math.min(90000, idealCamDist));
+
+    const viewAngle = isStar ? 0 : (obj.angle + Math.PI * 0.5);
+    const horizDist = clampedCamDist * 0.94;
+    const vertDist = clampedCamDist * 0.34;
+
+    lastTrackedPos3D.copy(targetPos);
+    controls3D.target.copy(targetPos);
+    camera3D.position.set(
+      targetPos.x + Math.cos(viewAngle) * horizDist,
+      targetPos.y + vertDist,
+      targetPos.z + Math.sin(viewAngle) * horizDist
+    );
+    controls3D.update();
+  }
+}
+
+function startTracking(obj) {
+  if (!obj) return;
+  trackedObject = obj;
+  zoomCameraToTrackedObject(obj);
+  updateTrackingUI();
+}
+
+function stopTracking() {
+  trackedObject = null;
+  if (trackRing3D) trackRing3D.visible = false;
+  updateTrackingUI();
+}
+
+function toggleTrackObject(event, obj) {
+  if (event) event.stopPropagation();
+  if (isObjectTracked(obj)) stopTracking();
+  else startTracking(obj);
+}
+
+function toggleTrackSelected() {
+  if (!selectedObject) return;
+  toggleTrackObject(null, selectedObject);
+}
+
+function updateTrackingUI() {
+  const sys = systemsData[currentSystemId];
+  const banner = document.getElementById("tracking-status-banner");
+  const targetNameEl = document.getElementById("tracking-target-name");
+  if (trackedObject && sys) {
+    banner.classList.remove("hidden");
+    const isStar = trackedObject === sys.star;
+    targetNameEl.innerText = isStar ? getDisplayStarName(sys) : getDisplayPlanetName(trackedObject);
+  } else {
+    banner.classList.add("hidden");
+  }
+
+  const drawerBtn = document.getElementById("btn-track-drawer");
+  const drawerBtnText = document.getElementById("btn-track-drawer-text");
+  if (drawerBtn && drawerBtnText) {
+    if (selectedObject && isObjectTracked(selectedObject)) {
+      drawerBtn.className = "px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all flex items-center gap-1 bg-emerald-600 border-emerald-400 text-white track-glow";
+      drawerBtnText.innerText = t("trackingBtn");
+    } else {
+      drawerBtn.className = "px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all flex items-center gap-1 bg-slate-800 hover:bg-emerald-600/30 border-slate-700 text-slate-300 hover:text-emerald-300";
+      drawerBtnText.innerText = t("trackBtn");
+    }
+  }
+
+  renderPlanetSelectorStrip();
+}
+
+// --- Initialization ---
+window.addEventListener("DOMContentLoaded", () => {
+  startPreloaderSequence();
+  toggleSystemSidebar(isSystemSidebarOpen);
+  syncSpeedPresetButtons();
+  init2D();
+  init3D();
+  setStarfieldMode(showStarfield);
+  setLanguage(currentLang);
+  selectSystem("sol");
+  setupEventListeners();
+  lastFrameTime = performance.now();
+  requestAnimationFrame(animate);
+});
+
+// --- Dynamic Filter Chips: Featured + Prefix Filter ---
+function extractSystemPrefix(name) {
+  if (!name) return "";
+  const clean = name.trim();
+  const m = clean.match(/^(HAT-P|HATS|TRAPPIST|OGLE|MOA|KELT|CoRoT|WASP|Kepler|KIC|KOI|TOI|TIC|HD|HIP|HR|GJ|Gl|LHS|LP|Wolf|Ross|BD|CD|CPD|K2)(?=[\s\-+0-9])/i);
+  if (m) {
+    const raw = m[1];
+    const upperMap = {
+      "hd": "HD", "toi": "TOI", "hip": "HIP", "gj": "GJ", "gl": "Gl",
+      "kic": "KIC", "koi": "KOI", "tic": "TIC", "k2": "K2", "wasp": "WASP",
+      "hat-p": "HAT-P", "hats": "HATS", "trappist": "TRAPPIST", "lhs": "LHS",
+      "bd": "BD", "cd": "CD", "hr": "HR", "kepler": "Kepler", "corot": "CoRoT"
+    };
+    return upperMap[raw.toLowerCase()] || raw;
+  }
+  return "";
+}
+
+function renderPrefixFilterChips() {
+  const container = document.getElementById("prefix-filter-chips");
+  if (!container) return;
+
+  const allKeys = Object.keys(systemsData);
+  const featuredCount = allKeys.filter(k => systemsData[k]._featured).length;
+  const prefixCounts = {};
+
+  allKeys.forEach(k => {
+    const prefix = extractSystemPrefix(systemsData[k].name);
+    if (prefix && !/^\d+$/.test(prefix)) {
+      prefixCounts[prefix] = (prefixCounts[prefix] || 0) + 1;
+    }
+  });
+
+  const sortedPrefixes = Object.entries(prefixCounts)
+    .filter(([, count]) => count >= 2)
+    .sort((a, b) => b[1] - a[1]);
+
+  container.innerHTML = "";
+
+  if (featuredCount > 0) {
+    const featBtn = document.createElement("button");
+    featBtn.type = "button";
+    const isFeatActive = selectedPrefixFilter === "__featured__";
+    featBtn.className = isFeatActive
+      ? "px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500 text-slate-950 whitespace-nowrap border border-amber-300 featured-glow transition-all flex-shrink-0 flex items-center gap-1"
+      : "px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-950/70 text-amber-300 hover:bg-amber-800/70 hover:text-amber-200 whitespace-nowrap border border-amber-500/40 transition-all flex-shrink-0 flex items-center gap-1";
+    featBtn.innerHTML = `<i class="fa-solid fa-star text-[9px]"></i> ${t("featuredChip")} (${featuredCount})`;
+    featBtn.onclick = () => selectPrefixFilter(isFeatActive ? "" : "__featured__");
+    container.appendChild(featBtn);
+  }
+
+  const allBtn = document.createElement("button");
+  allBtn.type = "button";
+  const isAllActive = selectedPrefixFilter === "";
+  allBtn.className = isAllActive
+    ? "px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blue-600 text-white whitespace-nowrap border border-blue-400 shadow-sm transition-all flex-shrink-0"
+    : "px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-900/90 text-slate-300 hover:bg-slate-800 hover:text-white whitespace-nowrap border border-slate-700/70 transition-all flex-shrink-0";
+  allBtn.textContent = `${t("allChip")} (${allKeys.length})`;
+  allBtn.onclick = () => selectPrefixFilter("");
+  container.appendChild(allBtn);
+
+  sortedPrefixes.forEach(([prefix, count]) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    const isActive = selectedPrefixFilter.toLowerCase() === prefix.toLowerCase();
+    btn.className = isActive
+      ? "px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blue-600 text-white whitespace-nowrap border border-blue-400 shadow-sm transition-all flex-shrink-0"
+      : "px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-900/90 text-slate-300 hover:bg-slate-800 hover:text-white whitespace-nowrap border border-slate-700/70 transition-all flex-shrink-0";
+    btn.textContent = `${prefix} (${count})`;
+    btn.onclick = () => selectPrefixFilter(isActive ? "" : prefix);
+    container.appendChild(btn);
+  });
+
+  const hint = document.getElementById("prefix-active-hint");
+  if (hint) {
+    if (selectedPrefixFilter === "__featured__") {
+      hint.textContent = t("filteringFeatured");
+      hint.classList.remove("hidden");
+    } else if (selectedPrefixFilter) {
+      hint.textContent = `${t("filteringPrefix")} ${selectedPrefixFilter}`;
+      hint.classList.remove("hidden");
+    } else {
+      hint.classList.add("hidden");
+    }
+  }
+}
+
+function selectPrefixFilter(prefix) {
+  selectedPrefixFilter = prefix;
+  const clearBtn = document.getElementById("btn-clear-search");
+  if (clearBtn) {
+    clearBtn.classList.toggle("hidden", systemSearchQuery.length === 0 && selectedPrefixFilter === "");
+  }
+  renderPrefixFilterChips();
+  renderSystemList();
+}
+
+// --- System Search & List Management ---
+function handleSystemSearch(val) {
+  systemSearchQuery = (val || "").trim();
+  const clearBtn = document.getElementById("btn-clear-search");
+  if (clearBtn) {
+    clearBtn.classList.toggle("hidden", systemSearchQuery.length === 0 && selectedPrefixFilter === "");
+  }
+  renderSystemList();
+}
+
+function clearSystemSearch() {
+  const input = document.getElementById("system-search-input");
+  if (input) {
+    input.value = "";
+    input.focus();
+  }
+  selectedPrefixFilter = "";
+  renderPrefixFilterChips();
+  handleSystemSearch("");
+}
+
+function renderSystemList() {
+  const container = document.getElementById("system-list");
+  if (!container) return;
+  container.innerHTML = "";
+  
+  const allKeys = Object.keys(systemsData);
+  const q = systemSearchQuery.toLowerCase();
+  const pfx = selectedPrefixFilter.toLowerCase();
+
+  const filteredKeys = allKeys.filter(key => {
+    const sys = systemsData[key];
+    const sysNameLower = (sys.name || "").toLowerCase();
+    const starNameLower = (sys.star?.name || "").toLowerCase();
+
+    if (pfx === "__featured__") {
+      if (!sys._featured) return false;
+    } else if (pfx) {
+      const matchesPrefix = sysNameLower.startsWith(pfx) || starNameLower.startsWith(pfx);
+      if (!matchesPrefix) return false;
+    }
+
+    if (q) {
+      const matchSystem = sysNameLower.includes(q);
+      const matchStar = starNameLower.includes(q);
+      const matchType = (sys.type || "").toLowerCase().includes(q);
+      const matchTag = (sys._featured?.tagTh || "").toLowerCase().includes(q) || (sys._featured?.tagEn || "").toLowerCase().includes(q);
+      const matchPlanet = (sys.planets || []).some(p => (p.name || "").toLowerCase().includes(q) || (p.nameEn || "").toLowerCase().includes(q));
+      return matchSystem || matchStar || matchType || matchTag || matchPlanet;
+    }
+
+    return true;
+  });
+
+  filteredKeys.sort((a, b) => {
+    if (a === "sol") return -1;
+    if (b === "sol") return 1;
+    const fa = systemsData[a]._featured;
+    const fb = systemsData[b]._featured;
+    if (fa && fb) return fa.rank - fb.rank;
+    if (fa) return -1;
+    if (fb) return 1;
+    return 0;
+  });
+
+  const isFiltering = Boolean(q || pfx);
+  const countBadge = document.getElementById("system-count-badge");
+  if (countBadge) countBadge.innerText = isFiltering ? `${filteredKeys.length}/${allKeys.length} ${t("systemUnit")}` : `${allKeys.length} ${t("systemUnit")}`;
+
+  const toggleBtnText = document.getElementById("btn-toggle-systems-text");
+  if (toggleBtnText) toggleBtnText.innerText = `${t("systemsBtn")} (${allKeys.length})`;
+
+  if (filteredKeys.length === 0) {
+    const emptyState = document.createElement("div");
+    emptyState.className = "text-center py-8 px-3 text-slate-400 text-xs space-y-2";
+    emptyState.innerHTML = `
+      <i class="fa-solid fa-telescope text-2xl text-slate-600 block"></i>
+      <div>${t("emptySearch")}</div>
+      <button type="button" onclick="clearSystemSearch()" class="mt-1 px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] border border-slate-700 transition-all">
+        ${t("clearFilterBtn")}
+      </button>
+    `;
+    container.appendChild(emptyState);
+    return;
+  }
+
+  filteredKeys.forEach(key => {
+    const sys = systemsData[key];
+    const isSelected = key === currentSystemId;
+    const isSol = key === "sol";
+    const feat = sys._featured;
+
+    let cardStyleClass;
+    if (isSol) {
+      cardStyleClass = isSelected
+        ? "bg-purple-600/35 border-purple-400 text-white font-semibold solar-glow"
+        : "bg-purple-950/35 border-purple-500/45 text-purple-100 hover:bg-purple-900/45 hover:border-purple-400/70";
+    } else if (isSelected) {
+      cardStyleClass = "bg-blue-600/30 border-blue-500/60 text-white font-semibold glow-effect";
+    } else if (feat) {
+      cardStyleClass = "bg-amber-950/20 border-amber-500/35 text-slate-200 hover:bg-amber-900/25 hover:border-amber-400/60";
+    } else {
+      cardStyleClass = "bg-slate-900/40 border-slate-800/60 text-slate-400 hover:bg-slate-800/50 hover:text-slate-200";
+    }
+
+    const row = document.createElement("div");
+    row.className = `w-full p-2.5 rounded-xl transition-all flex items-center justify-between border cursor-pointer ${cardStyleClass}`;
+    row.onclick = () => {
+      selectSystem(key);
+      if (window.innerWidth < 768) toggleSystemSidebar(false);
+    };
+    
+    const subText = isSol
+      ? `${t("ourSolarTag")} • ${sys.planets.length} ${t("planetUnit")}`
+      : feat
+        ? `${getFeaturedTag(feat)} • ${sys.planets.length} ${t("planetShortUnit")}`
+        : `${sys.planets.length} ${t("planetUnit")} • ${sys.discoveryYear}`;
+
+    row.innerHTML = `
+      <div class="flex items-center gap-2.5 min-w-0 flex-1">
+        <div class="w-3 h-3 rounded-full flex-shrink-0" style="background-color: ${sys.star.color}; box-shadow: 0 0 6px ${sys.star.color}"></div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs truncate">${getDisplaySystemName(sys)}</span>
+            ${isSol ? `<span class="px-1.5 py-0.2 rounded bg-purple-500/25 border border-purple-400/50 text-purple-200 text-[9px] font-semibold flex-shrink-0"><i class="fa-solid fa-earth-americas text-[8px] mr-0.5"></i>${t("solarTagShort")}</span>` : ''}
+            ${feat ? `<span class="px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[9px] font-semibold flex-shrink-0"><i class="fa-solid fa-star text-[8px] mr-0.5"></i>${t("featuredTagShort")}</span>` : ''}
+          </div>
+          <div class="text-[10px] ${feat ? 'text-amber-200/75' : (isSol ? 'text-purple-200/80' : 'opacity-60')} truncate">
+            ${subText}
+          </div>
+        </div>
+      </div>
+      ${sys.isCustom ? `
+        <div class="flex items-center gap-1 flex-shrink-0 ml-1">
+          <span class="text-[9px] bg-emerald-950 text-emerald-400 border border-emerald-800 px-1.5 py-0.5 rounded">Custom</span>
+          <button type="button" onclick="deleteCustomSystem(event, '${key}')" class="w-5 h-5 rounded bg-rose-950/70 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-800/70 flex items-center justify-center transition-all">
+            <i class="fa-solid fa-trash-can text-[9px]"></i>
+          </button>
+        </div>
+      ` : ''}
+    `;
+    container.appendChild(row);
+  });
+}
+
+function deleteCustomSystem(event, systemId) {
+  event.stopPropagation();
+  const sys = systemsData[systemId];
+  if (!sys || !sys.isCustom) return;
+  if (!confirm(t("deleteConfirm"))) return;
+
+  delete systemsData[systemId];
+  const customOnly = {};
+  Object.keys(systemsData).forEach(k => {
+    if (systemsData[k].isCustom) customOnly[k] = systemsData[k];
+  });
+  localStorage.setItem("custom_stellar_systems", JSON.stringify(customOnly));
+
+  renderPrefixFilterChips();
+  if (currentSystemId === systemId) selectSystem("sol");
+  else renderSystemList();
+}
+
+function renderPlanetSelectorStrip() {
+  const strip = document.getElementById("planet-selector-list");
+  if (!strip) return;
+  strip.innerHTML = "";
+
+  const sys = systemsData[currentSystemId];
+
+  const isStarSelected = selectedObject && selectedObject === sys.star;
+  const isStarTracked = isObjectTracked(sys.star);
+  const starPill = document.createElement("div");
+  starPill.className = `px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 whitespace-nowrap transition-all border cursor-pointer ${
+    isStarTracked
+      ? "bg-emerald-950/80 border-emerald-400 text-emerald-200 font-semibold track-glow"
+      : isStarSelected
+        ? "bg-amber-500/30 border-amber-400 text-white font-semibold shadow-md"
+        : "bg-slate-900/70 border-slate-700/60 text-amber-300 hover:bg-slate-800 hover:text-white"
+  }`;
+  starPill.onclick = () => showInfoDrawer(sys.star, "star");
+
+  const starDot = document.createElement("span");
+  starDot.className = "w-2.5 h-2.5 rounded-full flex-shrink-0";
+  starDot.style.backgroundColor = sys.star.color;
+  starDot.style.boxShadow = `0 0 6px ${sys.star.color}`;
+
+  const starNameSpan = document.createElement("span");
+  starNameSpan.textContent = getDisplayStarName(sys);
+
+  const starTrackBtn = document.createElement("button");
+  starTrackBtn.type = "button";
+  starTrackBtn.className = `ml-1 w-5 h-5 rounded flex items-center justify-center transition-all ${
+    isStarTracked ? "bg-emerald-500 text-slate-950" : "bg-slate-800/90 text-slate-400 hover:bg-emerald-600/40 hover:text-emerald-300"
+  }`;
+  starTrackBtn.innerHTML = `<i class="fa-solid fa-crosshairs text-[10px]"></i>`;
+  starTrackBtn.onclick = (e) => toggleTrackObject(e, sys.star);
+
+  starPill.appendChild(starDot);
+  starPill.appendChild(starNameSpan);
+  starPill.appendChild(starTrackBtn);
+  strip.appendChild(starPill);
+
+  const divider = document.createElement("div");
+  divider.className = "h-4 w-px bg-slate-700/70 mx-0.5 flex-shrink-0";
+  strip.appendChild(divider);
+
+  sys.planets.forEach(p => {
+    const isSelected = selectedObject && selectedObject.id === p.id;
+    const isTracked = isObjectTracked(p);
+    const pill = document.createElement("div");
+    pill.className = `px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 whitespace-nowrap transition-all border cursor-pointer ${
+      isTracked
+        ? "bg-emerald-950/80 border-emerald-400 text-emerald-200 font-semibold track-glow"
+        : isSelected
+          ? "bg-blue-600/40 border-blue-400 text-white font-semibold shadow-md"
+          : "bg-slate-900/70 border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white"
+    }`;
+    pill.onclick = () => showInfoDrawer(p, "planet");
+
+    const pDot = document.createElement("span");
+    pDot.className = "w-2.5 h-2.5 rounded-full flex-shrink-0";
+    pDot.style.backgroundColor = p.color;
+
+    const pNameSpan = document.createElement("span");
+    pNameSpan.textContent = getDisplayPlanetName(p);
+
+    pill.appendChild(pDot);
+    pill.appendChild(pNameSpan);
+
+    if (p.habitable) {
+      const leafIcon = document.createElement("i");
+      leafIcon.className = "fa-solid fa-leaf text-[9px] text-emerald-400";
+      leafIcon.title = "Habitable Zone";
+      pill.appendChild(leafIcon);
+    }
+
+    const trackBtn = document.createElement("button");
+    trackBtn.type = "button";
+    trackBtn.className = `ml-1 w-5 h-5 rounded flex items-center justify-center transition-all ${
+      isTracked ? "bg-emerald-500 text-slate-950" : "bg-slate-800/90 text-slate-400 hover:bg-emerald-600/40 hover:text-emerald-300"
+    }`;
+    trackBtn.innerHTML = `<i class="fa-solid fa-crosshairs text-[10px]"></i>`;
+    trackBtn.onclick = (e) => toggleTrackObject(e, p);
+
+    pill.appendChild(trackBtn);
+    strip.appendChild(pill);
+  });
+}
+
+function resetAllViewCameras() {
+  isDragging2D = false;
+  isTouchPanning2D = false;
+  isTouchPinching2D = false;
+  autoFitCameraForSystem();
+  updateScaleBar();
+}
+
+function selectSystem(systemId) {
+  currentSystemId = systemId;
+  trackedObject = null;
+  renderSystemList();
+  
+  const sys = systemsData[systemId];
+  calibrateSystemOrbits(sys);
+  const feat = sys._featured;
+
+  const featBadge = document.getElementById("header-featured-badge");
+  if (featBadge) featBadge.classList.toggle("hidden", !feat);
+
+  document.getElementById("current-system-subtitle").innerText = systemId === "sol"
+    ? `${t("ourSolarTag")} • 8 ${t("planetUnit")}`
+    : feat
+      ? `${getDisplaySystemName(sys)} • ${getFeaturedTag(feat)} (${sys.discoveryYear})`
+      : `${getDisplaySystemName(sys)} • ${sys.type} (${sys.discoveryYear})`;
+  
+  sys.planets.forEach(p => { if (p.angle === undefined) p.angle = Math.random() * Math.PI * 2; });
+
+  closeInfoDrawer();
+  updateTrackingUI();
+  build3DScene();
+  resetAllViewCameras();
+}
+
+// --- 2D Starfield Background Generator ---
+function init2DStars() {
+  stars2D = [];
+  const count = 240;
+  for (let i = 0; i < count; i++) {
+    const isBright = i % 9 === 0;
+    stars2D.push({
+      x: Math.random() * 2000,
+      y: Math.random() * 2000,
+      radius: isBright ? (1.3 + Math.random() * 0.9) : (0.5 + Math.random() * 0.8),
+      alpha: isBright ? (0.65 + Math.random() * 0.35) : (0.25 + Math.random() * 0.45),
+      parallax: isBright ? 0.16 : 0.07,
+      twinkleSpeed: 0.0015 + Math.random() * 0.003,
+      twinklePhase: Math.random() * Math.PI * 2
+    });
+  }
+}
+
+function draw2DStarfield() {
+  if (!showStarfield) return;
+  const w = canvas2D.width;
+  const h = canvas2D.height;
+  const now = performance.now();
+
+  ctx2D.save();
+  for (let i = 0; i < stars2D.length; i++) {
+    const s = stars2D[i];
+    const sx = (((s.x + panX * s.parallax) % w) + w) % w;
+    const sy = (((s.y + panY * s.parallax) % h) + h) % h;
+    const twinkle = 0.78 + 0.22 * Math.sin(now * s.twinkleSpeed + s.twinklePhase);
+    const alpha = Math.min(1, s.alpha * twinkle);
+
+    ctx2D.beginPath();
+    ctx2D.arc(sx, sy, s.radius, 0, Math.PI * 2);
+    ctx2D.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
+    ctx2D.fill();
+  }
+  ctx2D.restore();
+}
+
+// --- 2D Engine ---
+function init2D() {
+  canvas2D = document.getElementById("solar2dCanvas");
+  ctx2D = canvas2D.getContext("2d");
+  init2DStars();
+  resize2DCanvas();
+  window.addEventListener("resize", resize2DCanvas);
+  window.addEventListener("orientationchange", () => setTimeout(resize2DCanvas, 120));
+
+  canvas2D.addEventListener("mousedown", e => {
+    isDragging2D = true;
+    dragMovedDist = 0;
+    dragStartX = e.clientX - panX;
+    dragStartY = e.clientY - panY;
+  });
+  window.addEventListener("mousemove", e => {
+    if (isDragging2D) {
+      const newPanX = e.clientX - dragStartX;
+      const newPanY = e.clientY - dragStartY;
+      dragMovedDist += Math.hypot(newPanX - panX, newPanY - panY);
+      panX = newPanX;
+      panY = newPanY;
+      if (trackedObject && dragMovedDist > 8) stopTracking();
+    }
+  });
+  window.addEventListener("mouseup", () => isDragging2D = false);
+  canvas2D.addEventListener("wheel", e => {
+    e.preventDefault();
+    const zoomFactor = e.deltaY < 0 ? 1.15 : 0.87;
+    zoom2D = Math.max(0.002, Math.min(2000.0, zoom2D * zoomFactor));
+  }, { passive: false });
+
+  canvas2D.addEventListener("click", handle2DClick);
+
+  canvas2D.addEventListener("touchstart", e => {
+    e.preventDefault();
+    if (e.touches.length === 1) {
+      isTouchPanning2D = true;
+      isTouchPinching2D = false;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+      touchMovedDist = 0;
+    } else if (e.touches.length === 2) {
+      isTouchPanning2D = false;
+      isTouchPinching2D = true;
+      touchMovedDist = 999;
+      const t1 = e.touches[0];
+      const t2 = e.touches[1];
+      lastPinchDist = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+      lastPinchCenterX = (t1.clientX + t2.clientX) / 2;
+      lastPinchCenterY = (t1.clientY + t2.clientY) / 2;
+    }
+  }, { passive: false });
+
+  canvas2D.addEventListener("touchmove", e => {
+    e.preventDefault();
+    if (e.touches.length === 1 && isTouchPanning2D) {
+      const curX = e.touches[0].clientX;
+      const curY = e.touches[0].clientY;
+      const dx = curX - touchStartX;
+      const dy = curY - touchStartY;
+      touchMovedDist += Math.hypot(dx, dy);
+      panX += dx;
+      panY += dy;
+      touchStartX = curX;
+      touchStartY = curY;
+      if (trackedObject && touchMovedDist > 8) stopTracking();
+    } else if (e.touches.length === 2) {
+      const t1 = e.touches[0];
+      const t2 = e.touches[1];
+      const dist = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+      const centerX = (t1.clientX + t2.clientX) / 2;
+      const centerY = (t1.clientY + t2.clientY) / 2;
+
+      if (!isTouchPinching2D) {
+        isTouchPinching2D = true;
+        isTouchPanning2D = false;
+        lastPinchDist = dist;
+        lastPinchCenterX = centerX;
+        lastPinchCenterY = centerY;
+        return;
+      }
+
+      if (lastPinchDist > 0) {
+        const scaleFactor = dist / lastPinchDist;
+        const newZoom = Math.max(0.002, Math.min(2000.0, zoom2D * scaleFactor));
+        const worldX = (lastPinchCenterX - (canvas2D.width / 2 + panX)) / zoom2D;
+        const worldY = (lastPinchCenterY - (canvas2D.height / 2 + panY)) / zoom2D;
+        panX = centerX - canvas2D.width / 2 - worldX * newZoom;
+        panY = centerY - canvas2D.height / 2 - worldY * newZoom;
+        zoom2D = newZoom;
+      }
+
+      lastPinchDist = dist;
+      lastPinchCenterX = centerX;
+      lastPinchCenterY = centerY;
+    }
+  }, { passive: false });
+
+  const endTouch2D = e => {
+    if (e.touches.length === 0) {
+      if (isTouchPanning2D && !isTouchPinching2D && touchMovedDist <= 8) {
+        select2DAtScreenPos(touchStartX, touchStartY);
+      }
+      isTouchPanning2D = false;
+      isTouchPinching2D = false;
+      lastPinchDist = 0;
+    } else if (e.touches.length === 1) {
+      isTouchPinching2D = false;
+      isTouchPanning2D = true;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }
+  };
+
+  canvas2D.addEventListener("touchend", endTouch2D);
+  canvas2D.addEventListener("touchcancel", endTouch2D);
+}
+
+function resize2DCanvas() {
+  if (!canvas2D) return;
+  const rect = canvas2D.getBoundingClientRect();
+  canvas2D.width = Math.max(1, Math.floor(rect.width));
+  canvas2D.height = Math.max(1, Math.floor(rect.height));
+}
+
+function drawCrispScreenOrbit2D(centerX, centerY, screenRadius, strokeStyle, lineWidthPx) {
+  const w = canvas2D.width;
+  const h = canvas2D.height;
+  const screenCenterX = w * 0.5;
+  const screenCenterY = h * 0.5;
+  const diag = Math.hypot(w, h) * 0.65;
+  const distToCenter = Math.hypot(centerX - screenCenterX, centerY - screenCenterY);
+
+  if (screenRadius < 0.5) return;
+  if (distToCenter - screenRadius > diag) return;
+  if (screenRadius - distToCenter > diag) return;
+
+  ctx2D.save();
+  ctx2D.strokeStyle = strokeStyle;
+  ctx2D.lineWidth = lineWidthPx;
+  ctx2D.setLineDash([6, 5]);
+  ctx2D.beginPath();
+
+  if (screenRadius > 2200) {
+    const baseAngle = Math.atan2(screenCenterY - centerY, screenCenterX - centerX);
+    const halfSpan = Math.min(Math.PI, (diag / screenRadius) + 0.08);
+    const startA = baseAngle - halfSpan;
+    const endA = baseAngle + halfSpan;
+    const steps = 180;
+    for (let i = 0; i <= steps; i++) {
+      const a = startA + (endA - startA) * (i / steps);
+      const px = centerX + Math.cos(a) * screenRadius;
+      const py = centerY + Math.sin(a) * screenRadius;
+      if (i === 0) ctx2D.moveTo(px, py);
+      else ctx2D.lineTo(px, py);
+    }
+  } else {
+    ctx2D.arc(centerX, centerY, screenRadius, 0, Math.PI * 2);
+  }
+
+  ctx2D.stroke();
+  ctx2D.restore();
+}
+
+function drawGreenTrackingHighlightScreen2D(sx, sy, screenRadius) {
+  const pulse = 0.65 + 0.35 * Math.sin(performance.now() * 0.006);
+
+  ctx2D.save();
+  ctx2D.beginPath();
+  ctx2D.arc(sx, sy, screenRadius + 6, 0, Math.PI * 2);
+  ctx2D.strokeStyle = "#22c55e";
+  ctx2D.lineWidth = 2.6;
+  ctx2D.shadowColor = "#22c55e";
+  ctx2D.shadowBlur = 18;
+  ctx2D.stroke();
+  ctx2D.shadowBlur = 0;
+
+  ctx2D.beginPath();
+  ctx2D.arc(sx, sy, screenRadius + 11 + pulse * 3, 0, Math.PI * 2);
+  ctx2D.strokeStyle = `rgba(74, 222, 128, ${0.4 + pulse * 0.35})`;
+  ctx2D.lineWidth = 1.4;
+  ctx2D.setLineDash([5, 4]);
+  ctx2D.stroke();
+  ctx2D.restore();
+}
+
+function render2D() {
+  if (viewMode !== "2d") return;
+
+  if (canvas2D.width !== canvas2D.clientWidth || canvas2D.height !== canvas2D.clientHeight) {
+    resize2DCanvas();
+  }
+
+  const sys = systemsData[currentSystemId];
+
+  if (trackedObject) {
+    if (trackedObject === sys.star) {
+      panX = 0;
+      panY = 0;
+    } else {
+      const dist = getPlanetDist(sys, trackedObject);
+      const tx = Math.cos(trackedObject.angle) * dist;
+      const ty = Math.sin(trackedObject.angle) * dist;
+      panX = -tx * zoom2D;
+      panY = -ty * zoom2D;
+    }
+  }
+
+  ctx2D.fillStyle = showStarfield ? "#010206" : "#000000";
+  ctx2D.fillRect(0, 0, canvas2D.width, canvas2D.height);
+
+  draw2DStarfield();
+
+  const centerX = canvas2D.width / 2 + panX;
+  const centerY = canvas2D.height / 2 + panY;
+
+  const baseStarRadius = getStarBaseRadius(sys);
+  const starRadiusWorld = isRealisticScale ? baseStarRadius : Math.min(24, Math.max(16, baseStarRadius));
+  const starRadiusScreen = starRadiusWorld * zoom2D;
+
+  // Draw Habitable Zone Glow Layer
+  const hz = getHZBounds(sys);
+  if (showHabitableZone && hz.min && hz.max) {
+    const hzMinScreen = hz.min * zoom2D;
+    const hzMaxScreen = hz.max * zoom2D;
+    const distToCenter = Math.hypot(centerX - canvas2D.width * 0.5, centerY - canvas2D.height * 0.5);
+    const diag = Math.hypot(canvas2D.width, canvas2D.height) * 0.7;
+
+    if (distToCenter - hzMaxScreen < diag && hzMinScreen - distToCenter < diag) {
+      ctx2D.save();
+      ctx2D.beginPath();
+      ctx2D.arc(centerX, centerY, Math.min(hzMaxScreen, 45000), 0, Math.PI * 2);
+      ctx2D.arc(centerX, centerY, Math.min(hzMinScreen, 45000), 0, Math.PI * 2, true);
+      ctx2D.fillStyle = "rgba(46, 204, 113, 0.15)";
+      ctx2D.fill();
+      ctx2D.restore();
+
+      drawCrispScreenOrbit2D(centerX, centerY, hzMinScreen, "rgba(46, 204, 113, 0.45)", 1.2);
+      drawCrispScreenOrbit2D(centerX, centerY, hzMaxScreen, "rgba(46, 204, 113, 0.45)", 1.2);
+    }
+  }
+
+  // Draw Orbit Lines
+  if (showOrbits) {
+    const zoomBoost = zoom2D < 1 ? Math.min(0.45, (1 - zoom2D) * 0.48) : 0;
+    sys.planets.forEach(p => {
+      const rWorld = isRealisticScale ? getPlanetDist(sys, p) : Math.max(getPlanetDist(sys, p), starRadiusWorld + 24);
+      const rScreen = rWorld * zoom2D;
+      const isTracked = isObjectTracked(p);
+      const baseAlpha = isTracked ? 0.75 : (p.habitable ? 0.45 : 0.25);
+      const finalAlpha = Math.min(0.9, baseAlpha + zoomBoost);
+      const strokeCol = isTracked
+        ? `rgba(34, 197, 94, ${finalAlpha})`
+        : p.habitable
+          ? `rgba(74, 222, 128, ${finalAlpha})`
+          : `rgba(148, 197, 255, ${finalAlpha})`;
+      const lineW = isTracked ? 2.1 : (p.habitable ? 1.8 : 1.3);
+      drawCrispScreenOrbit2D(centerX, centerY, rScreen, strokeCol, lineW);
+    });
+  }
+
+  // Draw Host Star with Circular Plasma Texture
+  if (starRadiusScreen > 0.3 && Math.hypot(centerX - canvas2D.width * 0.5, centerY - canvas2D.height * 0.5) - starRadiusScreen < Math.hypot(canvas2D.width, canvas2D.height)) {
+    ctx2D.save();
+    if (realisticLighting) {
+      const coronaR = starRadiusScreen * 3.8;
+      const coronaGrad = ctx2D.createRadialGradient(centerX, centerY, starRadiusScreen * 0.85, centerX, centerY, coronaR);
+      coronaGrad.addColorStop(0, colorToRgba(sys.star.color, 0.42));
+      coronaGrad.addColorStop(0.45, colorToRgba(sys.star.color, 0.14));
+      coronaGrad.addColorStop(1, colorToRgba(sys.star.color, 0));
+      ctx2D.beginPath();
+      ctx2D.arc(centerX, centerY, coronaR, 0, Math.PI * 2);
+      ctx2D.fillStyle = coronaGrad;
+      ctx2D.fill();
+    }
+
+    ctx2D.shadowColor = sys.star.color;
+    ctx2D.shadowBlur = realisticLighting ? 38 : (isRealisticScale ? 22 : 30);
+
+    const plasmaSprite = get2DStarPlasmaSprite(sys.star.color);
+    ctx2D.drawImage(
+      plasmaSprite,
+      centerX - starRadiusScreen,
+      centerY - starRadiusScreen,
+      starRadiusScreen * 2,
+      starRadiusScreen * 2
+    );
+    ctx2D.restore();
+  }
+
+  if (isObjectTracked(sys.star)) {
+    drawGreenTrackingHighlightScreen2D(centerX, centerY, starRadiusScreen);
+  }
+
+  if (showLabels) {
+    ctx2D.save();
+    ctx2D.fillStyle = isObjectTracked(sys.star) ? "#4ade80" : (sys._featured ? "#fcd34d" : "#ffffff");
+    ctx2D.font = `${(isObjectTracked(sys.star) || sys._featured) ? 'bold ' : ''}12px Kanit`;
+    ctx2D.textAlign = "center";
+    const starDisplay = getDisplayStarName(sys);
+    const starLabelText = sys._featured ? `★ ${starDisplay}` : starDisplay;
+    ctx2D.fillText(starLabelText, centerX, centerY + starRadiusScreen + 16);
+    ctx2D.restore();
+  }
+
+  // Draw Planets
+  sys.planets.forEach(p => {
+    const distWorld = isRealisticScale ? getPlanetDist(sys, p) : Math.max(getPlanetDist(sys, p), starRadiusWorld + 24);
+    const distScreen = distWorld * zoom2D;
+    const sx = centerX + Math.cos(p.angle) * distScreen;
+    const sy = centerY + Math.sin(p.angle) * distScreen;
+
+    const realRadiusScreen = getPlanetRealRadius(p, sys) * zoom2D;
+    const sizeScreen = isRealisticScale
+      ? Math.max(realRadiusScreen, 2.2)
+      : Math.max(getPlanetSchematicSize(p) * zoom2D, 2.4);
+
+    if (sx + sizeScreen * 2 < -60 || sx - sizeScreen * 2 > canvas2D.width + 60 || sy + sizeScreen * 2 < -60 || sy - sizeScreen * 2 > canvas2D.height + 60) {
+      return;
+    }
+
+    const isTracked = isObjectTracked(p);
+
+    ctx2D.save();
+    ctx2D.beginPath();
+    ctx2D.arc(sx, sy, sizeScreen, 0, Math.PI * 2);
+    ctx2D.fillStyle = p.color;
+    if (!realisticLighting) {
+      ctx2D.shadowColor = isTracked ? "#22c55e" : p.color;
+      ctx2D.shadowBlur = isTracked ? 16 : (p.habitable ? 10 : 6);
+    }
+    ctx2D.fill();
+    ctx2D.shadowBlur = 0;
+
+    if (realisticLighting) {
+      ctx2D.clip();
+      const cosA = Math.cos(p.angle);
+      const sinA = Math.sin(p.angle);
+
+      const litX = sx - cosA * sizeScreen * 0.45;
+      const litY = sy - sinA * sizeScreen * 0.45;
+      const sunGrad = ctx2D.createRadialGradient(litX, litY, sizeScreen * 0.05, sx, sy, sizeScreen * 1.15);
+      sunGrad.addColorStop(0, "rgba(255, 255, 255, 0.32)");
+      sunGrad.addColorStop(0.55, "rgba(255, 255, 255, 0.08)");
+      sunGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx2D.fillStyle = sunGrad;
+      ctx2D.fillRect(sx - sizeScreen, sy - sizeScreen, sizeScreen * 2, sizeScreen * 2);
+
+      const shadowCenterX = sx - cosA * sizeScreen * 0.35;
+      const shadowCenterY = sy - sinA * sizeScreen * 0.35;
+      const shadowGrad = ctx2D.createRadialGradient(shadowCenterX, shadowCenterY, sizeScreen * 0.22, sx, sy, sizeScreen * 1.04);
+      shadowGrad.addColorStop(0, "rgba(0, 0, 0, 0)");
+      shadowGrad.addColorStop(0.52, "rgba(2, 4, 12, 0.28)");
+      shadowGrad.addColorStop(0.80, "rgba(1, 2, 8, 0.85)");
+      shadowGrad.addColorStop(1, "rgba(0, 0, 4, 0.96)");
+      ctx2D.fillStyle = shadowGrad;
+      ctx2D.fillRect(sx - sizeScreen, sy - sizeScreen, sizeScreen * 2, sizeScreen * 2);
+    }
+    ctx2D.restore();
+
+    if (p.hasRing) {
+      ctx2D.save();
+      ctx2D.beginPath();
+      ctx2D.ellipse(sx, sy, sizeScreen * 1.8, sizeScreen * 0.6, Math.PI / 4, 0, Math.PI * 2);
+      ctx2D.strokeStyle = realisticLighting
+        ? "rgba(230, 194, 128, 0.42)"
+        : "rgba(230, 194, 128, 0.65)";
+      ctx2D.lineWidth = Math.max(sizeScreen * 0.16, 0.8);
+      ctx2D.stroke();
+      ctx2D.restore();
+    }
+
+    if (isTracked) {
+      drawGreenTrackingHighlightScreen2D(sx, sy, sizeScreen);
+    } else if (selectedObject && selectedObject.id === p.id) {
+      ctx2D.save();
+      ctx2D.beginPath();
+      ctx2D.arc(sx, sy, sizeScreen + 5, 0, Math.PI * 2);
+      ctx2D.strokeStyle = "#60a5fa";
+      ctx2D.lineWidth = 2;
+      ctx2D.stroke();
+      ctx2D.restore();
+    }
+
+    if (showLabels) {
+      ctx2D.save();
+      ctx2D.fillStyle = isTracked ? "#4ade80" : (p.habitable ? "#86efac" : "#cbd5e1");
+      ctx2D.font = `${isTracked ? 'bold ' : ''}11px Kanit`;
+      ctx2D.textAlign = "center";
+      ctx2D.fillText(getDisplayPlanetName(p), sx, sy + sizeScreen + 15);
+      ctx2D.restore();
+    }
+  });
+
+  updateScaleBar();
+}
+
+function select2DAtScreenPos(clientX, clientY) {
+  const rect = canvas2D.getBoundingClientRect();
+  const mouseX = clientX - rect.left;
+  const mouseY = clientY - rect.top;
+
+  const centerX = canvas2D.width / 2 + panX;
+  const centerY = canvas2D.height / 2 + panY;
+
+  const sys = systemsData[currentSystemId];
+
+  const baseStarR = getStarBaseRadius(sys);
+  const starRScreen = Math.max((isRealisticScale ? baseStarR : Math.min(24, Math.max(16, baseStarR))) * zoom2D, 12);
+  if (Math.hypot(mouseX - centerX, mouseY - centerY) <= starRScreen) {
+    showInfoDrawer(sys.star, "star");
+    return;
+  }
+
+  for (let p of sys.planets) {
+    const distWorld = isRealisticScale ? getPlanetDist(sys, p) : Math.max(getPlanetDist(sys, p), (isRealisticScale ? baseStarR : Math.min(24, Math.max(16, baseStarR))) + 24);
+    const sx = centerX + Math.cos(p.angle) * distWorld * zoom2D;
+    const sy = centerY + Math.sin(p.angle) * distWorld * zoom2D;
+    const sizeScreen = isRealisticScale
+      ? Math.max(getPlanetRealRadius(p, sys) * zoom2D, 2.2)
+      : Math.max(getPlanetSchematicSize(p) * zoom2D, 2.4);
+
+    if (Math.hypot(mouseX - sx, mouseY - sy) <= sizeScreen + 14) {
+      showInfoDrawer(p, "planet");
+      return;
+    }
+  }
+}
+
+function handle2DClick(e) {
+  if (dragMovedDist > 6) return;
+  select2DAtScreenPos(e.clientX, e.clientY);
+}
+
+// --- 3D Engine ---
+function createSmoothStarGlowMesh(starRadius, starColorHex) {
+  const glowRadius = starRadius * 3.8;
+  const geo = new THREE.PlaneGeometry(glowRadius * 2, glowRadius * 2);
+  const col = new THREE.Color(starColorHex);
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: col }
+    },
+    vertexShader: `
+      precision highp float;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec4 mvCenter = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        mvCenter.xy += position.xy;
+        gl_Position = projectionMatrix * mvCenter;
+      }
+    `,
+    fragmentShader: `
+      precision highp float;
+      uniform vec3 uColor;
+      varying vec2 vUv;
+      void main() {
+        vec2 centered = (vUv - vec2(0.5)) * 2.0;
+        float dist = length(centered);
+        if (dist >= 1.0) discard;
+
+        float t = clamp((dist - 0.24) / 0.76, 0.0, 1.0);
+        float falloff = pow(1.0 - t, 2.6);
+        float alpha = falloff * 0.46;
+
+        if (alpha < 0.004) discard;
+        gl_FragColor = vec4(uColor, alpha);
+      }
+    `,
+    transparent: true,
+    blending: THREE.NormalBlending,
+    depthWrite: false,
+    depthTest: true
+  });
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.renderOrder = -1;
+  return mesh;
+}
+
+function init3DStars() {
+  starGroup3D = new THREE.Group();
+  const createStarLayer = (count, pointSize, opacity) => {
+    const geo = new THREE.BufferGeometry();
+    const positions = new Float32Array(count * 3);
+
+    for (let i = 0; i < count; i++) {
+      const u = Math.random();
+      const v = Math.random();
+      const theta = 2 * Math.PI * u;
+      const phi = Math.acos(2 * v - 1);
+      const radius = 120000 + Math.random() * 25000;
+
+      positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+      positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+      positions[i * 3 + 2] = radius * Math.cos(phi);
+    }
+
+    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+
+    const mat = new THREE.PointsMaterial({
+      color: 0xffffff,
+      size: pointSize,
+      sizeAttenuation: false,
+      transparent: true,
+      opacity: opacity,
+      depthWrite: false
+    });
+
+    return new THREE.Points(geo, mat);
+  };
+
+  starGroup3D.add(createStarLayer(950, 1.4, 0.65));
+  starGroup3D.add(createStarLayer(260, 2.2, 0.90));
+  starGroup3D.visible = showStarfield;
+  scene3D.add(starGroup3D);
+}
+
+function init3D() {
+  const container = document.getElementById("canvas-container-3d");
+  scene3D = new THREE.Scene();
+
+  camera3D = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.001, 320000);
+  camera3D.position.set(0, 450, 650);
+
+  renderer3D = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+  renderer3D.setClearColor(showStarfield ? 0x010206 : 0x000000, 1);
+  renderer3D.setSize(window.innerWidth, window.innerHeight);
+  renderer3D.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer3D.domElement.style.touchAction = "none";
+  container.appendChild(renderer3D.domElement);
+
+  controls3D = new THREE.OrbitControls(camera3D, renderer3D.domElement);
+  controls3D.enableDamping = true;
+  controls3D.dampingFactor = 0.05;
+  controls3D.minDistance = 0.002;
+  controls3D.maxDistance = 180000;
+  controls3D.enableRotate = true;
+  controls3D.enableZoom = true;
+  controls3D.enablePan = true;
+  controls3D.touches = {
+    ONE: THREE.TOUCH.ROTATE,
+    TWO: THREE.TOUCH.DOLLY_PAN
+  };
+  controls3D.saveState();
+
+  init3DStars();
+
+  ambientLight3D = new THREE.AmbientLight(0xffffff, 0.9);
+  scene3D.add(ambientLight3D);
+
+  dirLight3D = new THREE.DirectionalLight(0xffffff, 0.5);
+  dirLight3D.position.set(0, 500, 0);
+  scene3D.add(dirLight3D);
+
+  raycaster3D = new THREE.Raycaster();
+  mouse3D = new THREE.Vector2();
+
+  renderer3D.domElement.addEventListener("click", handle3DClick);
+
+  let touch3DStartX = 0, touch3DStartY = 0, touch3DMoved = false;
+  renderer3D.domElement.addEventListener("touchstart", e => {
+    if (e.touches.length === 1) {
+      touch3DStartX = e.touches[0].clientX;
+      touch3DStartY = e.touches[0].clientY;
+      touch3DMoved = false;
+    } else {
+      touch3DMoved = true;
+    }
+  }, { passive: true });
+
+  renderer3D.domElement.addEventListener("touchmove", e => {
+    if (e.touches.length === 1) {
+      const dist = Math.hypot(e.touches[0].clientX - touch3DStartX, e.touches[0].clientY - touch3DStartY);
+      if (dist > 10) touch3DMoved = true;
+    } else {
+      touch3DMoved = true;
+    }
+  }, { passive: true });
+
+  renderer3D.domElement.addEventListener("touchend", e => {
+    if (!touch3DMoved && e.changedTouches.length === 1) {
+      select3DAtScreenPos(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+    }
+  });
+
+  window.addEventListener("resize", on3DResize);
+  window.addEventListener("orientationchange", () => setTimeout(on3DResize, 120));
+}
+
+function on3DResize() {
+  camera3D.aspect = window.innerWidth / window.innerHeight;
+  camera3D.updateProjectionMatrix();
+  renderer3D.setSize(window.innerWidth, window.innerHeight);
+}
+
+const ORBIT_SEGMENTS_3D = 2048;
+function syncCameraRelativeOrbitLines3D() {
+  if (!camera3D || orbitLines3D.length === 0) return;
+  const cx = camera3D.position.x;
+  const cy = camera3D.position.y;
+  const cz = camera3D.position.z;
+
+  for (let idx = 0; idx < orbitLines3D.length; idx++) {
+    const line = orbitLines3D[idx];
+    const dist = line.userData.orbitDist;
+    const posAttr = line.geometry.getAttribute("position");
+    const arr = posAttr.array;
+
+    line.position.set(cx, cy, cz);
+
+    for (let i = 0; i <= ORBIT_SEGMENTS_3D; i++) {
+      const theta = (i / ORBIT_SEGMENTS_3D) * Math.PI * 2;
+      const j = i * 3;
+      arr[j] = Math.cos(theta) * dist - cx;
+      arr[j + 1] = -cy;
+      arr[j + 2] = Math.sin(theta) * dist - cz;
+    }
+    posAttr.needsUpdate = true;
+    line.geometry.computeBoundingSphere();
+  }
+}
+
+function build3DScene() {
+  if (starMesh3D) {
+    if (starMesh3D.geometry) starMesh3D.geometry.dispose();
+    if (starMesh3D.material) starMesh3D.material.dispose();
+    scene3D.remove(starMesh3D);
+  }
+  if (hzMesh3D) {
+    if (hzMesh3D.geometry) hzMesh3D.geometry.dispose();
+    if (hzMesh3D.material) hzMesh3D.material.dispose();
+    scene3D.remove(hzMesh3D);
+  }
+  if (trackRing3D) {
+    if (trackRing3D.geometry) trackRing3D.geometry.dispose();
+    if (trackRing3D.material) trackRing3D.material.dispose();
+    scene3D.remove(trackRing3D);
+  }
+  if (starGlowMesh3D) {
+    if (starGlowMesh3D.geometry) starGlowMesh3D.geometry.dispose();
+    if (starGlowMesh3D.material) starGlowMesh3D.material.dispose();
+  }
+  planetMeshes3D.forEach(p => {
+    if (p.mesh.geometry) p.mesh.geometry.dispose();
+    if (p.mesh.material) p.mesh.material.dispose();
+    scene3D.remove(p.mesh);
+  });
+  orbitLines3D.forEach(l => {
+    if (l.geometry) l.geometry.dispose();
+    if (l.material) l.material.dispose();
+    scene3D.remove(l);
+  });
+  planetMeshes3D = [];
+  orbitLines3D = [];
+  hzMesh3D = null;
+  trackRing3D = null;
+  starLight3D = null;
+  starGlowMesh3D = null;
+  starSurfaceUniforms3D = null;
+  starLabel3D = null;
+  planetLabels3D = [];
+
+  const labelsContainer = document.getElementById("labels-container-3d");
+  if (labelsContainer) labelsContainer.innerHTML = "";
+
+  const sys = systemsData[currentSystemId];
+  const isCoolStar = isRedOrCoolDwarfStar(sys);
+
+  const starR = isRealisticScale ? getStarBaseRadius(sys) : getStarBaseRadius(sys) * 0.7;
+  const starGeo = new THREE.SphereGeometry(starR, 64, 64);
+  const plasmaMatObj = createSolarSurfaceMaterial3D(sys.star.color);
+  starSurfaceUniforms3D = plasmaMatObj.uniforms;
+  starMesh3D = new THREE.Mesh(starGeo, plasmaMatObj.material);
+  starMesh3D.userData = { data: sys.star, type: "star", baseRadius: starR };
+  scene3D.add(starMesh3D);
+
+  starGlowMesh3D = createSmoothStarGlowMesh(starR, sys.star.color);
+  starGlowMesh3D.visible = true;
+  starMesh3D.add(starGlowMesh3D);
+
+  if (labelsContainer) {
+    const sLabel = document.createElement("div");
+    sLabel.className = "label-3d-tag text-[12px] text-white";
+    const sName = getDisplayStarName(sys);
+    sLabel.textContent = sys._featured ? `★ ${sName}` : sName;
+    labelsContainer.appendChild(sLabel);
+    starLabel3D = sLabel;
+  }
+
+  starLight3D = new THREE.PointLight(0xffffff, realisticLighting ? 2.4 : 1.5, 0, 0);
+  starMesh3D.add(starLight3D);
+
+  const trackGeo = new THREE.RingGeometry(1.35, 1.75, 48);
+  const trackMat = new THREE.MeshBasicMaterial({
+    color: 0x22c55e,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.9,
+    depthWrite: false
+  });
+  trackRing3D = new THREE.Mesh(trackGeo, trackMat);
+  trackRing3D.rotation.x = Math.PI / 2;
+  trackRing3D.visible = false;
+  scene3D.add(trackRing3D);
+
+  const hz = getHZBounds(sys);
+  if (hz.min && hz.max) {
+    const hzGeo = new THREE.RingGeometry(hz.min, hz.max, 128);
+    const hzMat = new THREE.MeshBasicMaterial({
+      color: 0x2ecc71,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: showHabitableZone ? 0.25 : 0,
+      depthWrite: false
+    });
+    hzMesh3D = new THREE.Mesh(hzGeo, hzMat);
+    hzMesh3D.rotation.x = Math.PI / 2;
+    scene3D.add(hzMesh3D);
+  }
+
+  sys.planets.forEach(p => {
+    const dist = getPlanetDist(sys, p);
+    let size = isRealisticScale ? getPlanetRealRadius(p, sys) : getPlanetSchematicSize(p) * 0.48;
+
+    if (!isRealisticScale) {
+      const ringMult = p.hasRing ? 2.2 : 1.15;
+      const ratioCap = isCoolStar ? 0.16 : 0.36;
+      const maxByStarRatio = (starR * ratioCap) / (p.hasRing ? 1.35 : 1.0);
+      const maxByOrbit = (dist - starR - 2.0) / ringMult;
+      const cap = Math.min(maxByStarRatio, Math.max(0.5, maxByOrbit));
+      if (size > cap) {
+        size = Math.max(0.4, cap);
+      }
+    }
+
+    const orbitGeo = new THREE.BufferGeometry();
+    const positions = new Float32Array((ORBIT_SEGMENTS_3D + 1) * 3);
+    for (let i = 0; i <= ORBIT_SEGMENTS_3D; i++) {
+      const theta = (i / ORBIT_SEGMENTS_3D) * Math.PI * 2;
+      positions[i * 3] = Math.cos(theta) * dist;
+      positions[i * 3 + 1] = 0;
+      positions[i * 3 + 2] = Math.sin(theta) * dist;
+    }
+    orbitGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    const orbitMat = new THREE.LineBasicMaterial({ 
+      color: p.habitable ? 0x4ade80 : 0x93c5fd, 
+      transparent: true, 
+      opacity: showOrbits ? 0.45 : 0 
+    });
+    const orbitLine = new THREE.Line(orbitGeo, orbitMat);
+    orbitLine.frustumCulled = false;
+    orbitLine.userData = { habitable: p.habitable, planetId: p.id, orbitDist: dist };
+    scene3D.add(orbitLine);
+    orbitLines3D.push(orbitLine);
+
+    const planetGeo = new THREE.SphereGeometry(size, 32, 32);
+    const planetMat = new THREE.MeshStandardMaterial({ 
+      color: p.color, 
+      roughness: realisticLighting ? 0.82 : 0.5, 
+      metalness: realisticLighting ? 0.04 : 0.1 
+    });
+    const planetMesh = new THREE.Mesh(planetGeo, planetMat);
+    planetMesh.userData = { data: p, type: "planet" };
+
+    if (p.hasRing) {
+      const ringGeo = new THREE.RingGeometry(size * 1.4, size * 2.2, 32);
+      const ringMat = new THREE.MeshBasicMaterial({ 
+        color: 0xe6c280, 
+        side: THREE.DoubleSide, 
+        transparent: true, 
+        opacity: 0.7 
+      });
+      const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+      ringMesh.rotation.x = Math.PI / 2.5;
+      planetMesh.add(ringMesh);
+    }
+
+    scene3D.add(planetMesh);
+    planetMeshes3D.push({ mesh: planetMesh, data: p, baseSize: size, orbitDist: dist });
+
+    if (labelsContainer) {
+      const pLabel = document.createElement("div");
+      pLabel.className = "label-3d-tag text-[11px]";
+      pLabel.textContent = getDisplayPlanetName(p);
+      labelsContainer.appendChild(pLabel);
+      planetLabels3D.push({ el: pLabel, mesh: planetMesh, data: p, baseSize: size });
+    }
+  });
+
+  syncCameraRelativeOrbitLines3D();
+  apply3DLightingSettings();
+}
+
+function update3DPlanets(dt) {
+  const sys = systemsData[currentSystemId];
+  const camDist = camera3D.position.distanceTo(controls3D.target);
+  const zoomScaleBoost = isRealisticScale ? 1 : (camDist > 900 ? Math.min(6, camDist / 900) : 1);
+  const starR = starMesh3D ? (starMesh3D.userData.baseRadius || 15) : 15;
+
+  if (starMesh3D) {
+    starMesh3D.rotation.y += 0.08 * dt;
+  }
+  if (starSurfaceUniforms3D && isPlaying) {
+    starSurfaceUniforms3D.uTime.value += dt * Math.min(2.5, Math.max(0.5, timeSpeed * 0.4));
+  }
+
+  let trackedMesh3D = null;
+  let trackedRadius3D = 1;
+
+  planetMeshes3D.forEach(item => {
+    const p = item.data;
+    const dist = getPlanetDist(sys, p);
+    item.mesh.position.x = Math.cos(p.angle) * dist;
+    item.mesh.position.z = Math.sin(p.angle) * dist;
+    item.mesh.rotation.y += 0.01;
+
+    const ringMult = p.hasRing ? 2.1 : 1.05;
+    const maxScale = Math.max(1, (dist - starR - 1.5) / (item.baseSize * ringMult));
+    const appliedScale = isRealisticScale ? 1 : Math.min(zoomScaleBoost, maxScale);
+
+    item.mesh.scale.setScalar(appliedScale);
+    item.currentWorldRadius = item.baseSize * appliedScale;
+
+    if (isObjectTracked(p)) {
+      trackedMesh3D = item.mesh;
+      trackedRadius3D = item.currentWorldRadius;
+    }
+  });
+
+  if (trackedObject && isObjectTracked(sys.star)) {
+    trackedMesh3D = starMesh3D;
+    trackedRadius3D = starR;
+  }
+
+  if (trackedObject && trackedMesh3D) {
+    const currentPos = trackedMesh3D.position;
+    const delta = new THREE.Vector3().subVectors(currentPos, lastTrackedPos3D);
+    camera3D.position.add(delta);
+    controls3D.target.copy(currentPos);
+    lastTrackedPos3D.copy(currentPos);
+
+    if (trackRing3D) {
+      trackRing3D.visible = true;
+      trackRing3D.position.copy(currentPos);
+      const pulse = 1 + 0.08 * Math.sin(performance.now() * 0.006);
+      trackRing3D.scale.setScalar(Math.max(trackedRadius3D, 0.05) * pulse);
+    }
+  } else if (trackRing3D) {
+    trackRing3D.visible = false;
+  }
+
+  if (showOrbits) {
+    const distFactor = Math.max(0, Math.min(1, (camDist - 500) / 2500));
+    orbitLines3D.forEach(l => {
+      const isTrackedOrbit = trackedObject && trackedObject.id && l.userData.planetId === trackedObject.id;
+      if (isTrackedOrbit) {
+        l.material.color.setHex(0x22c55e);
+        l.material.opacity = 0.95;
+      } else {
+        l.material.color.setHex(l.userData.habitable ? 0x4ade80 : 0x93c5fd);
+        const baseOp = l.userData.habitable ? 0.5 : 0.35;
+        l.material.opacity = Math.min(0.95, baseOp + distFactor * 0.55);
+      }
+    });
+  }
+}
+
+function update3DLabels() {
+  const labelsContainer = document.getElementById("labels-container-3d");
+  if (!labelsContainer) return;
+
+  if (!showLabels || viewMode !== "3d") {
+    labelsContainer.classList.add("hidden");
+    return;
+  }
+  labelsContainer.classList.remove("hidden");
+
+  const sys = systemsData[currentSystemId];
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const cameraUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera3D.quaternion);
+  const projVec = new THREE.Vector3();
+
+  function positionTag(el, worldPos, worldRadius, isTracked, isStar, isHabitable) {
+    if (!el) return;
+    projVec.copy(worldPos).addScaledVector(cameraUp, -worldRadius);
+    projVec.project(camera3D);
+
+    if (projVec.z > 1) {
+      el.style.display = "none";
+      return;
+    }
+
+    const screenX = (projVec.x * 0.5 + 0.5) * width;
+    const screenY = (-projVec.y * 0.5 + 0.5) * height + 10;
+
+    el.style.display = "block";
+    el.style.left = `${screenX}px`;
+    el.style.top = `${screenY}px`;
+
+    if (isTracked) {
+      el.style.color = "#4ade80";
+      el.style.fontWeight = "600";
+    } else {
+      el.style.color = isStar ? (sys._featured ? "#fcd34d" : "#ffffff") : (isHabitable ? "#86efac" : "#cbd5e1");
+      el.style.fontWeight = (isStar && sys._featured) ? "600" : "400";
+    }
+  }
+
+  if (starMesh3D && starLabel3D) {
+    const starR = starMesh3D.userData.baseRadius || 15;
+    positionTag(starLabel3D, starMesh3D.position, starR, isObjectTracked(sys.star), true, false);
+  }
+
+  planetLabels3D.forEach((item, idx) => {
+    const pMeshInfo = planetMeshes3D[idx];
+    const worldR = pMeshInfo && pMeshInfo.currentWorldRadius ? pMeshInfo.currentWorldRadius : item.baseSize;
+    positionTag(item.el, item.mesh.position, worldR, isObjectTracked(item.data), false, item.data.habitable);
+  });
+}
+
+function select3DAtScreenPos(clientX, clientY) {
+  if (viewMode !== "3d") return;
+  mouse3D.x = (clientX / window.innerWidth) * 2 - 1;
+  mouse3D.y = -(clientY / window.innerHeight) * 2 + 1;
+
+  raycaster3D.setFromCamera(mouse3D, camera3D);
+  const intersects = raycaster3D.intersectObjects(scene3D.children, true);
+
+  for (let i = 0; i < intersects.length; i++) {
+    const target = intersects[i].object;
+    if (target.userData && target.userData.data) {
+      showInfoDrawer(target.userData.data, target.userData.type);
+      return;
+    }
+  }
+}
+
+function handle3DClick(e) {
+  select3DAtScreenPos(e.clientX, e.clientY);
+}
+
+// --- Animation Loop ---
+function animate(now) {
+  requestAnimationFrame(animate);
+
+  if (!now) now = performance.now();
+  const dt = Math.min((now - lastFrameTime) / 1000, 0.1);
+  lastFrameTime = now;
+
+  if (isPlaying) {
+    const sys = systemsData[currentSystemId];
+    sys.planets.forEach(p => {
+      const angularVel = getPlanetAngularSpeed(sys, p);
+      p.angle += angularVel * timeSpeed * dt;
+    });
+  }
+
+  if (viewMode === "2d") {
+    render2D();
+  } else {
+    update3DPlanets(dt);
+    controls3D.update();
+    camera3D.updateMatrixWorld();
+    syncCameraRelativeOrbitLines3D();
+    update3DLabels();
+    updateScaleBar();
+    renderer3D.render(scene3D, camera3D);
+  }
+}
+
+// --- UI Actions & Controls ---
+function switchViewMode(mode) {
+  viewMode = mode;
+  const btn2d = document.getElementById("btn-mode-2d");
+  const btn3d = document.getElementById("btn-mode-3d");
+  const container2d = document.getElementById("canvas-container-2d");
+  const container3d = document.getElementById("canvas-container-3d");
+
+  if (mode === "2d") {
+    btn2d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md";
+    btn3d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
+    container2d.classList.remove("hidden");
+    container3d.classList.add("hidden");
+    resize2DCanvas();
+    if (trackedObject) zoomCameraToTrackedObject(trackedObject);
+  } else {
+    btn3d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md";
+    btn2d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
+    container3d.classList.remove("hidden");
+    container2d.classList.add("hidden");
+    on3DResize();
+    if (trackedObject) zoomCameraToTrackedObject(trackedObject);
+  }
+  updateScaleBar();
+}
+
+function toggleHabitableZone() {
+  showHabitableZone = !showHabitableZone;
+  const btnText = document.getElementById("hz-status-text");
+  const btn = document.getElementById("btn-hz-toggle");
+
+  btnText.innerText = showHabitableZone ? "ON" : "OFF";
+  btn.className = showHabitableZone
+    ? "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-lg bg-emerald-600 text-white transition-all border border-emerald-400 glow-effect flex items-center gap-1.5"
+    : "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-lg bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-400 transition-all border border-emerald-600/50 flex items-center gap-1.5";
+
+  if (hzMesh3D) hzMesh3D.material.opacity = showHabitableZone ? 0.25 : 0;
+}
+
+function togglePlayPause() {
+  isPlaying = !isPlaying;
+  const icon = document.getElementById("icon-play-pause");
+  icon.className = isPlaying ? "fa-solid fa-pause text-xs md:text-sm" : "fa-solid fa-play ml-0.5 text-xs md:text-sm";
+}
+
+function updateSpeed(val) {
+  timeSpeed = parseFloat(val);
+  const formatted = `${timeSpeed.toFixed(1)}x`;
+  document.getElementById("speed-label").innerText = formatted;
+  const miniLabel = document.getElementById("mini-speed-label");
+  if (miniLabel) miniLabel.innerText = formatted;
+  syncSpeedPresetButtons();
+}
+
+function toggleScaleMode() {
+  isRealisticScale = !isRealisticScale;
+  document.getElementById("scale-mode-text").innerText = isRealisticScale ? "Realistic" : "Schematic";
+  build3DScene();
+  if (trackedObject) {
+    zoomCameraToTrackedObject(trackedObject);
+  } else {
+    autoFitCameraForSystem();
+  }
+  updateScaleBar();
+}
+
+function toggleOrbits() {
+  showOrbits = !showOrbits;
+  const btn = document.getElementById("btn-orbit-toggle");
+  if (btn) {
+    btn.className = showOrbits
+      ? "p-1.5 md:p-2 text-xs rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 transition-all border border-blue-500/30"
+      : "p-1.5 md:p-2 text-xs rounded-lg bg-slate-800 text-slate-400 hover:bg-slate-700 transition-all border border-slate-700";
+  }
+  orbitLines3D.forEach(l => l.material.opacity = showOrbits ? 0.45 : 0);
+}
+
+function toggleLabels() {
+  showLabels = !showLabels;
+  const btn = document.getElementById("btn-label-toggle");
+  if (btn) {
+    btn.className = showLabels
+      ? "p-1.5 md:p-2 text-xs rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 transition-all border border-blue-500/30"
+      : "p-1.5 md:p-2 text-xs rounded-lg bg-slate-800 text-slate-400 hover:bg-slate-700 transition-all border border-slate-700";
+  }
+  const labelsContainer = document.getElementById("labels-container-3d");
+  if (labelsContainer) labelsContainer.classList.toggle("hidden", !showLabels || viewMode !== "3d");
+}
+
+function resetCamera() {
+  stopTracking();
+  resetAllViewCameras();
+}
+
+// --- Info Drawer ---
+function showInfoDrawer(item, type) {
+  selectedObject = item;
+  updateTrackingUI();
+  if (window.innerWidth < 768) toggleSystemSidebar(false);
+  toggleSettingsPanel(false);
+  const drawer = document.getElementById("planet-drawer");
+  const sys = systemsData[currentSystemId];
+  
+  document.getElementById("info-type").innerText = type === "star" ? t("typeStar") : t("typePlanet");
+  document.getElementById("info-name").innerText = type === "star" ? getDisplayStarName(sys) : getDisplayPlanetName(item);
+  document.getElementById("info-desc").innerText = getDisplayDesc(item, sys);
+  document.getElementById("info-mass").innerText = item.mass || "-";
+  document.getElementById("info-radius").innerText = (type === "star" ? (item.displayRadius || `${(item._parsedSolarR || 1).toFixed(2)} R☉`) : (item.radius || `${(item._parsedEarthR || 1).toFixed(2)} R⊕`)) || "-";
+  document.getElementById("info-period").innerText = type === "star" ? "N/A" : `${item.periodDays} ${t("earthDays")}`;
+  document.getElementById("info-temp").innerText = item.temp || "-";
+  document.getElementById("info-distance").innerText = getDisplayDistance(item, type, sys);
+  document.getElementById("info-rotation").innerText = getDisplayRotation(item, type, sys);
+  document.getElementById("info-funfact").innerText = getDisplayFunFact(item, sys);
+
+  const featBox = document.getElementById("info-featured-box");
+  const featNote = document.getElementById("info-featured-note");
+  if (featBox && featNote) {
+    if (sys._featured) {
+      featBox.classList.remove("hidden");
+      featNote.innerText = getFeaturedNote(sys._featured);
+    } else {
+      featBox.classList.add("hidden");
+    }
+  }
+
+  const habBox = document.getElementById("info-habitable-box");
+  const habIcon = document.getElementById("info-habitable-icon");
+  const habTitle = document.getElementById("info-habitable-title");
+  const habDesc = document.getElementById("info-habitable-desc");
+
+  if (type === "planet") {
+    habBox.classList.remove("hidden");
+    if (item.habitable) {
+      habBox.className = "p-2.5 rounded-lg border flex items-center gap-3 bg-emerald-950/40 border-emerald-800 text-emerald-400";
+      habIcon.className = "fa-solid fa-seedling text-lg text-emerald-400";
+      habTitle.innerText = t("habitableTitle");
+      habDesc.innerText = t("habitableDesc");
+    } else {
+      habBox.className = "p-2.5 rounded-lg border flex items-center gap-3 bg-slate-900/60 border-slate-800 text-slate-400";
+      habIcon.className = "fa-solid fa-ban text-lg text-slate-500";
+      habTitle.innerText = t("nonHabitableTitle");
+      habDesc.innerText = t("nonHabitableDesc");
+    }
+  } else {
+    habBox.classList.add("hidden");
+  }
+
+  drawer.classList.remove("hidden", "translate-x-full", "opacity-0");
+}
+
+function closeInfoDrawer() {
+  selectedObject = null;
+  updateTrackingUI();
+  const drawer = document.getElementById("planet-drawer");
+  drawer.classList.add("translate-x-full", "opacity-0");
+  setTimeout(() => drawer.classList.add("hidden"), 300);
+}
+
+// --- Custom System Modal & Logic ---
+function openAddSystemModal() {
+  const modal = document.getElementById("add-system-modal");
+  modal.classList.remove("hidden");
+  setTimeout(() => modal.classList.remove("opacity-0"), 10);
+  
+  const container = document.getElementById("planet-rows-container");
+  container.innerHTML = "";
+  addPlanetRow(currentLang === "en" ? "Planet b" : "ดาวเคราะห์ b", 80, 0.02, 6, "#3498db", true);
+  addPlanetRow(currentLang === "en" ? "Planet c" : "ดาวเคราะห์ c", 140, 0.012, 9, "#e67e22", false);
+}
+
+function closeAddSystemModal() {
+  const modal = document.getElementById("add-system-modal");
+  modal.classList.add("opacity-0");
+  setTimeout(() => modal.classList.add("hidden"), 200);
+}
+
+function addPlanetRow(name="", dist=100, speed=0.02, size=6, color="#3498db", habitable=false) {
+  const container = document.getElementById("planet-rows-container");
+  const index = container.children.length + 1;
+  const row = document.createElement("div");
+  row.className = "planet-row p-3 bg-slate-950/80 rounded-xl border border-slate-800 space-y-2 relative";
+  
+  row.innerHTML = `
+    <div class="flex justify-between items-center">
+      <span class="text-slate-400 font-semibold text-[11px]">${t("modalPlanetIdx")} ${index}</span>
+      ${index > 1 ? `<button type="button" onclick="this.parentElement.parentElement.remove()" class="text-rose-400 hover:text-rose-300 text-xs"><i class="fa-solid fa-trash"></i></button>` : ''}
+    </div>
+    <div class="grid grid-cols-3 gap-2">
+      <div>
+        <label class="block text-[10px] text-slate-500 mb-0.5">${t("modalPlanetName")}</label>
+        <input type="text" value="${name || 'Planet '+index}" required class="p-name w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-white text-[11px]">
+      </div>
+      <div>
+        <label class="block text-[10px] text-slate-500 mb-0.5">${t("modalPlanetDist")}</label>
+        <input type="number" value="${dist}" min="40" max="400" required class="p-dist w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-white text-[11px]">
+      </div>
+      <div>
+        <label class="block text-[10px] text-slate-500 mb-0.5">${t("modalPlanetSize")}</label>
+        <input type="number" value="${size}" min="3" max="25" required class="p-size w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-white text-[11px]">
+      </div>
+    </div>
+    <div class="grid grid-cols-3 gap-2 items-center">
+      <div>
+        <label class="block text-[10px] text-slate-500 mb-0.5">${t("modalPlanetColor")}</label>
+        <input type="color" value="${color}" class="p-color w-full h-7 bg-slate-900 border border-slate-800 rounded cursor-pointer">
+      </div>
+      <div>
+        <label class="block text-[10px] text-slate-500 mb-0.5">${t("modalPlanetSpeed")}</label>
+        <input type="number" value="${speed}" step="0.005" min="0.001" max="0.1" required class="p-speed w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-white text-[11px]">
+      </div>
+      <div class="pt-3 flex items-center gap-1.5">
+        <input type="checkbox" ${habitable ? 'checked' : ''} class="p-habitable accent-emerald-500 rounded cursor-pointer">
+        <label class="text-[10px] text-emerald-400">Habitable</label>
+      </div>
+    </div>
+  `;
+  container.appendChild(row);
+}
+
+function handleCreateSystem(e) {
+  e.preventDefault();
+  const sysName = document.getElementById("input-system-name").value;
+  const sysYear = document.getElementById("input-system-year").value || "2024";
+  const starName = document.getElementById("input-star-name").value;
+  const starColor = document.getElementById("input-star-color").value;
+
+  const newId = "custom_" + Date.now();
+  const planetRows = document.querySelectorAll(".planet-row");
+  const planets = [];
+
+  planetRows.forEach((row, idx) => {
+    const name = row.querySelector(".p-name").value;
+    const dist = parseFloat(row.querySelector(".p-dist").value);
+    const size = parseFloat(row.querySelector(".p-size").value);
+    const color = row.querySelector(".p-color").value;
+    const speed = parseFloat(row.querySelector(".p-speed").value);
+    const habitable = row.querySelector(".p-habitable").checked;
+    const au = dist / 135;
+    const estimatedPeriodDays = Math.max(1, Math.round(Math.pow(au, 1.5) * 365.25));
+
+    planets.push({
+      id: `${newId}_p${idx}`,
+      name: name,
+      dist: dist,
+      speed: speed,
+      size: size,
+      realRadiusEarth: parseFloat((size / 6).toFixed(2)),
+      color: color,
+      hasRing: false,
+      realDistAU: parseFloat(au.toFixed(3)),
+      periodDays: estimatedPeriodDays,
+      mass: "1.0 M⊕ (Estimated)",
+      radius: `${(size / 6).toFixed(2)} R⊕`,
+      temp: habitable ? "280 K" : "400 K",
+      habitable: habitable,
+      desc: "ดาวเคราะห์ที่สร้างขึ้นโดยผู้ใช้งาน",
+      descEn: "Custom exoplanet created by user.",
+      funFact: "เป็นระบบดาวเคราะห์ที่ออกแบบขึ้นเองในสคริปต์ Explorer",
+      funFactEn: "Custom planetary system designed in HZ Explorer."
+    });
+  });
+
+  const newSystem = {
+    id: newId,
+    name: sysName,
+    type: "Custom System",
+    discoveryYear: sysYear,
+    hzMin: 70,
+    hzMax: 150,
+    hzMinAU: 70 / 135,
+    hzMaxAU: 150 / 135,
+    realAuScale: REAL_AU_BASE_PX,
+    isCustom: true,
+    star: {
+      name: starName,
+      radius: 20,
+      displayRadius: "1.00 R☉",
+      realRadiusSolar: 1.0,
+      color: starColor,
+      type: "Custom Star",
+      temp: "5,500 K",
+      mass: "1.0 M☉",
+      desc: "ดาวฤกษ์ศูนย์กลางของระบบที่ผู้ใช้สร้างขึ้น",
+      descEn: "Custom host star created by user."
+    },
+    planets: planets
+  };
+
+  calibrateSystemOrbits(newSystem);
+  newSystem._featured = getFeaturedMeta(newSystem);
+  systemsData[newId] = newSystem;
+  
+  const customOnly = {};
+  Object.keys(systemsData).forEach(k => { if (systemsData[k].isCustom) customOnly[k] = systemsData[k]; });
+  localStorage.setItem("custom_stellar_systems", JSON.stringify(customOnly));
+
+  renderPrefixFilterChips();
+  closeAddSystemModal();
+  selectSystem(newId);
+  if (window.innerWidth < 768) toggleSystemSidebar(false);
+}
+
+function setupEventListeners() {
+  window.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      closeAddSystemModal();
+      closeInfoDrawer();
+      toggleSettingsPanel(false);
+    }
+  });
+
+  document.addEventListener("mousedown", e => {
+    if (!isSettingsOpen) return;
+    const panel = document.getElementById("settings-panel");
+    const btn = document.getElementById("btn-settings-toggle");
+    if (panel && !panel.contains(e.target) && btn && !btn.contains(e.target)) {
+      toggleSettingsPanel(false);
+    }
+  });
+}
