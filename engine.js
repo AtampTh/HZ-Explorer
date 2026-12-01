@@ -290,7 +290,7 @@ function setLanguage(lang) {
   setTxt("btn-light-normal", t("lightNormal"));
   setTxt("btn-light-realistic", t("lightRealistic"));
   setTxt("sidebar-title-text", t("sidebarTitle"));
-  setTxt("filter-label-text", t("filterLabel"));
+  setTxt("filter-label-text", currentLang === "en" ? "Quick filter:" : "ตัวกรองด่วน:");
   setTxt("btn-add-system-text", t("addSystemBtn"));
   setTxt("info-featured-title", t("featuredInfoTitle"));
   setTxt("info-mass-label", t("massLabel"));
@@ -302,7 +302,7 @@ function setLanguage(lang) {
   setTxt("info-funfact-label", t("funFactLabel"));
   setTxt("tracking-prefix-text", t("trackingBannerPrefix"));
   setTxt("tracking-cancel-text", t("cancelBtn"));
-  setTxt("mini-planet-strip-label", t("miniPlanetStrip"));
+  setTxt("mini-planet-strip-label", currentLang === "en" ? "Planets & Speed" : "แถบดาว & ความเร็ว");
   setTxt("mini-speed-prefix", t("miniSpeedPrefix"));
   setTxt("modal-add-title", t("modalAddTitle"));
   setTxt("modal-sys-name-label", t("modalSysName"));
@@ -316,7 +316,9 @@ function setLanguage(lang) {
   setTxt("modal-btn-submit", t("modalSubmitBtn"));
 
   const searchInput = document.getElementById("system-search-input");
-  if (searchInput) searchInput.placeholder = t("searchPlaceholder");
+  if (searchInput) {
+    searchInput.placeholder = currentLang === "en" ? "Search system..." : "ค้นหาชื่อระบบ...";
+  }
 
   const sys = systemsData[currentSystemId];
   if (sys) {
@@ -2034,23 +2036,31 @@ function createSolarSurfaceMaterial3D(starColorHex) {
   return { material: mat, uniforms: uniforms };
 }
 
-// --- UI Toggles ---
-function togglePlanetStrip(forceState) {
+// --- UI Toggles (Unified Bottom Dock: Planet Strip + Speed Bar ปิด/เปิดพร้อมกัน) ---
+function toggleUnifiedBottomDock(forceState) {
   const strip = document.getElementById("planet-selector-strip");
-  const miniBtn = document.getElementById("btn-open-planet-strip");
-  if (!strip || !miniBtn) return;
-  isPlanetStripOpen = forceState !== undefined ? forceState : !isPlanetStripOpen;
-  strip.classList.toggle("hidden", !isPlanetStripOpen);
-  miniBtn.classList.toggle("hidden", isPlanetStripOpen);
+  const speedBar = document.getElementById("speed-controls-bar");
+  const miniStripBtn = document.getElementById("btn-open-planet-strip");
+  const miniSpeedBtn = document.getElementById("btn-open-speed-bar");
+  if (!strip || !speedBar) return;
+
+  const nextState = forceState !== undefined ? !!forceState : !(isPlanetStripOpen && isSpeedBarOpen);
+  isPlanetStripOpen = nextState;
+  isSpeedBarOpen = nextState;
+
+  strip.classList.toggle("hidden", !nextState);
+  speedBar.classList.toggle("hidden", !nextState);
+
+  if (miniStripBtn) miniStripBtn.classList.toggle("hidden", nextState);
+  if (miniSpeedBtn) miniSpeedBtn.classList.add("hidden");
+}
+
+function togglePlanetStrip(forceState) {
+  toggleUnifiedBottomDock(forceState);
 }
 
 function toggleSpeedBar(forceState) {
-  const bar = document.getElementById("speed-controls-bar");
-  const miniBtn = document.getElementById("btn-open-speed-bar");
-  if (!bar || !miniBtn) return;
-  isSpeedBarOpen = forceState !== undefined ? forceState : !isSpeedBarOpen;
-  bar.classList.toggle("hidden", !isSpeedBarOpen);
-  miniBtn.classList.toggle("hidden", isSpeedBarOpen);
+  toggleUnifiedBottomDock(forceState);
 }
 
 function setPresetSpeed(mult) {
@@ -3978,15 +3988,15 @@ function switchViewMode(mode) {
   const container3d = document.getElementById("canvas-container-3d");
 
   if (mode === "2d") {
-    if (btn2d) btn2d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md";
-    if (btn3d) btn3d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
+    if (btn2d) btn2d.className = "px-2.5 md:px-3 py-1 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md";
+    if (btn3d) btn3d.className = "px-2.5 md:px-3 py-1 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
     if (container2d) container2d.classList.remove("hidden");
     if (container3d) container3d.classList.add("hidden");
     resize2DCanvas();
     if (trackedObject) zoomCameraToTrackedObject(trackedObject);
   } else {
-    if (btn3d) btn3d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md";
-    if (btn2d) btn2d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
+    if (btn3d) btn3d.className = "px-2.5 md:px-3 py-1 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md";
+    if (btn2d) btn2d.className = "px-2.5 md:px-3 py-1 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
     if (container3d) container3d.classList.remove("hidden");
     if (container2d) container2d.classList.add("hidden");
     on3DResize();
@@ -4003,8 +4013,8 @@ function toggleHabitableZone() {
   if (btnText) btnText.innerText = showHabitableZone ? "ON" : "OFF";
   if (btn) {
     btn.className = showHabitableZone
-      ? "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-lg bg-emerald-600 text-white transition-all border border-emerald-400 glow-effect flex items-center gap-1.5"
-      : "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-lg bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-400 transition-all border border-emerald-600/50 flex items-center gap-1.5";
+      ? "px-2.5 md:px-3 py-1 text-[11px] md:text-xs font-semibold rounded-lg bg-emerald-600 text-white transition-all border border-emerald-400 glow-effect flex items-center gap-1.5"
+      : "px-2.5 md:px-3 py-1 text-[11px] md:text-xs font-semibold rounded-lg bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-400 transition-all border border-emerald-600/50 flex items-center gap-1.5";
   }
 
   if (hzMesh3D) hzMesh3D.material.opacity = showHabitableZone ? 0.25 : 0;
@@ -4014,7 +4024,7 @@ function togglePlayPause() {
   isPlaying = !isPlaying;
   const icon = document.getElementById("icon-play-pause");
   if (icon) {
-    icon.className = isPlaying ? "fa-solid fa-pause text-xs md:text-sm" : "fa-solid fa-play ml-0.5 text-xs md:text-sm";
+    icon.className = isPlaying ? "fa-solid fa-pause text-xs" : "fa-solid fa-play ml-0.5 text-xs";
   }
 }
 
@@ -4185,7 +4195,7 @@ function closeInfoDrawer() {
 function openAddSystemModal() {
   toggleSettingsPanel(false);
   document.getElementById("add-system-modal").classList.remove("hidden");
-  const container = document.getElementById("modal-planets-container") || document.getElementById("planet-rows-container");
+  const container = document.getElementById("planet-rows-container") || document.getElementById("modal-planets-container");
   if (container) container.innerHTML = "";
   addPlanetInputRow();
 }
@@ -4195,7 +4205,7 @@ function closeAddSystemModal() {
 }
 
 function addPlanetInputRow() {
-  const container = document.getElementById("modal-planets-container") || document.getElementById("planet-rows-container");
+  const container = document.getElementById("planet-rows-container") || document.getElementById("modal-planets-container");
   if (!container) return;
   const idx = container.children.length + 1;
   const row = document.createElement("div");
@@ -4220,7 +4230,7 @@ function handleSaveCustomSystem(e) {
   const starName = document.getElementById("inp-star-name").value.trim();
   const starColor = document.getElementById("inp-star-color").value;
 
-  const planetRows = document.querySelectorAll("#modal-planets-container > div, #planet-rows-container > div");
+  const planetRows = document.querySelectorAll("#planet-rows-container > div, #modal-planets-container > div");
   if (planetRows.length === 0) return alert(t("alertMinPlanet"));
 
   const planets = [];
@@ -4307,99 +4317,57 @@ function setupEventListeners() {
     const el = document.getElementById(id);
     if (!el || el.dataset.bound === "1") return;
     el.dataset.bound = "1";
-    el.style.pointerEvents = "auto";
-    el.addEventListener("click", (e) => {
-      e.stopPropagation();
-      handler(e);
-    });
+    el.addEventListener("click", handler);
   };
 
+  bindBtn("btn-toggle-systems", () => toggleSystemSidebar());
+  bindBtn("btn-close-sidebar", () => toggleSystemSidebar(false));
   bindBtn("btn-mode-2d", () => switchViewMode("2d"));
   bindBtn("btn-mode-3d", () => switchViewMode("3d"));
   bindBtn("btn-hz-toggle", toggleHabitableZone);
-  bindBtn("btn-scale-toggle", toggleScaleMode);
-  bindBtn("btn-orbit-toggle", toggleOrbits);
-  bindBtn("btn-label-toggle", toggleLabels);
   bindBtn("btn-settings-toggle", () => toggleSettingsPanel());
   bindBtn("btn-close-settings", () => toggleSettingsPanel(false));
-  bindBtn("btn-lang-th", () => setLanguage("th"));
-  bindBtn("btn-lang-en", () => setLanguage("en"));
   bindBtn("btn-bg-stars", () => setStarfieldMode(true));
   bindBtn("btn-bg-black", () => setStarfieldMode(false));
   bindBtn("btn-light-normal", () => setRealisticLighting(false));
   bindBtn("btn-light-realistic", () => setRealisticLighting(true));
-  bindBtn("btn-toggle-systems", () => toggleSystemSidebar());
-  bindBtn("btn-close-sidebar", () => toggleSystemSidebar(false));
-  bindBtn("btn-open-add-modal", openAddSystemModal);
-  bindBtn("btn-close-add-modal", closeAddSystemModal);
-  bindBtn("btn-cancel-add-modal", closeAddSystemModal);
-  bindBtn("btn-add-planet-row", addPlanetInputRow);
+  bindBtn("btn-lang-th", () => setLanguage("th"));
+  bindBtn("btn-lang-en", () => setLanguage("en"));
+  bindBtn("btn-play-pause", togglePlayPause);
+  bindBtn("btn-scale-toggle", toggleScaleMode);
+  bindBtn("btn-orbit-toggle", toggleOrbits);
+  bindBtn("btn-label-toggle", toggleLabels);
+  bindBtn("btn-reset-cam", resetCamera);
   bindBtn("btn-close-drawer", closeInfoDrawer);
   bindBtn("btn-track-drawer", toggleTrackSelected);
   bindBtn("btn-stop-tracking", stopTracking);
-  bindBtn("btn-close-planet-strip", () => togglePlanetStrip(false));
-  bindBtn("btn-open-planet-strip", () => togglePlanetStrip(true));
-  bindBtn("btn-close-speed-bar", () => toggleSpeedBar(false));
-  bindBtn("btn-open-speed-bar", () => toggleSpeedBar(true));
-  bindBtn("btn-play-pause", togglePlayPause);
-  bindBtn("btn-reset-camera", resetCamera);
+  bindBtn("btn-add-system", openAddSystemModal);
+  bindBtn("btn-close-modal", closeAddSystemModal);
+  bindBtn("btn-cancel-modal", closeAddSystemModal);
+  bindBtn("btn-add-planet-row", addPlanetInputRow);
 
-  const searchInput = document.getElementById("system-search-input");
-  const clearSearchBtn = document.getElementById("btn-clear-search");
-  if (searchInput) {
-    searchInput.style.pointerEvents = "auto";
-    searchInput.addEventListener("input", (e) => {
-      systemSearchQuery = e.target.value;
-      if (clearSearchBtn) clearSearchBtn.classList.toggle("hidden", !systemSearchQuery);
-      if (typeof renderSystemList === "function") renderSystemList();
-    });
-  }
-  if (clearSearchBtn) {
-    bindBtn("btn-clear-search", () => {
-      systemSearchQuery = "";
-      if (searchInput) searchInput.value = "";
-      clearSearchBtn.classList.add("hidden");
-      if (typeof renderSystemList === "function") renderSystemList();
-    });
-  }
-
-  document.querySelectorAll(".speed-preset-btn").forEach((btn) => {
-    if (btn.dataset.bound === "1") return;
-    btn.dataset.bound = "1";
-    btn.style.pointerEvents = "auto";
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const sp = parseFloat(btn.getAttribute("data-speed"));
-      if (!isNaN(sp)) setPresetSpeed(sp);
-    });
-  });
+  // Unified Bottom Dock Toggle (ปิด/เปิดแถบดาวและแถบควบคุมความเร็วพร้อมกัน)
+  bindBtn("btn-close-planet-strip", () => toggleUnifiedBottomDock(false));
+  bindBtn("btn-open-planet-strip", () => toggleUnifiedBottomDock(true));
+  bindBtn("btn-close-speed-bar", () => toggleUnifiedBottomDock(false));
+  bindBtn("btn-open-speed-bar", () => toggleUnifiedBottomDock(true));
 
   const speedSlider = document.getElementById("speed-slider");
   if (speedSlider && speedSlider.dataset.bound !== "1") {
     speedSlider.dataset.bound = "1";
-    speedSlider.style.pointerEvents = "auto";
-    speedSlider.addEventListener("input", (e) => updateSpeed(e.target.value));
+    speedSlider.addEventListener("input", e => updateSpeed(e.target.value));
   }
 
-  const addSysForm = document.getElementById("add-system-form");
-  if (addSysForm && addSysForm.dataset.bound !== "1") {
-    addSysForm.dataset.bound = "1";
-    addSysForm.addEventListener("submit", handleSaveCustomSystem);
+  const customForm = document.getElementById("custom-system-form") || document.getElementById("add-system-form");
+  if (customForm && customForm.dataset.bound !== "1") {
+    customForm.dataset.bound = "1";
+    customForm.addEventListener("submit", handleSaveCustomSystem);
   }
 
-  // คงค่า fixed สำหรับหน้าต่างลอย และตั้งค่า pointer-events ให้กดได้แน่นอน
-  ["planet-selector-strip", "speed-controls-bar", "system-sidebar", "planet-drawer", "settings-panel", "tracking-status-banner", "btn-open-planet-strip", "btn-open-speed-bar"].forEach((id) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.style.pointerEvents = "auto";
-    }
-  });
-
-  document.addEventListener("pointerdown", (e) => {
-    if (!isSettingsOpen) return;
-    const panel = document.getElementById("settings-panel");
-    const btn = document.getElementById("btn-settings-toggle");
-    if (panel && btn && !panel.contains(e.target) && !btn.contains(e.target)) {
+  document.addEventListener("click", (e) => {
+    const settingsPanel = document.getElementById("settings-panel");
+    const settingsBtn = document.getElementById("btn-settings-toggle");
+    if (isSettingsOpen && settingsPanel && !settingsPanel.contains(e.target) && settingsBtn && !settingsBtn.contains(e.target)) {
       toggleSettingsPanel(false);
     }
   });
