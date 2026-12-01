@@ -51,20 +51,6 @@
       border: none !important;
       border-radius: 9999px !important;
     }
-
-    /* จัดระเบียบแถวดาวเคราะห์ไม่ให้ข้อความทับปุ่มสี */
-    #planet-rows-container > div {
-      display: flex !important;
-      align-items: center !important;
-      gap: 6px !important;
-    }
-    #planet-rows-container label {
-      max-width: 64px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font-size: 10px !important;
-    }
   </style>
 </head>
 <body class="relative h-[100dvh] w-screen overflow-hidden bg-[#010206]">
@@ -145,7 +131,7 @@
           </div>
         </div>
 
-        <button id="btn-toggle-systems" type="button" onclick="toggleSystemSidebar()" class="px-2.5 py-1.5 rounded-lg bg-blue-600/30 hover:bg-blue-600/50 border border-blue-500/40 text-blue-300 text-xs font-semibold flex items-center gap-1.5 flex-shrink-0 transition-all">
+        <button id="btn-toggle-systems" type="button" class="px-2.5 py-1.5 rounded-lg bg-blue-600/30 hover:bg-blue-600/50 border border-blue-500/40 text-blue-300 text-xs font-semibold flex items-center gap-1.5 flex-shrink-0 transition-all">
           <i class="fa-solid fa-sun text-amber-400"></i>
           <span id="btn-toggle-systems-text">ระบบดาว</span>
         </button>
@@ -154,21 +140,21 @@
       <!-- Mode & Display Switches -->
       <div class="glass-panel p-1.5 md:p-2 rounded-xl flex items-center gap-1.5 md:gap-2 flex-wrap w-full md:w-auto justify-between md:justify-start">
         <div class="flex bg-slate-900/80 p-0.5 md:p-1 rounded-lg border border-slate-700/50">
-          <button id="btn-mode-2d" type="button" onclick="switchViewMode('2d')" class="px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md">
+          <button id="btn-mode-2d" type="button" class="px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md">
             <i class="fa-solid fa-layer-group mr-1"></i> 2D View
           </button>
-          <button id="btn-mode-3d" type="button" onclick="switchViewMode('3d')" class="px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all">
+          <button id="btn-mode-3d" type="button" class="px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all">
             <i class="fa-solid fa-cube mr-1"></i> 3D View
           </button>
         </div>
 
         <div class="hidden sm:block h-6 w-px bg-slate-700/50 mx-0.5"></div>
 
-        <button id="btn-hz-toggle" type="button" onclick="toggleHabitableZone()" class="px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-lg bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-400 transition-all border border-emerald-600/50 flex items-center gap-1.5">
+        <button id="btn-hz-toggle" type="button" class="px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-lg bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-400 transition-all border border-emerald-600/50 flex items-center gap-1.5">
           <i class="fa-solid fa-leaf"></i> <span>HZ: <strong id="hz-status-text">OFF</strong></span>
         </button>
 
-        <button id="btn-scale-mode" type="button" onclick="toggleScaleMode()" class="px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all border border-slate-700">
+        <button id="btn-scale-toggle" type="button" class="px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all border border-slate-700">
           <i class="fa-solid fa-ruler-combined mr-1 text-blue-400"></i> <span id="scale-mode-text">Schematic</span>
         </button>
 
@@ -181,7 +167,7 @@
             <i class="fa-solid fa-tag"></i>
           </button>
 
-          <button id="btn-reset-camera" type="button" onclick="resetCamera()" class="p-1.5 md:p-2 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all border border-slate-700">
+          <button id="btn-reset-camera" type="button" class="p-1.5 md:p-2 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all border border-slate-700">
             <i class="fa-solid fa-arrows-to-dot"></i>
           </button>
 
@@ -211,8 +197,8 @@
           </span>
         </div>
         <div class="grid grid-cols-2 gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
-          <button type="button" id="btn-lang-th" onclick="setLanguage('th')" class="py-1.5 px-2 rounded-lg font-semibold text-[11px] bg-blue-600 text-white shadow transition-all flex items-center justify-center gap-1.5">ไทย</button>
-          <button type="button" id="btn-lang-en" onclick="setLanguage('en')" class="py-1.5 px-2 rounded-lg font-semibold text-[11px] text-slate-400 hover:text-white transition-all flex items-center justify-center gap-1.5">English</button>
+          <button type="button" id="btn-lang-th" class="py-1.5 px-2 rounded-lg font-semibold text-[11px] bg-blue-600 text-white shadow transition-all flex items-center justify-center gap-1.5">ไทย</button>
+          <button type="button" id="btn-lang-en" class="py-1.5 px-2 rounded-lg font-semibold text-[11px] text-slate-400 hover:text-white transition-all flex items-center justify-center gap-1.5">English</button>
         </div>
       </div>
 
@@ -223,10 +209,10 @@
           </span>
         </div>
         <div class="grid grid-cols-2 gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
-          <button type="button" id="btn-bg-stars" onclick="setStarfieldMode(true)" class="py-1.5 px-2 rounded-lg font-semibold text-[11px] bg-blue-600 text-white shadow transition-all flex items-center justify-center gap-1.5">
+          <button type="button" id="btn-bg-stars" class="py-1.5 px-2 rounded-lg font-semibold text-[11px] bg-blue-600 text-white shadow transition-all flex items-center justify-center gap-1.5">
             <i class="fa-solid fa-sparkles text-[10px]"></i> <span id="settings-bg-stars-text">ดวงดาวประปราย</span>
           </button>
-          <button type="button" id="btn-bg-black" onclick="setStarfieldMode(false)" class="py-1.5 px-2 rounded-lg font-semibold text-[11px] text-slate-400 hover:text-white transition-all flex items-center justify-center gap-1.5">
+          <button type="button" id="btn-bg-black" class="py-1.5 px-2 rounded-lg font-semibold text-[11px] text-slate-400 hover:text-white transition-all flex items-center justify-center gap-1.5">
             <i class="fa-solid fa-square text-[10px]"></i> <span id="settings-bg-black-text">สีดำปกติ</span>
           </button>
         </div>
@@ -242,8 +228,8 @@
           จำลองทิศทางแสงจากดาวฤกษ์ ทำให้ด้านหน้าสว่างตามสีจริงของดาวและด้านหลังมืดลงเหมือนเงาจริง
         </p>
         <div class="grid grid-cols-2 gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
-          <button type="button" id="btn-light-normal" onclick="setRealisticLighting(false)" class="py-1.5 px-2 rounded-lg font-semibold text-[11px] bg-blue-600 text-white shadow transition-all">ปกติ</button>
-          <button type="button" id="btn-light-realistic" onclick="setRealisticLighting(true)" class="py-1.5 px-2 rounded-lg font-semibold text-[11px] text-slate-400 hover:text-white transition-all">สมจริง (ด้านหลังมืด)</button>
+          <button type="button" id="btn-light-normal" class="py-1.5 px-2 rounded-lg font-semibold text-[11px] bg-blue-600 text-white shadow transition-all">ปกติ</button>
+          <button type="button" id="btn-light-realistic" class="py-1.5 px-2 rounded-lg font-semibold text-[11px] text-slate-400 hover:text-white transition-all">สมจริง (ด้านหลังมืด)</button>
         </div>
       </div>
     </div>
@@ -259,7 +245,7 @@
           </h2>
           <div class="flex items-center gap-1.5">
             <span class="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full border border-slate-700/60" id="system-count-badge">ระบบดาว</span>
-            <button type="button" onclick="toggleSystemSidebar(false)" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800/70 transition-all">
+            <button id="btn-close-sidebar" type="button" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800/70 transition-all">
               <i class="fa-solid fa-xmark"></i>
             </button>
           </div>
@@ -267,8 +253,8 @@
 
         <div class="relative mb-2">
           <i class="fa-solid fa-magnifying-glass text-[11px] text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-          <input type="text" id="system-search-input" oninput="handleSystemSearch(this.value)" placeholder="ค้นหาชื่อระบบ หรือเลือกหมวดด้านล่าง..." autocomplete="off" class="w-full bg-slate-900/90 border border-slate-700/80 focus:border-blue-500 rounded-lg pl-8 pr-7 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none transition-all">
-          <button type="button" id="btn-clear-search" onclick="clearSystemSearch()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white w-4 h-4 flex items-center justify-center rounded-full hover:bg-slate-700/70 transition-all">
+          <input type="text" id="system-search-input" placeholder="ค้นหาชื่อระบบ หรือเลือกหมวดด้านล่าง..." autocomplete="off" class="w-full bg-slate-900/90 border border-slate-700/80 focus:border-blue-500 rounded-lg pl-8 pr-7 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none transition-all">
+          <button type="button" id="btn-clear-search" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white w-4 h-4 flex items-center justify-center rounded-full hover:bg-slate-700/70 transition-all">
             <i class="fa-solid fa-xmark text-[10px]"></i>
           </button>
         </div>
@@ -299,11 +285,11 @@
             </div>
           </div>
           <div class="flex items-center gap-1.5 flex-shrink-0">
-            <button id="btn-track-drawer" type="button" onclick="toggleTrackSelected()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all flex items-center gap-1 bg-slate-800 hover:bg-emerald-600/30 border-slate-700 text-slate-300 hover:text-emerald-300">
+            <button id="btn-track-drawer" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all flex items-center gap-1 bg-slate-800 hover:bg-emerald-600/30 border-slate-700 text-slate-300 hover:text-emerald-300">
               <i class="fa-solid fa-crosshairs"></i>
               <span id="btn-track-drawer-text">ติดตาม</span>
             </button>
-            <button type="button" onclick="closeInfoDrawer()" class="text-slate-400 hover:text-white p-1">
+            <button id="btn-close-drawer" type="button" class="text-slate-400 hover:text-white p-1">
               <i class="fa-solid fa-xmark text-lg"></i>
             </button>
           </div>
@@ -369,14 +355,14 @@
       <div id="tracking-status-banner" class="hidden glass-panel px-3.5 py-1 rounded-full border border-emerald-500/60 bg-emerald-950/75 text-emerald-300 text-xs flex items-center gap-2.5 pointer-events-auto track-glow">
         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
         <span><span id="tracking-prefix-text">กำลังติดตาม:</span> <strong id="tracking-target-name" class="text-white">-</strong></span>
-        <button type="button" onclick="stopTracking()" class="ml-1 px-2 py-0.5 rounded-full bg-emerald-800/70 hover:bg-rose-600 text-[10px] text-white transition-all flex items-center gap-1">
+        <button id="btn-stop-tracking" type="button" class="ml-1 px-2 py-0.5 rounded-full bg-emerald-800/70 hover:bg-rose-600 text-[10px] text-white transition-all flex items-center gap-1">
           <i class="fa-solid fa-xmark"></i> <span id="tracking-cancel-text">ยกเลิก</span>
         </button>
       </div>
 
       <div id="planet-selector-strip" class="glass-panel px-2.5 md:px-3 py-1.5 md:py-2 rounded-xl flex items-center gap-1.5 max-w-[95vw] md:max-w-3xl pointer-events-auto shadow-xl">
         <div id="planet-selector-list" class="flex items-center gap-1.5 overflow-x-auto scrollable-strip flex-1 min-w-0"></div>
-        <button type="button" onclick="togglePlanetStrip(false)" class="w-7 h-7 rounded-lg bg-slate-800/90 hover:bg-rose-600/80 text-slate-400 hover:text-white border border-slate-700/70 flex items-center justify-center transition-all flex-shrink-0 ml-1">
+        <button id="btn-close-planet-strip" type="button" class="w-7 h-7 rounded-lg bg-slate-800/90 hover:bg-rose-600/80 text-slate-400 hover:text-white border border-slate-700/70 flex items-center justify-center transition-all flex-shrink-0 ml-1">
           <i class="fa-solid fa-xmark text-xs"></i>
         </button>
       </div>
@@ -402,19 +388,19 @@
           <button type="button" data-speed="10" class="speed-preset-btn px-2 py-0.5 md:px-2.5 md:py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white transition-all">10x</button>
         </div>
 
-        <button type="button" onclick="toggleSpeedBar(false)" class="w-7 h-7 rounded-lg bg-slate-800/90 hover:bg-rose-600/80 text-slate-400 hover:text-white border border-slate-700/70 flex items-center justify-center transition-all flex-shrink-0">
+        <button id="btn-close-speed-bar" type="button" class="w-7 h-7 rounded-lg bg-slate-800/90 hover:bg-rose-600/80 text-slate-400 hover:text-white border border-slate-700/70 flex items-center justify-center transition-all flex-shrink-0">
           <i class="fa-solid fa-xmark text-xs"></i>
         </button>
       </div>
 
       <div id="mini-reopen-row" class="flex items-center justify-center gap-2 pointer-events-none">
-        <button type="button" id="btn-open-planet-strip" onclick="togglePlanetStrip(true)" class="hidden glass-panel px-3.5 py-1.5 rounded-full border border-blue-500/40 hover:border-blue-400 text-slate-200 hover:text-white text-xs font-semibold flex items-center gap-2 pointer-events-auto shadow-lg transition-all">
+        <button type="button" id="btn-open-planet-strip" class="hidden glass-panel px-3.5 py-1.5 rounded-full border border-blue-500/40 hover:border-blue-400 text-slate-200 hover:text-white text-xs font-semibold flex items-center gap-2 pointer-events-auto shadow-lg transition-all">
           <i class="fa-solid fa-globe text-blue-400"></i>
           <span id="mini-planet-strip-label">แถบเลือกดาว</span>
           <i class="fa-solid fa-chevron-up text-[10px] text-slate-400"></i>
         </button>
 
-        <button type="button" id="btn-open-speed-bar" onclick="toggleSpeedBar(true)" class="hidden glass-panel px-3.5 py-1.5 rounded-full border border-blue-500/40 hover:border-blue-400 text-slate-200 hover:text-white text-xs font-semibold flex items-center gap-2 pointer-events-auto shadow-lg transition-all">
+        <button type="button" id="btn-open-speed-bar" class="hidden glass-panel px-3.5 py-1.5 rounded-full border border-blue-500/40 hover:border-blue-400 text-slate-200 hover:text-white text-xs font-semibold flex items-center gap-2 pointer-events-auto shadow-lg transition-all">
           <i class="fa-solid fa-gauge-high text-blue-400"></i>
           <span><span id="mini-speed-prefix">ความเร็ว:</span> <strong id="mini-speed-label" class="text-blue-300 tabular-nums">1.0x</strong></span>
           <i class="fa-solid fa-chevron-up text-[10px] text-slate-400"></i>
@@ -440,12 +426,12 @@
         <h3 class="text-base font-bold text-white flex items-center gap-2">
           <i class="fa-solid fa-plus-circle text-emerald-400"></i> <span id="modal-add-title">เพิ่มระบบดาวใหม่ (Create System)</span>
         </h3>
-        <button type="button" id="btn-close-add-modal" class="text-slate-400 hover:text-white p-1">
+        <button id="btn-close-modal" type="button" class="text-slate-400 hover:text-white p-1">
           <i class="fa-solid fa-xmark text-lg"></i>
         </button>
       </div>
 
-      <form id="add-system-form" onsubmit="handleSaveCustomSystem(event)" class="space-y-4 max-h-[75vh] overflow-y-auto pr-1 scrollable-panel">
+      <form id="custom-system-form" class="space-y-4 max-h-[75vh] overflow-y-auto pr-1 scrollable-panel">
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label id="modal-sys-name-label" class="block text-slate-400 mb-1">ชื่อระบบดาว (System Name)</label>
@@ -480,7 +466,7 @@
           <h4 class="font-semibold text-blue-400 flex items-center gap-1.5 text-xs">
             <i class="fa-solid fa-globe"></i> <span id="modal-planets-section-title">รายการดาวเคราะห์ (Planets)</span>
           </h4>
-          <button type="button" id="modal-btn-add-planet" onclick="addPlanetInputRow()" class="px-2.5 py-1 bg-blue-600/30 hover:bg-blue-600/50 border border-blue-500/40 text-blue-300 text-[11px] rounded-lg transition-all">
+          <button type="button" id="modal-btn-add-planet" class="px-2.5 py-1 bg-blue-600/30 hover:bg-blue-600/50 border border-blue-500/40 text-blue-300 text-[11px] rounded-lg transition-all">
             + เพิ่มดาวเคราะห์
           </button>
         </div>
@@ -504,156 +490,5 @@
   <script src="filter_system.js?v=2026_4"></script>
   <script src="ruler_system.js?v=2026_4"></script>
   <script src="engine.js?v=2026_4"></script>
-
-  <!-- ระบบจัดการปุ่มทั้งหมดสำหรับ iPad / Touch Screen -->
-  <script>
-    window.addEventListener("load", () => {
-      // 1. ปลดล็อกปุ่ม Settings (ฟันเฟือง) และปุ่มปิดหน้าต่างตั้งค่า
-      const settingsBtn = document.getElementById("btn-settings-toggle");
-      const settingsPanel = document.getElementById("settings-panel");
-      const closeSettingsBtn = document.getElementById("btn-close-settings");
-
-      if (settingsBtn && settingsPanel) {
-        const cleanSettingsBtn = settingsBtn.cloneNode(true);
-        cleanSettingsBtn.removeAttribute("onclick");
-        settingsBtn.replaceWith(cleanSettingsBtn);
-
-        cleanSettingsBtn.addEventListener("click", (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          const isHidden = settingsPanel.classList.contains("hidden");
-          if (isHidden) {
-            settingsPanel.classList.remove("hidden");
-            settingsPanel.style.zIndex = "999";
-            if (typeof isSettingsOpen !== "undefined") isSettingsOpen = true;
-          } else {
-            settingsPanel.classList.add("hidden");
-            if (typeof isSettingsOpen !== "undefined") isSettingsOpen = false;
-          }
-        });
-      }
-
-      if (closeSettingsBtn && settingsPanel) {
-        closeSettingsBtn.addEventListener("click", (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          settingsPanel.classList.add("hidden");
-          if (typeof isSettingsOpen !== "undefined") isSettingsOpen = false;
-        });
-      }
-
-      // 2. ปลดล็อกปุ่มเส้นวงโคจร และปุ่มป้ายชื่อดาว (แก้กดเบิ้ล 2 รอบ)
-      const orbitBtn = document.getElementById("btn-orbit-toggle");
-      if (orbitBtn) {
-        const cleanOrbit = orbitBtn.cloneNode(true);
-        cleanOrbit.removeAttribute("onclick");
-        orbitBtn.replaceWith(cleanOrbit);
-        cleanOrbit.addEventListener("click", (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          if (typeof toggleOrbits === "function") toggleOrbits();
-        });
-      }
-
-      const labelBtn = document.getElementById("btn-label-toggle");
-      if (labelBtn) {
-        const cleanLabel = labelBtn.cloneNode(true);
-        cleanLabel.removeAttribute("onclick");
-        labelBtn.replaceWith(cleanLabel);
-        cleanLabel.addEventListener("click", (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          if (typeof toggleLabels === "function") toggleLabels();
-        });
-      }
-
-      // 3. ปลดล็อกแถบปรับเวลา (Play/Pause, Slider, ปุ่ม 1x-10x) บน iPad
-      const speedBar = document.getElementById("speed-controls-bar");
-      if (speedBar) {
-        speedBar.style.zIndex = "60";
-        speedBar.style.pointerEvents = "auto";
-
-        const playBtn = document.getElementById("btn-play-pause");
-        if (playBtn) {
-          const cleanPlay = playBtn.cloneNode(true);
-          cleanPlay.removeAttribute("onclick");
-          playBtn.replaceWith(cleanPlay);
-          cleanPlay.addEventListener("click", (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            if (typeof togglePlayPause === "function") togglePlayPause();
-          });
-        }
-
-        const slider = document.getElementById("speed-slider");
-        if (slider) {
-          slider.style.touchAction = "pan-x";
-          slider.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
-          slider.addEventListener("touchmove", (e) => {
-            e.stopPropagation();
-            if (typeof updateSpeed === "function") updateSpeed(slider.value);
-          }, { passive: true });
-          slider.addEventListener("input", () => {
-            if (typeof updateSpeed === "function") updateSpeed(slider.value);
-          });
-        }
-
-        speedBar.querySelectorAll(".speed-preset-btn").forEach((btn) => {
-          const cleanPreset = btn.cloneNode(true);
-          cleanPreset.removeAttribute("onclick");
-          btn.replaceWith(cleanPreset);
-          cleanPreset.addEventListener("click", (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            const spd = parseFloat(cleanPreset.getAttribute("data-speed"));
-            if (!isNaN(spd) && typeof setPresetSpeed === "function") {
-              setPresetSpeed(spd);
-            }
-          });
-        });
-      }
-
-      // 4. ระบบเปิด-ปิด Modal เพิ่มระบบดาวใหม่
-      const modal = document.getElementById("add-system-modal");
-      const openBtn = document.getElementById("btn-add-system");
-
-      function forceOpenAddModal(e) {
-        if (e) { e.preventDefault(); e.stopPropagation(); }
-        if (typeof openAddSystemModal === "function") openAddSystemModal();
-        if (modal) {
-          modal.classList.remove("hidden", "opacity-0", "pointer-events-none");
-          modal.style.cssText = "display: flex !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; z-index: 9999 !important;";
-        }
-        const rows = document.getElementById("planet-rows-container");
-        if (rows && rows.children.length === 0 && typeof addPlanetInputRow === "function") {
-          addPlanetInputRow();
-        }
-      }
-
-      function forceCloseAddModal(e) {
-        if (e) { e.preventDefault(); e.stopPropagation(); }
-        if (modal) {
-          modal.classList.add("hidden");
-          modal.style.cssText = "display: none !important; opacity: 0 !important; pointer-events: none !important;";
-        }
-      }
-
-      if (openBtn) {
-        const cleanOpen = openBtn.cloneNode(true);
-        openBtn.replaceWith(cleanOpen);
-        cleanOpen.addEventListener("click", forceOpenAddModal);
-      }
-
-      if (modal) {
-        modal.querySelectorAll("#btn-close-add-modal, #modal-btn-cancel, button[onclick*='closeAddSystemModal']").forEach((btn) => {
-          btn.removeAttribute("onclick");
-          btn.addEventListener("click", forceCloseAddModal);
-        });
-        modal.addEventListener("click", (e) => {
-          if (e.target === modal) forceCloseAddModal(e);
-        });
-      }
-    });
-  </script>
 </body>
 </html>
