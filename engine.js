@@ -3808,87 +3808,34 @@ function handleSaveCustomSystem(e) {
   selectSystem(newId);
 }
 
-// --- Event Listeners ---
 function setupEventListeners() {
-  const bind = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
-  bind("btn-mode-2d", "click", () => switchViewMode("2d"));
-  bind("btn-mode-3d", "click", () => switchViewMode("3d"));
-  bind("btn-hz-toggle", "click", toggleHabitableZone);
-  bind("btn-play-pause", "click", togglePlayPause);
-  bind("speed-slider", "input", e => updateSpeed(e.target.value));
-  bind("btn-scale-mode", "click", toggleScaleMode);
-// --- บังคับแก้ปุ่มทั้ง 4 บน iPad/มือถือ และบังคับเลเยอร์ให้กดทะลุได้ ---
-(function() {
-  const fixStyle = document.createElement("style");
-  fixStyle.textContent = `
-    #canvas-container-2d, #canvas-container-3d, #labels-container-3d {
-      z-index: 0 !important;
-    }
-    header, nav, aside, #system-sidebar, #speed-controls-bar, #planet-selector-strip,
-    button, [onclick], [id^="btn-"] {
-      pointer-events: auto !important;
-    }
-  `;
-  document.head.appendChild(fixStyle);
+  const bind = (selectors, ev, fn) => {
+    const list = Array.isArray(selectors) ? selectors : [selectors];
+    const matched = new Set();
+    list.forEach(sel => {
+      document.querySelectorAll(sel).forEach(el => {
+        matched.add(el.closest("button") || el);
+      });
+    });
+    matched.forEach(el => {
+      el.removeAttribute("onclick");
+      el.addEventListener(ev, fn);
+    });
+  };
 
-  function handleGlobalTap(e) {
-    const target = e.target;
-    if (!target) return;
+  bind(["#btn-mode-2d", "#btn-2d"], "click", () => switchViewMode("2d"));
+  bind(["#btn-mode-3d", "#btn-3d"], "click", () => switchViewMode("3d"));
+  bind(["#btn-hz-toggle", "#btn-hz"], "click", toggleHabitableZone);
+  bind(["#btn-scale-mode", "#btn-scale"], "click", toggleScaleMode);
+  bind(["#btn-reset-camera", "#btn-reset", ".fa-arrows-to-dot", ".fa-compress"], "click", resetCamera);
 
-    const btn = target.closest("button, a, [role='button'], [onclick], [id^='btn-'], [class*='cursor-pointer']") || target;
-    const id = (btn.id || target.id || "").toLowerCase();
-    const cls = ((btn.className || "") + " " + (target.className || "")).toLowerCase();
-    const txt = (btn.textContent || "").trim();
-
-    // 1. ปุ่มเส้นวงโคจร
-    if (id.includes("orbit") || cls.includes("fa-circle-notch") || cls.includes("fa-ring") || cls.includes("fa-orbit")) {
-      e.preventDefault();
-      e.stopPropagation();
-      if (typeof toggleOrbits === "function") toggleOrbits();
-      else if (typeof showOrbits !== "undefined") showOrbits = !showOrbits;
-      if (typeof render2D === "function" && viewMode === "2d") render2D();
-      return;
-    }
-
-    // 2. ปุ่มแท็กชื่อ
-    if (id.includes("label") || cls.includes("fa-tag")) {
-      e.preventDefault();
-      e.stopPropagation();
-      if (typeof toggleLabels === "function") toggleLabels();
-      else if (typeof showLabels !== "undefined") showLabels = !showLabels;
-      if (typeof render2D === "function" && viewMode === "2d") render2D();
-      return;
-    }
-
-    // 3. ปุ่มหยุด/เล่นเวลา
-    if (id.includes("play") || id.includes("pause") || cls.includes("fa-pause") || cls.includes("fa-play")) {
-      e.preventDefault();
-      e.stopPropagation();
-      if (typeof togglePlayPause === "function") togglePlayPause();
-      else if (typeof isPlaying !== "undefined") isPlaying = !isPlaying;
-      return;
-    }
-
-    // 4. ปุ่มเพิ่มระบบดาวใหม่
-    if (id.includes("add-system") || txt.includes("เพิ่มระบบดาว") || txt.includes("Add System") || cls.includes("fa-circle-plus")) {
-      e.preventDefault();
-      e.stopPropagation();
-      if (typeof openAddSystemModal === "function") openAddSystemModal();
-      else {
-        const modal = document.getElementById("add-system-modal");
-        if (modal) modal.classList.remove("hidden");
-      }
-      return;
-    }
-  }
-
-  document.addEventListener("pointerdown", handleGlobalTap, true);
-})();
-  bind("btn-orbit-toggle", "click", toggleOrbits);
-  bind("btn-label-toggle", "click", toggleLabels);
-  bind("btn-reset-camera", "click", resetCamera);
-  bind("btn-add-system", "click", openAddSystemModal);
-  bind("add-system-form", "submit", handleSaveCustomSystem);
+  // 4 ปุ่มที่มีปัญหา: จับทั้งจาก ID และไอคอนบนปุ่ม
+  bind(["#btn-orbit-toggle", "#btn-orbits", ".fa-circle-notch", ".fa-ring"], "click", toggleOrbits);
+  bind(["#btn-label-toggle", "#btn-labels", ".fa-tag", ".fa-tags"], "click", toggleLabels);
+  bind(["#btn-play-pause", "#btn-play", "#btn-pause", "#icon-play-pause", ".fa-pause", ".fa-play"], "click", togglePlayPause);
+  bind(["#speed-slider"], "input", e => updateSpeed(e.target.value));
+  bind(["#btn-add-system", "#btn-open-add-system", ".fa-circle-plus"], "click", openAddSystemModal);
+  bind(["#add-system-form"], "submit", handleSaveCustomSystem);
 
   document.addEventListener("click", e => {
     if (!isSettingsOpen) return;
