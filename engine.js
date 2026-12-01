@@ -208,13 +208,13 @@ function startPreloaderSequence() {
   const startTime = performance.now();
 
   const stages = currentLang === "en" ? [
-    { maxPct: 20, label: "assets & textures", detail: "Loading planetary textures and shaders..." },
+    { maxPct: 20, label: "assets & textures", detail: "Computing planetary composition & spectral textures..." },
     { maxPct: 45, label: "NASA exoplanet archive", detail: `Filtering Habitable Zone systems (${totalSystemCount} systems)...` },
     { maxPct: 70, label: "Iconic Systems Bookmark", detail: `Bookmarking ${featuredCount} iconic systems...` },
     { maxPct: 90, label: "Habitable Zone (HZ)", detail: "Calculating 2D/3D Habitable Zone boundaries..." },
     { maxPct: 100, label: "Ready", detail: `Launching HZ Explorer (${totalSystemCount} systems)...` }
   ] : [
-    { maxPct: 20, label: "assets & textures", detail: "กำลังโหลดทรัพยากรกราฟิกและพื้นผิวดาว..." },
+    { maxPct: 20, label: "assets & textures", detail: "กำลังคำนวณองค์ประกอบทางเคมีและพื้นผิวดาวเคราะห์..." },
     { maxPct: 45, label: "NASA exoplanet archive", detail: `กำลังคัดกรองระบบดาวที่มีดาวเคราะห์ใน HZ (${totalSystemCount} ระบบ)...` },
     { maxPct: 70, label: "Iconic Systems Bookmark", detail: `กำลังปักหมุดระบบดาวเด่น (${featuredCount} ระบบ)...` },
     { maxPct: 90, label: "Habitable Zone (HZ)", detail: "กำลังคำนวณขอบเขตโซนเอื้อต่อสิ่งมีชีวิต 2D/3D..." },
@@ -438,6 +438,32 @@ function parsePlanetEarthRadius(p) {
   return 1.15;
 }
 
+function parsePlanetEarthMass(p) {
+  if (!p) return null;
+  const direct = extractNumberFromField(p.pl_bmasse, false);
+  if (direct !== null && direct > 0) return direct;
+
+  const jupDirect = extractNumberFromField(p.pl_bmassj, false);
+  if (jupDirect !== null && jupDirect > 0) return jupDirect * 317.8;
+
+  const textFields = [p.mass, p.desc, p.funFact];
+  for (const txt of textFields) {
+    if (!txt) continue;
+    const str = String(txt);
+    const jupMatch = str.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:M_?J|Mjup|Jupiter)/i);
+    if (jupMatch) return parseFloat(jupMatch[1]) * 317.8;
+
+    const earthMatch = str.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:M⊕|M_?⊕|M_?Earth|Earth\s*Mass)/i);
+    if (earthMatch) return parseFloat(earthMatch[1]);
+
+    if (txt === p.mass) {
+      const val = extractNumberFromField(str, false);
+      if (val !== null && val > 0) return val;
+    }
+  }
+  return null;
+}
+
 function resolvePlanetAU(sys, p) {
   const directCandidates = [p.realDistAU, p.pl_orbsmax, p.semiMajorAxis];
   for (const cand of directCandidates) {
@@ -486,6 +512,7 @@ function calibrateSystemOrbits(sys) {
 
   sys.planets.forEach(p => {
     p._parsedEarthR = parsePlanetEarthRadius(p);
+    p._parsedEarthM = parsePlanetEarthMass(p);
     if (p.realRadiusEarth === undefined || isNaN(parseFloat(p.realRadiusEarth))) {
       p.realRadiusEarth = p._parsedEarthR;
     }
@@ -629,6 +656,7 @@ let dragStartX = 0, dragStartY = 0;
 let dragMovedDist = 0;
 let stars2D = [];
 const starTextureCache2D = new Map();
+const planetTextureCache2D = new Map();
 
 // 2D Touch Gestures State
 let isTouchPanning2D = false;
@@ -646,6 +674,566 @@ let starMesh3D, starSurfaceUniforms3D = null, planetMeshes3D = [], orbitLines3D 
 let starLabel3D = null, planetLabels3D = [];
 let raycaster3D, mouse3D;
 let lastTrackedPos3D = new THREE.Vector3();
+const planetTextureCache3D = new Map();
+let earthCloudTexture3D = null;
+
+// --- Physics & Chemical Composition Planet Classifier ---
+function hashPlanetSeed(str) {
+  let h = 2166136261 >>> 0;
+  const s = String(str || "planet");
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967295;
+}
+
+// Compute Sudarsky / NASA spectral palette for Gas Giants based on Equilibrium Temperature & Chemistry
+function getGasGiantSpectralPalette(tempK, seed) {
+  const T = tempK || 220;
+  // Class I (< 150 K): Ammonia clouds (Jupiter / Saturn golden-tan-cream)
+  if (T < 150) {
+    return {
+      primary: new THREE.Color(seed > 0.5 ? 0xd8b480 : 0xc89662),
+      secondary: new THREE.Color(0xf4e6cf),
+      deep: new THREE.Color(0x7c4d2b),
+      accent: new THREE.Color(0xb85a38)
+    };
+  }
+  // Class II (150 K - 350 K): Water vapor / H2O clouds in HZ (Bright silvery-white, pale azure & warm cream)
+  if (T < 350) {
+    return {
+      primary: new THREE.Color(0xcfdce6),
+      secondary: new THREE.Color(0xf4f8fc),
+      deep: new THREE.Color(0x8ba2b8),
+      accent: new THREE.Color(0xd9cdb8)
+    };
+  }
+  // Class III (350 K - 900 K): Cloudless H2/He + Methane Rayleigh scattering (Deep cobalt / azure blue)
+  if (T < 900) {
+    return {
+      primary: new THREE.Color(0x2d68b8),
+      secondary: new THREE.Color(0x639ce0),
+      deep: new THREE.Color(0x16366b),
+      accent: new THREE.Color(0x4b82c8)
+    };
+  }
+  // Class IV (900 K - 1400 K): Alkali metal clouds (Na/K absorption -> dark smoky violet-charcoal & warm bronze)
+  if (T < 1400) {
+    return {
+      primary: new THREE.Color(0x4a3f4d),
+      secondary: new THREE.Color(0x786470),
+      deep: new THREE.Color(0x231d26),
+      accent: new THREE.Color(0x9e5b3c)
+    };
+  }
+  // Class V (> 1400 K): Silicate & molten iron clouds (Hot Jupiter -> incandescent grey-silver with glowing amber-red bands)
+  return {
+    primary: new THREE.Color(0x8e8682),
+    secondary: new THREE.Color(0xd6cfc9),
+    deep: new THREE.Color(0x3a2824),
+    accent: new THREE.Color(0xe85d24)
+  };
+}
+
+// Compute Ice Giant palette based on Methane (CH4) abundance & Temperature
+function getIceGiantSpectralPalette(tempK, seed) {
+  const T = tempK || 120;
+  if (T < 90) {
+    // Cold methane haze (Uranus pale cyan-aquamarine)
+    return {
+      primary: new THREE.Color(0x7ad1db),
+      secondary: new THREE.Color(0xb8eef2),
+      deep: new THREE.Color(0x489ca8),
+      accent: new THREE.Color(0xdcf8fa)
+    };
+  }
+  if (T < 260) {
+    // Temperate Mini-Neptune / Hycean atmosphere (Deep azure-teal with bright water/methane streaks)
+    return {
+      primary: new THREE.Color(seed > 0.45 ? 0x3b7dd8 : 0x3a9db8),
+      secondary: new THREE.Color(0x8ac4f2),
+      deep: new THREE.Color(0x1d438a),
+      accent: new THREE.Color(0xd2ecff)
+    };
+  }
+  // Warm Sub-Neptune (H2O/CO/CH4 photochemical haze -> muted slate-blue / golden-grey)
+  return {
+    primary: new THREE.Color(0x5b7694),
+    secondary: new THREE.Color(0x9eb2c4),
+    deep: new THREE.Color(0x314359),
+    accent: new THREE.Color(0xc4b093)
+  };
+}
+
+function analyzePlanetComposition(p) {
+  const idLower = String(p.id || "").toLowerCase();
+  const nameLower = `${p.name || ""} ${p.nameEn || ""}`.toLowerCase();
+  const textAll = `${p.desc || ""} ${p.descEn || ""} ${p.funFact || ""} ${p.funFactEn || ""}`.toLowerCase();
+
+  // Exact Solar System matches
+  if (idLower === "earth" || /\bearth\b|โลก/.test(nameLower)) {
+    return { biome: "earth", tempK: 288, densityGcm3: 5.51, waterRatio: 0.71 };
+  }
+  if (idLower === "mercury" || /\bmercury\b|ดาวพุธ/.test(nameLower)) {
+    return { biome: "cratered", tempK: 440, densityGcm3: 5.43, waterRatio: 0 };
+  }
+  if (idLower === "venus" || /\bvenus\b|ดาวศุกร์/.test(nameLower)) {
+    return { biome: "venus", tempK: 737, densityGcm3: 5.24, waterRatio: 0 };
+  }
+  if (idLower === "mars" || /\bmars\b|ดาวอังคาร/.test(nameLower)) {
+    return { biome: "mars", tempK: 210, densityGcm3: 3.93, waterRatio: 0.02 };
+  }
+  if (idLower === "jupiter" || /\bjupiter\b|ดาวพฤหัสบดี/.test(nameLower)) {
+    return { biome: "jupiter", tempK: 165, densityGcm3: 1.33, waterRatio: 0 };
+  }
+  if (idLower === "saturn" || /\bsaturn\b|ดาวเสาร์/.test(nameLower)) {
+    return { biome: "saturn", tempK: 134, densityGcm3: 0.69, waterRatio: 0 };
+  }
+  if (idLower === "uranus" || /\buranus\b|ดาวยูเรนัส/.test(nameLower)) {
+    return { biome: "uranus", tempK: 76, densityGcm3: 1.27, waterRatio: 0 };
+  }
+  if (idLower === "neptune" || /\bneptune\b|ดาวเนปจูน/.test(nameLower)) {
+    return { biome: "neptune", tempK: 72, densityGcm3: 1.64, waterRatio: 0 };
+  }
+
+  const earthR = p._parsedEarthR || parsePlanetEarthRadius(p);
+  const earthM = p._parsedEarthM || parsePlanetEarthMass(p);
+  const tempK = extractNumberFromField(p.temp, false) || (p.habitable ? 265 : 320);
+
+  // Bulk density in g/cm^3 (Earth = 5.51 g/cm^3)
+  let densityGcm3 = null;
+  if (earthM && earthR > 0) {
+    densityGcm3 = (earthM / Math.pow(earthR, 3)) * 5.51;
+  }
+
+  const isExplicitGas = /gas\s*giant|jovian|jupiter-like|ดาวแก๊สยักษ์|ดาวพฤหัสร้อน/.test(textAll);
+  const isExplicitIceGiant = /neptune-like|mini-neptune|sub-neptune|ice\s*giant|ดาวเนปจูน/.test(textAll);
+  const isExplicitOcean = /ocean\s*world|water\s*world|hycean|ดาวมหาสมุทร/.test(textAll);
+
+  // 1. Gas Giant (H/He Envelope, R >= 6.0 R_Earth or low density massive planet)
+  if (isExplicitGas || earthR >= 6.0 || (earthM && earthM >= 55 && earthR >= 4.2)) {
+    return { biome: "gas_giant", tempK, densityGcm3: densityGcm3 || 1.1, waterRatio: 0 };
+  }
+
+  // 2. Ice Giant / Mini-Neptune (Volatile H2O-CH4-NH3 + H/He envelope, 1.75 <= R < 6.0)
+  if (isExplicitIceGiant || earthR >= 1.75 || (densityGcm3 !== null && densityGcm3 < 2.8 && earthR >= 1.55)) {
+    return { biome: "ice_giant", tempK, densityGcm3: densityGcm3 || 1.9, waterRatio: 0.3 };
+  }
+
+  // 3. Terrestrial / Super-Earth (R < 1.75 R_Earth) — Differentiate by Temperature & Bulk Density
+  if (tempK >= 850) {
+    return { biome: "lava", tempK, densityGcm3: densityGcm3 || 5.2, waterRatio: 0 };
+  }
+  if (tempK <= 190) {
+    return { biome: "ice_world", tempK, densityGcm3: densityGcm3 || 3.4, waterRatio: 0.8 };
+  }
+
+  // Within liquid-water thermal window (190 K < T < 375 K) or Habitable Zone:
+  // Use bulk density & temperature to determine volatile/water fraction (instead of making every planet look like Earth)
+  if (p.habitable || (tempK >= 200 && tempK <= 360)) {
+    if (isExplicitOcean || (densityGcm3 !== null && densityGcm3 >= 2.8 && densityGcm3 < 4.3)) {
+      // Lower density rocky/volatile world -> Deep global Ocean World
+      return { biome: "ocean_world", tempK, densityGcm3: densityGcm3 || 3.7, waterRatio: 0.92 };
+    }
+    if (tempK >= 315 || (densityGcm3 !== null && densityGcm3 > 6.2)) {
+      // Warm / Iron-rich high-density Super-Earth -> Arid canyon & desert world with small polar/basin seas
+      return { biome: "arid_terran", tempK, densityGcm3: densityGcm3 || 6.4, waterRatio: 0.14 };
+    }
+    if (tempK >= 200 && tempK < 245) {
+      // Cold Tundra / Frozen-ocean world (like Mars-Earth transition)
+      return { biome: "tundra_world", tempK, densityGcm3: densityGcm3 || 4.8, waterRatio: 0.45 };
+    }
+    // Temperate Super-Earth (245 K - 315 K): Mixed continents & seas calculated by density/seed
+    const waterFrac = densityGcm3 ? Math.max(0.22, Math.min(0.75, (6.2 - densityGcm3) / 2.2)) : 0.48;
+    return { biome: "temperate_rocky", tempK, densityGcm3: densityGcm3 || 5.3, waterRatio: waterFrac };
+  }
+
+  // Hot dry rocky world (360 K - 850 K)
+  if (tempK > 450) {
+    return { biome: "venus", tempK, densityGcm3: densityGcm3 || 5.1, waterRatio: 0 };
+  }
+  return { biome: "rocky", tempK, densityGcm3: densityGcm3 || 5.0, waterRatio: 0 };
+}
+
+function sample3DSphereNoise(x, y, z, seedOffset) {
+  const s = seedOffset * 13.7;
+  const n1 = Math.sin(x * 2.4 + s + Math.cos(y * 2.1 - z * 1.9 + s) * 1.6)
+           * Math.cos(y * 2.3 - s + Math.sin(z * 2.5 + x * 1.7) * 1.6);
+  const n2 = Math.sin(x * 5.3 - z * 4.8 + s * 1.7 + Math.cos(y * 5.6) * 1.3)
+           * Math.cos(y * 5.1 + x * 4.7 - s);
+  const n3 = Math.sin(x * 11.4 + y * 10.8 + z * 11.9 + s * 2.3) * 0.5;
+  return n1 * 0.55 + n2 * 0.32 + n3 * 0.13;
+}
+
+function computePlanetSurfaceRGB(comp, nx, ny, nz, baseCol, seed) {
+  const biome = comp.biome;
+  const lat = Math.abs(ny);
+  const n = sample3DSphereNoise(nx, ny, nz, seed);
+  const detail = sample3DSphereNoise(nx * 2.3, ny * 2.3, nz * 2.3, seed + 4.1);
+  let r = baseCol.r, g = baseCol.g, b = baseCol.b;
+
+  if (biome === "earth") {
+    const continentVal = n + detail * 0.35 - 0.03;
+    const polarCap = lat + n * 0.06 > 0.85;
+
+    if (polarCap) {
+      r = 0.94; g = 0.97; b = 1.00;
+    } else if (continentVal > 0.0) {
+      const elev = Math.min(1, continentVal * 2.2);
+      const moisture = Math.cos(ny * 3.8 + detail * 1.5);
+      if (elev > 0.72) {
+        r = 0.54 + elev * 0.24; g = 0.50 + elev * 0.22; b = 0.45 + elev * 0.20;
+      } else if (moisture < -0.25 && lat < 0.52) {
+        r = 0.78; g = 0.65; b = 0.38;
+      } else {
+        r = 0.16 + elev * 0.18;
+        g = 0.46 + elev * 0.18;
+        b = 0.18 + elev * 0.10;
+      }
+    } else {
+      const depth = Math.max(0, Math.min(1, -continentVal * 2.4));
+      r = 0.04 + (1 - depth) * 0.12;
+      g = 0.23 + (1 - depth) * 0.35;
+      b = 0.56 + (1 - depth) * 0.35;
+    }
+
+    const cloudN = sample3DSphereNoise(nx * 1.7 + 1.2, ny * 2.8, nz * 1.7 - 0.8, seed + 9.2);
+    if (cloudN > 0.28) {
+      const cAlpha = Math.min(0.65, (cloudN - 0.28) * 1.45);
+      r = r * (1 - cAlpha) + 0.97 * cAlpha;
+      g = g * (1 - cAlpha) + 0.98 * cAlpha;
+      b = b * (1 - cAlpha) + 1.00 * cAlpha;
+    }
+  } else if (biome === "ocean_world") {
+    // Deep pelagic ocean with tiny volcanic archipelago peaks and dense water vapor cloud bands
+    const islandVal = n + detail * 0.35 - 0.48;
+    const polarIce = lat + n * 0.05 > 0.88;
+    if (polarIce) {
+      r = 0.88; g = 0.94; b = 0.99;
+    } else if (islandVal > 0.0) {
+      r = 0.24; g = 0.36; b = 0.28;
+    } else {
+      const depth = Math.min(1, -islandVal * 1.4);
+      r = 0.03 + (1 - depth) * 0.10;
+      g = 0.18 + (1 - depth) * 0.32;
+      b = 0.48 + (1 - depth) * 0.36;
+    }
+    const cloudN = sample3DSphereNoise(nx * 1.5, ny * 3.4, nz * 1.5, seed + 5.5);
+    if (cloudN > 0.18) {
+      const cAlpha = Math.min(0.55, (cloudN - 0.18) * 1.2);
+      r = r * (1 - cAlpha) + 0.94 * cAlpha;
+      g = g * (1 - cAlpha) + 0.97 * cAlpha;
+      b = b * (1 - cAlpha) + 1.00 * cAlpha;
+    }
+  } else if (biome === "temperate_rocky") {
+    // Composition-driven Super-Earth: mineral-rich ochre/olive/basalt crust + calculated water fraction
+    const seaThreshold = (comp.waterRatio - 0.5) * 0.7;
+    const landVal = n + detail * 0.35 - seaThreshold;
+    const polarIce = lat + n * 0.06 > 0.82;
+
+    if (polarIce) {
+      r = 0.90; g = 0.94; b = 0.98;
+    } else if (landVal > 0.0) {
+      const elev = Math.min(1, landVal * 2.0);
+      // Mineral & iron-silicate tint varied by seed
+      const tintShift = (seed - 0.5) * 0.18;
+      r = Math.min(1, Math.max(0.15, 0.44 + elev * 0.22 + tintShift));
+      g = Math.min(1, Math.max(0.15, 0.42 + elev * 0.16 - tintShift * 0.4));
+      b = Math.min(1, Math.max(0.12, 0.28 + elev * 0.12));
+    } else {
+      const depth = Math.min(1, -landVal * 2.2);
+      r = 0.06 + (1 - depth) * 0.10;
+      g = 0.24 + (1 - depth) * 0.26;
+      b = 0.46 + (1 - depth) * 0.30;
+    }
+  } else if (biome === "arid_terran") {
+    // Warm iron-oxide desert & canyon super-earth with small basin lakes
+    const basinVal = n + detail * 0.35 + 0.34;
+    if (basinVal < 0.0) {
+      r = 0.09; g = 0.30; b = 0.48;
+    } else {
+      const strata = Math.sin(ny * 14.0 + detail * 2.5) * 0.08;
+      const shade = 0.78 + n * 0.25 + strata;
+      r = Math.min(1, 0.76 * shade);
+      g = Math.min(1, 0.52 * shade);
+      b = Math.min(1, 0.31 * shade);
+    }
+  } else if (biome === "tundra_world") {
+    // Cold HZ world: extensive frost/glacier sheets + dark slate rock + cold polar seas
+    const iceCover = lat * 0.85 + n * 0.35 + detail * 0.2;
+    if (iceCover > 0.42) {
+      r = 0.84; g = 0.90; b = 0.96;
+    } else if (n < -0.15) {
+      r = 0.08; g = 0.22; b = 0.38;
+    } else {
+      r = 0.34 + detail * 0.1;
+      g = 0.38 + detail * 0.1;
+      b = 0.42 + detail * 0.1;
+    }
+  } else if (biome === "mars") {
+    const darkBasalt = n + detail * 0.4 < -0.12;
+    const polarIce = lat + n * 0.05 > 0.88;
+    if (polarIce) {
+      r = 0.92; g = 0.93; b = 0.95;
+    } else if (darkBasalt) {
+      r = 0.45; g = 0.20; b = 0.13;
+    } else {
+      const shade = 0.85 + detail * 0.25;
+      r = Math.min(1, 0.82 * shade);
+      g = Math.min(1, 0.36 * shade);
+      b = Math.min(1, 0.20 * shade);
+    }
+  } else if (biome === "venus") {
+    const swirl = Math.sin(ny * 9.0 + n * 3.2) * 0.5 + 0.5;
+    r = 0.86 + swirl * 0.10;
+    g = 0.68 + swirl * 0.14;
+    b = 0.34 + swirl * 0.12;
+  } else if (biome === "cratered" || biome === "rocky") {
+    const ridge = Math.abs(detail);
+    const crater = Math.sin(nx * 14.0 + seed * 9) * Math.cos(ny * 14.0 - seed * 7) * Math.sin(nz * 14.0);
+    // Use silicate/iron rocky palette rather than neon UI colors
+    const rockBase = new THREE.Color(seed > 0.5 ? 0x7c746c : 0x6b6764);
+    const shade = 0.72 + n * 0.28 + (crater > 0.45 ? -0.18 : ridge * 0.15);
+    r = Math.min(1, Math.max(0.12, rockBase.r * shade));
+    g = Math.min(1, Math.max(0.12, rockBase.g * shade));
+    b = Math.min(1, Math.max(0.12, rockBase.b * shade));
+  } else if (biome === "jupiter" || biome === "saturn" || biome === "gas_giant") {
+    let pal;
+    if (biome === "jupiter") {
+      pal = {
+        primary: new THREE.Color(0xc89b6e),
+        secondary: new THREE.Color(0xf3e5d0),
+        deep: new THREE.Color(0x8a4b2a),
+        accent: new THREE.Color(0xd65336)
+      };
+    } else if (biome === "saturn") {
+      pal = {
+        primary: new THREE.Color(0xdcc38e),
+        secondary: new THREE.Color(0xf6ebd2),
+        deep: new THREE.Color(0x9e8456),
+        accent: new THREE.Color(0xc7aa73)
+      };
+    } else {
+      // Exoplanet Gas Giant: Spectral classification by Temperature & Atmospheric Chemistry (Sudarsky / NASA)
+      pal = getGasGiantSpectralPalette(comp.tempK, seed);
+    }
+
+    const turb = n * 0.35 + detail * 0.15;
+    const bandFreq = biome === "saturn" ? 16.0 : 13.0;
+    const band = Math.sin((ny + turb * 0.18) * bandFreq);
+    const fineBand = Math.cos((ny - turb * 0.12) * (bandFreq * 2.3));
+    const mixT = Math.max(0, Math.min(1, 0.5 + band * 0.36 + fineBand * 0.14));
+
+    const cLow = pal.deep.clone().lerp(pal.primary, 0.55);
+    const cHigh = pal.secondary;
+
+    r = cLow.r + (cHigh.r - cLow.r) * mixT;
+    g = cLow.g + (cHigh.g - cLow.g) * mixT;
+    b = cLow.b + (cHigh.b - cLow.b) * mixT;
+
+    // Great Red Spot on Jupiter or Hot Spot on Class V Hot Jupiter
+    if (biome === "jupiter") {
+      const spotDist = Math.hypot((nx - 0.55) * 1.3, (ny + 0.36) * 2.4, (nz - 0.75) * 1.3);
+      if (spotDist < 0.24) {
+        const spotFade = 1 - spotDist / 0.24;
+        r = r * (1 - spotFade) + pal.accent.r * spotFade;
+        g = g * (1 - spotFade) + pal.accent.g * spotFade;
+        b = b * (1 - spotFade) + pal.accent.b * spotFade;
+      }
+    } else if (biome === "gas_giant" && comp.tempK >= 1400) {
+      const glowBand = Math.max(0, band) * Math.max(0, detail);
+      r = Math.min(1, r + pal.accent.r * glowBand * 0.65);
+      g = Math.min(1, g + pal.accent.g * glowBand * 0.45);
+      b = Math.min(1, b + pal.accent.b * glowBand * 0.2);
+    }
+  } else if (biome === "uranus" || biome === "neptune" || biome === "ice_giant") {
+    let pal;
+    if (biome === "uranus") {
+      pal = {
+        primary: new THREE.Color(0x7fd4de),
+        secondary: new THREE.Color(0xb8f0f5),
+        deep: new THREE.Color(0x4ea3b0),
+        accent: new THREE.Color(0xdcf9fc)
+      };
+    } else if (biome === "neptune") {
+      pal = {
+        primary: new THREE.Color(0x3668d4),
+        secondary: new THREE.Color(0x6398f2),
+        deep: new THREE.Color(0x1e3f9e),
+        accent: new THREE.Color(0xcfe4ff)
+      };
+    } else {
+      pal = getIceGiantSpectralPalette(comp.tempK, seed);
+    }
+
+    const band = Math.sin((ny + n * 0.14) * 10.0) * 0.5 + 0.5;
+    const streak = detail > 0.36 ? (detail - 0.36) * 0.85 : 0;
+    r = pal.deep.r + (pal.secondary.r - pal.deep.r) * band + pal.accent.r * streak * 0.35;
+    g = pal.deep.g + (pal.secondary.g - pal.deep.g) * band + pal.accent.g * streak * 0.35;
+    b = pal.deep.b + (pal.secondary.b - pal.deep.b) * band + pal.accent.b * streak * 0.35;
+  } else if (biome === "lava") {
+    const crack = 1.0 - Math.abs(detail);
+    if (crack > 0.78) {
+      const glow = (crack - 0.78) / 0.22;
+      r = 0.98; g = 0.35 + glow * 0.55; b = 0.05 + glow * 0.2;
+    } else {
+      r = 0.16 + n * 0.06; g = 0.11 + n * 0.04; b = 0.12 + n * 0.04;
+    }
+  } else if (biome === "ice_world") {
+    const crack = 1.0 - Math.abs(detail);
+    const tint = 0.86 + n * 0.14;
+    r = Math.min(1, (0.76 * tint) + (crack > 0.85 ? -0.15 : 0));
+    g = Math.min(1, (0.88 * tint) + (crack > 0.85 ? -0.05 : 0));
+    b = Math.min(1, 0.98 * tint);
+  }
+
+  return [
+    Math.min(255, Math.max(0, Math.round(r * 255))),
+    Math.min(255, Math.max(0, Math.round(g * 255))),
+    Math.min(255, Math.max(0, Math.round(b * 255)))
+  ];
+}
+
+function get3DPlanetTexture(p) {
+  const comp = analyzePlanetComposition(p);
+  const colorKey = (p.color || "#3498db").toLowerCase();
+  const cacheKey = `3d_${comp.biome}_${Math.round(comp.tempK)}_${p.id || p.name}`;
+  if (planetTextureCache3D.has(cacheKey)) return planetTextureCache3D.get(cacheKey);
+
+  const width = 512;
+  const height = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  const img = ctx.createImageData(width, height);
+  const data = img.data;
+
+  const baseCol = new THREE.Color(colorKey);
+  const seed = hashPlanetSeed(p.id || p.name || colorKey);
+
+  for (let y = 0; y < height; y++) {
+    const v = y / (height - 1);
+    const phi = v * Math.PI;
+    const ny = Math.cos(phi);
+    const sinPhi = Math.sin(phi);
+
+    for (let x = 0; x < width; x++) {
+      const u = x / width;
+      const theta = u * Math.PI * 2;
+      const nx = -sinPhi * Math.cos(theta);
+      const nz = sinPhi * Math.sin(theta);
+
+      const [r, g, b] = computePlanetSurfaceRGB(comp, nx, ny, nz, baseCol, seed);
+      const idx = (y * width + x) * 4;
+      data[idx] = r;
+      data[idx + 1] = g;
+      data[idx + 2] = b;
+      data[idx + 3] = 255;
+    }
+  }
+
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  planetTextureCache3D.set(cacheKey, tex);
+  return tex;
+}
+
+function get3DEarthCloudTexture() {
+  if (earthCloudTexture3D) return earthCloudTexture3D;
+  const width = 512;
+  const height = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  const img = ctx.createImageData(width, height);
+  const data = img.data;
+
+  for (let y = 0; y < height; y++) {
+    const phi = (y / (height - 1)) * Math.PI;
+    const ny = Math.cos(phi);
+    const sinPhi = Math.sin(phi);
+    for (let x = 0; x < width; x++) {
+      const theta = (x / width) * Math.PI * 2;
+      const nx = -sinPhi * Math.cos(theta);
+      const nz = sinPhi * Math.sin(theta);
+
+      const swirl = sample3DSphereNoise(nx * 1.9, ny * 3.1, nz * 1.9, 7.7);
+      const fine = sample3DSphereNoise(nx * 4.5, ny * 5.2, nz * 4.5, 3.3);
+      const val = swirl * 0.72 + fine * 0.28;
+      const alpha = val > 0.14 ? Math.min(225, Math.round((val - 0.14) * 420)) : 0;
+
+      const idx = (y * width + x) * 4;
+      data[idx] = 255;
+      data[idx + 1] = 255;
+      data[idx + 2] = 255;
+      data[idx + 3] = alpha;
+    }
+  }
+
+  ctx.putImageData(img, 0, 0);
+  earthCloudTexture3D = new THREE.CanvasTexture(canvas);
+  earthCloudTexture3D.wrapS = THREE.RepeatWrapping;
+  earthCloudTexture3D.needsUpdate = true;
+  return earthCloudTexture3D;
+}
+
+function get2DPlanetSprite(p) {
+  const comp = analyzePlanetComposition(p);
+  const colorKey = (p.color || "#3498db").toLowerCase();
+  const cacheKey = `2d_full_${comp.biome}_${Math.round(comp.tempK)}_${p.id || p.name}`;
+  if (planetTextureCache2D.has(cacheKey)) return planetTextureCache2D.get(cacheKey);
+
+  const size = 256;
+  const off = document.createElement("canvas");
+  off.width = size;
+  off.height = size;
+  const octx = off.getContext("2d");
+  const img = octx.createImageData(size, size);
+  const data = img.data;
+
+  const baseCol = new THREE.Color(colorKey);
+  const seed = hashPlanetSeed(p.id || p.name || colorKey);
+  const half = (size - 1) * 0.5;
+  const sphereR = half - 1.0;
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (x - half) / sphereR;
+      const dy = -(y - half) / sphereR;
+      const r2 = dx * dx + dy * dy;
+      const idx = (y * size + x) * 4;
+
+      // Clamp radius slightly beyond 1.0 so edge pixels never clip or square off
+      const clampedR2 = Math.min(1.0, r2);
+      const dz = Math.sqrt(Math.max(0, 1.0 - clampedR2));
+      const normFactor = r2 > 1.0 ? 1.0 / Math.sqrt(r2) : 1.0;
+
+      const [r, g, b] = computePlanetSurfaceRGB(comp, dx * normFactor, dy * normFactor, dz, baseCol, seed);
+
+      // Smooth 3D spherical lighting & anti-aliased edge
+      const limb = 0.68 + 0.35 * Math.pow(dz, 0.45);
+      let alpha = 255;
+      if (r2 > 0.975) {
+        alpha = Math.max(0, Math.min(255, Math.round(((1.015 - r2) / 0.04) * 255)));
+      }
+
+      data[idx] = Math.min(255, Math.round(r * limb));
+      data[idx + 1] = Math.min(255, Math.round(g * limb));
+      data[idx + 2] = Math.min(255, Math.round(b * limb));
+      data[idx + 3] = alpha;
+    }
+  }
+
+  octx.putImageData(img, 0, 0);
+  planetTextureCache2D.set(cacheKey, off);
+  return off;
+}
 
 // --- Vertical Cartographic AU Scale Bar Updater ---
 function formatAuTickLabel(val, step) {
@@ -1082,8 +1670,8 @@ function apply3DLightingSettings() {
   if (starGlowMesh3D) starGlowMesh3D.visible = true;
   planetMeshes3D.forEach(item => {
     if (item.mesh && item.mesh.material) {
-      item.mesh.material.roughness = realisticLighting ? 0.82 : 0.5;
-      item.mesh.material.metalness = realisticLighting ? 0.04 : 0.1;
+      item.mesh.material.roughness = realisticLighting ? 0.85 : 0.55;
+      item.mesh.material.metalness = realisticLighting ? 0.03 : 0.08;
       item.mesh.material.needsUpdate = true;
     }
   });
@@ -2057,7 +2645,7 @@ function render2D() {
     ctx2D.restore();
   }
 
-  // Draw Planets
+  // Draw Planets with Full Circular Clip & Composition-Based Surface Textures
   sys.planets.forEach(p => {
     const distWorld = isRealisticScale ? getPlanetDist(sys, p) : Math.max(getPlanetDist(sys, p), starRadiusWorld + 24);
     const distScreen = distWorld * zoom2D;
@@ -2074,28 +2662,50 @@ function render2D() {
     }
 
     const isTracked = isObjectTracked(p);
+    const comp = analyzePlanetComposition(p);
+    const glowColor = isTracked
+      ? "#22c55e"
+      : (comp.biome === "earth" || comp.biome === "ocean_world")
+        ? "#60a5fa"
+        : (comp.biome === "gas_giant" && comp.tempK >= 1400)
+          ? "#f97316"
+          : p.color;
 
     ctx2D.save();
+    if (!realisticLighting) {
+      ctx2D.beginPath();
+      ctx2D.arc(sx, sy, sizeScreen, 0, Math.PI * 2);
+      ctx2D.fillStyle = glowColor;
+      ctx2D.shadowColor = glowColor;
+      ctx2D.shadowBlur = isTracked ? 16 : (p.habitable ? 9 : 5);
+      ctx2D.fill();
+      ctx2D.shadowBlur = 0;
+    }
+
+    // Clip strictly to a crisp mathematical circle so the planet is 100% round at any zoom
     ctx2D.beginPath();
     ctx2D.arc(sx, sy, sizeScreen, 0, Math.PI * 2);
-    ctx2D.fillStyle = p.color;
-    if (!realisticLighting) {
-      ctx2D.shadowColor = isTracked ? "#22c55e" : p.color;
-      ctx2D.shadowBlur = isTracked ? 16 : (p.habitable ? 10 : 6);
-    }
-    ctx2D.fill();
-    ctx2D.shadowBlur = 0;
+    ctx2D.clip();
+
+    const planetSprite = get2DPlanetSprite(p);
+    const pad = sizeScreen * 0.025;
+    ctx2D.drawImage(
+      planetSprite,
+      sx - sizeScreen - pad,
+      sy - sizeScreen - pad,
+      (sizeScreen + pad) * 2,
+      (sizeScreen + pad) * 2
+    );
 
     if (realisticLighting) {
-      ctx2D.clip();
       const cosA = Math.cos(p.angle);
       const sinA = Math.sin(p.angle);
 
       const litX = sx - cosA * sizeScreen * 0.45;
       const litY = sy - sinA * sizeScreen * 0.45;
       const sunGrad = ctx2D.createRadialGradient(litX, litY, sizeScreen * 0.05, sx, sy, sizeScreen * 1.15);
-      sunGrad.addColorStop(0, "rgba(255, 255, 255, 0.32)");
-      sunGrad.addColorStop(0.55, "rgba(255, 255, 255, 0.08)");
+      sunGrad.addColorStop(0, "rgba(255, 255, 255, 0.28)");
+      sunGrad.addColorStop(0.55, "rgba(255, 255, 255, 0.06)");
       sunGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx2D.fillStyle = sunGrad;
       ctx2D.fillRect(sx - sizeScreen, sy - sizeScreen, sizeScreen * 2, sizeScreen * 2);
@@ -2104,9 +2714,9 @@ function render2D() {
       const shadowCenterY = sy - sinA * sizeScreen * 0.35;
       const shadowGrad = ctx2D.createRadialGradient(shadowCenterX, shadowCenterY, sizeScreen * 0.22, sx, sy, sizeScreen * 1.04);
       shadowGrad.addColorStop(0, "rgba(0, 0, 0, 0)");
-      shadowGrad.addColorStop(0.52, "rgba(2, 4, 12, 0.28)");
-      shadowGrad.addColorStop(0.80, "rgba(1, 2, 8, 0.85)");
-      shadowGrad.addColorStop(1, "rgba(0, 0, 4, 0.96)");
+      shadowGrad.addColorStop(0.52, "rgba(2, 4, 12, 0.32)");
+      shadowGrad.addColorStop(0.80, "rgba(1, 2, 8, 0.88)");
+      shadowGrad.addColorStop(1, "rgba(0, 0, 4, 0.97)");
       ctx2D.fillStyle = shadowGrad;
       ctx2D.fillRect(sx - sizeScreen, sy - sizeScreen, sizeScreen * 2, sizeScreen * 2);
     }
@@ -2398,6 +3008,10 @@ function build3DScene() {
     if (starGlowMesh3D.material) starGlowMesh3D.material.dispose();
   }
   planetMeshes3D.forEach(p => {
+    if (p.cloudMesh) {
+      if (p.cloudMesh.geometry) p.cloudMesh.geometry.dispose();
+      if (p.cloudMesh.material) p.cloudMesh.material.dispose();
+    }
     if (p.mesh.geometry) p.mesh.geometry.dispose();
     if (p.mesh.material) p.mesh.material.dispose();
     scene3D.remove(p.mesh);
@@ -2510,30 +3124,57 @@ function build3DScene() {
     scene3D.add(orbitLine);
     orbitLines3D.push(orbitLine);
 
-    const planetGeo = new THREE.SphereGeometry(size, 32, 32);
+    const comp = analyzePlanetComposition(p);
+    const surfaceTex = get3DPlanetTexture(p);
+    const isFluidEnvelope = comp.biome === "gas_giant" || comp.biome === "jupiter" || comp.biome === "saturn" || comp.biome === "ice_giant" || comp.biome === "uranus" || comp.biome === "neptune";
+
+    const planetGeo = new THREE.SphereGeometry(size, 40, 40);
     const planetMat = new THREE.MeshStandardMaterial({ 
-      color: p.color, 
-      roughness: realisticLighting ? 0.82 : 0.5, 
-      metalness: realisticLighting ? 0.04 : 0.1 
+      map: surfaceTex,
+      bumpMap: surfaceTex,
+      bumpScale: isFluidEnvelope ? 0.002 : 0.025,
+      color: 0xffffff,
+      roughness: realisticLighting ? 0.85 : 0.55, 
+      metalness: realisticLighting ? 0.03 : 0.08 
     });
     const planetMesh = new THREE.Mesh(planetGeo, planetMat);
     planetMesh.userData = { data: p, type: "planet" };
 
+    // Axial tilt for realism
+    if (comp.biome === "earth") planetMesh.rotation.z = THREE.MathUtils.degToRad(23.4);
+    else if (comp.biome === "mars" || comp.biome === "saturn") planetMesh.rotation.z = THREE.MathUtils.degToRad(25.2);
+    else if (comp.biome === "uranus") planetMesh.rotation.z = THREE.MathUtils.degToRad(82.0);
+
+    // Separate drifting 3D cloud layer only for Earth & Ocean/Temperate water-bearing worlds
+    let cloudMesh = null;
+    if (comp.biome === "earth" || comp.biome === "ocean_world" || comp.biome === "temperate_rocky") {
+      const cloudGeo = new THREE.SphereGeometry(size * 1.018, 36, 36);
+      const cloudMat = new THREE.MeshStandardMaterial({
+        map: get3DEarthCloudTexture(),
+        transparent: true,
+        opacity: comp.biome === "earth" ? 0.72 : 0.52,
+        depthWrite: false,
+        roughness: 0.9
+      });
+      cloudMesh = new THREE.Mesh(cloudGeo, cloudMat);
+      planetMesh.add(cloudMesh);
+    }
+
     if (p.hasRing) {
-      const ringGeo = new THREE.RingGeometry(size * 1.4, size * 2.2, 32);
+      const ringGeo = new THREE.RingGeometry(size * 1.4, size * 2.2, 48);
       const ringMat = new THREE.MeshBasicMaterial({ 
         color: 0xe6c280, 
         side: THREE.DoubleSide, 
         transparent: true, 
-        opacity: 0.7 
+        opacity: 0.72 
       });
       const ringMesh = new THREE.Mesh(ringGeo, ringMat);
-      ringMesh.rotation.x = Math.PI / 2.5;
+      ringMesh.rotation.x = Math.PI / 2.2;
       planetMesh.add(ringMesh);
     }
 
     scene3D.add(planetMesh);
-    planetMeshes3D.push({ mesh: planetMesh, data: p, baseSize: size, orbitDist: dist });
+    planetMeshes3D.push({ mesh: planetMesh, cloudMesh: cloudMesh, data: p, baseSize: size, orbitDist: dist });
 
     if (labelsContainer) {
       const pLabel = document.createElement("div");
@@ -2569,7 +3210,10 @@ function update3DPlanets(dt) {
     const dist = getPlanetDist(sys, p);
     item.mesh.position.x = Math.cos(p.angle) * dist;
     item.mesh.position.z = Math.sin(p.angle) * dist;
-    item.mesh.rotation.y += 0.01;
+    if (isPlaying) {
+      item.mesh.rotation.y += 0.35 * dt;
+      if (item.cloudMesh) item.cloudMesh.rotation.y += 0.14 * dt;
+    }
 
     const ringMult = p.hasRing ? 2.1 : 1.05;
     const maxScale = Math.max(1, (dist - starR - 1.5) / (item.baseSize * ringMult));
@@ -2685,8 +3329,11 @@ function select3DAtScreenPos(clientX, clientY) {
   const intersects = raycaster3D.intersectObjects(scene3D.children, true);
 
   for (let i = 0; i < intersects.length; i++) {
-    const target = intersects[i].object;
-    if (target.userData && target.userData.data) {
+    let target = intersects[i].object;
+    while (target && (!target.userData || !target.userData.data)) {
+      target = target.parent;
+    }
+    if (target && target.userData && target.userData.data) {
       showInfoDrawer(target.userData.data, target.userData.type);
       return;
     }
