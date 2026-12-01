@@ -68,7 +68,7 @@ function getDisplayDistance(item, type, sys) {
   const auText = au < 0.1 ? au.toFixed(4) : (au < 10 ? au.toFixed(2) : au.toFixed(1));
   const kmText = millionKm < 10 ? millionKm.toFixed(2) : (millionKm < 100 ? millionKm.toFixed(1) : Math.round(millionKm).toLocaleString());
   const baseText = `${auText} AU (${kmText} ${t("millionKmUnit")})`;
-  const ecc = item._eccentricity || 0;
+  const ecc = item._realEccentricity !== undefined ? item._realEccentricity : (item._eccentricity || 0);
   if (ecc >= 0.005) {
     return `${baseText} • e = ${ecc.toFixed(3)}`;
   }
@@ -947,6 +947,7 @@ function calibrateSystemOrbits(sys) {
     }
 
     const orbElem = resolvePlanetOrbitalElements(p);
+    p._realEccentricity = orbElem.e;
     p._eccentricity = orbElem.e;
     p._omegaRad = orbElem.omegaRad;
     p._incRad = orbElem.incRad;
@@ -975,16 +976,37 @@ function calibrateSystemOrbits(sys) {
 
   const sorted = [...sys.planets].sort((a, b) => (a._resolvedAU || 0) - (b._resolvedAU || 0));
 
+  sorted.forEach((p, idx) => {
+    const eCurr = p._realEccentricity || 0;
+    const periCurr = p._resolvedAU * (1 - eCurr);
+    const apoCurr = p._resolvedAU * (1 + eCurr);
+    let overlapsInReal = false;
+
+    if (idx > 0) {
+      const prev = sorted[idx - 1];
+      const apoPrev = prev._resolvedAU * (1 + (prev._realEccentricity || 0));
+      if (periCurr <= apoPrev * 1.03) overlapsInReal = true;
+    }
+    if (idx < sorted.length - 1) {
+      const next = sorted[idx + 1];
+      const periNext = next._resolvedAU * (1 - (next._realEccentricity || 0));
+      if (apoCurr >= periNext * 0.97) overlapsInReal = true;
+    }
+
+    p._overlapsInReal = overlapsInReal;
+    p._schematicEccentricity = overlapsInReal ? eCurr : Math.min(eCurr, 0.12);
+  });
+
   const minAU = Math.max(0.001, sorted[0]._resolvedAU);
   const maxAU = Math.max(minAU * 1.0001, sorted[sorted.length - 1]._resolvedAU);
   const minSafeSchematicDist = schematicStarR + 28;
   const maxTargetSchematicDist = Math.max(minSafeSchematicDist + 45, Math.min(340, minSafeSchematicDist + sorted.length * 48));
 
-  let prevOuterEdge = schematicStarR + 12;
+  let prevApoapsisEdge = schematicStarR + 12;
 
   sorted.forEach((p, idx) => {
     const origSize = p._computedSchematicSize || Number(p.size) || 6;
-    const ecc = p._eccentricity || 0;
+    const schemEcc = p._schematicEccentricity || 0;
 
     let candidateSemiMajor;
     if (sorted.length === 1) {
@@ -998,25 +1020,28 @@ function calibrateSystemOrbits(sys) {
 
     const ringMultiplier = p.hasRing ? 1.85 : 1.05;
     let safeSize = Math.min(origSize, isCoolStar ? 5.2 : 10.5);
-    const maxAllowedSize = (candidateSemiMajor * (1 - ecc) - schematicStarR - 10) / ringMultiplier;
+    const maxAllowedSize = (candidateSemiMajor * (1 - schemEcc) - schematicStarR - 10) / ringMultiplier;
     if (maxAllowedSize < safeSize) {
       safeSize = Math.max(2.4, maxAllowedSize);
     }
 
     const absoluteMinPeriapsis = schematicStarR + (safeSize * ringMultiplier) + 12;
-    const minSemiMajorFromStar = absoluteMinPeriapsis / Math.max(0.15, 1 - ecc);
+    const minSemiMajorFromStar = absoluteMinPeriapsis / Math.max(0.15, 1 - schemEcc);
     if (candidateSemiMajor < minSemiMajorFromStar) {
       candidateSemiMajor = minSemiMajorFromStar;
     }
 
-    const minStepFromPrev = prevOuterEdge + (safeSize * ringMultiplier) + 15;
-    if (candidateSemiMajor < minStepFromPrev) {
-      candidateSemiMajor = minStepFromPrev;
+    if (!p._overlapsInReal) {
+      const requiredMinPeriapsis = prevApoapsisEdge + (safeSize * ringMultiplier) + 14;
+      const minSemiMajorFromPrev = requiredMinPeriapsis / Math.max(0.2, 1 - schemEcc);
+      if (candidateSemiMajor < minSemiMajorFromPrev) {
+        candidateSemiMajor = minSemiMajorFromPrev;
+      }
     }
 
     p._safeSchematicDist = candidateSemiMajor;
     p._safeSchematicSize = safeSize;
-    prevOuterEdge = candidateSemiMajor * (1 + ecc * 0.45) + (safeSize * ringMultiplier);
+    prevApoapsisEdge = Math.max(prevApoapsisEdge, candidateSemiMajor * (1 + schemEcc) + (safeSize * ringMultiplier));
   });
 
   if (sys.hzMinAU !== undefined && sys.hzMaxAU !== undefined && sorted.length > 0) {
@@ -1879,6 +1904,13 @@ function toggleSystemSidebar(forceState) {
 }
 
 // --- True Astronomical Scale & Keplerian Elliptical Orbit Helpers ---
+function getActiveEccentricity(p) {
+  if (!p) return 0;
+  return isRealisticScale
+    ? (p._realEccentricity !== undefined ? p._realEccentricity : (p._eccentricity || 0))
+    : (p._schematicEccentricity !== undefined ? p._schematicEccentricity : (p._eccentricity || 0));
+}
+
 function getAuScale(sys) {
   return sys._safeRealAuScale || SAFE_AU_BASE_PX;
 }
@@ -1909,7 +1941,7 @@ function getPlanetRealRadius(p, sys) {
 function getPlanetSemiMajorAxis(sys, p) {
   const starR = getStarBaseRadius(sys);
   const ringMult = p.hasRing ? 2.1 : 1.15;
-  const ecc = p._eccentricity || 0;
+  const ecc = getActiveEccentricity(p);
 
   if (!isRealisticScale) {
     const baseDist = p._safeSchematicDist !== undefined ? p._safeSchematicDist : Number(p.dist);
@@ -1936,7 +1968,7 @@ function getEllipticalRadiusAtAngle(semiMajorA, ecc, omegaRad, theta) {
 function getPlanetDist(sys, p, angleOverride) {
   const a = getPlanetSemiMajorAxis(sys, p);
   const theta = angleOverride !== undefined ? angleOverride : (p.angle || 0);
-  return getEllipticalRadiusAtAngle(a, p._eccentricity || 0, p._omegaRad || 0, theta);
+  return getEllipticalRadiusAtAngle(a, getActiveEccentricity(p), p._omegaRad || 0, theta);
 }
 
 function getPlanetPosition3D(sys, p, angleOverride, targetVec) {
@@ -2372,7 +2404,7 @@ function draw2DBeltsAndOort(sys, centerX, centerY) {
   }
 }
 
-// --- 2D Engine (Auto-forces Fullscreen Container to prevent 0px Black Screen) ---
+// --- 2D Engine ---
 function init2D() {
   const container2d = document.getElementById("canvas-container-2d");
   if (container2d) {
@@ -2676,7 +2708,7 @@ function render2D() {
           ? `rgba(74, 222, 128, ${finalAlpha})`
           : `rgba(148, 197, 255, ${finalAlpha})`;
       const lineW = isTracked ? 2.1 : (p.habitable ? 1.8 : 1.3);
-      drawEllipticalOrbit2D(centerX, centerY, aScreen, p._eccentricity || 0, p._omegaRad || 0, strokeCol, lineW);
+      drawEllipticalOrbit2D(centerX, centerY, aScreen, getActiveEccentricity(p), p._omegaRad || 0, strokeCol, lineW);
     });
   }
 
@@ -3194,7 +3226,7 @@ function build3DScene() {
 
   sys.planets.forEach(p => {
     const semiMajor = getPlanetSemiMajorAxis(sys, p);
-    const ecc = p._eccentricity || 0;
+    const ecc = getActiveEccentricity(p);
     const omega = p._omegaRad || 0;
     const inc = p._incRad || 0;
     const periapsisDist = semiMajor * (1 - ecc);
@@ -3458,7 +3490,7 @@ function animate(now) {
     if (sys && sys.planets) {
       sys.planets.forEach(p => {
         const meanAngularVel = getPlanetAngularSpeed(sys, p);
-        const ecc = p._eccentricity || 0;
+        const ecc = getActiveEccentricity(p);
         if (ecc > 0.0005) {
           const omega = p._omegaRad || 0;
           const rRatio = (1 - ecc * ecc) / Math.max(0.1, 1 + ecc * Math.cos(p.angle - omega));
@@ -3829,7 +3861,6 @@ function setupEventListeners() {
   bind(["#btn-scale-mode", "#btn-scale"], "click", toggleScaleMode);
   bind(["#btn-reset-camera", "#btn-reset", ".fa-arrows-to-dot", ".fa-compress"], "click", resetCamera);
 
-  // 4 ปุ่มที่มีปัญหา: จับทั้งจาก ID และไอคอนบนปุ่ม
   bind(["#btn-orbit-toggle", "#btn-orbits", ".fa-circle-notch", ".fa-ring"], "click", toggleOrbits);
   bind(["#btn-label-toggle", "#btn-labels", ".fa-tag", ".fa-tags"], "click", toggleLabels);
   bind(["#btn-play-pause", "#btn-play", "#btn-pause", "#icon-play-pause", ".fa-pause", ".fa-play"], "click", togglePlayPause);
