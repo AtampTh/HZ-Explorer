@@ -717,7 +717,6 @@ function resolvePlanetAU(sys, p) {
 }
 
 // --- NASA-Informed Planetary Moons & Exomoons Generator (>60% Probability) ---
-// Real NASA radii & orbital distances for known moons; unmeasured exomoons default to ~1/10th (0.10x) planet radius
 const SOLAR_SYSTEM_MOONS_NASA = {
   earth: [
     { id: "moon", name: "ดวงจันทร์ (Moon)", hasKnownRadius: true, realRadiusEarth: 0.2727, realKm: 384400, distMult: 2.35, schemRatio: 0.27, speedMult: 13.3, color: "#cbd5e1", inc: 0.09 }
@@ -765,7 +764,6 @@ function getMoonDisplayRadius(planetRadius, planetEarthR, moon) {
     }
     return planetRadius * (moon.schemRatio || Math.min(0.28, Math.max(0.06, moon.realRadiusEarth / planetEarthR)));
   }
-  // Unmeasured exomoon: strictly 1/10th (~0.085 - 0.105x) of host planet radius
   return planetRadius * (moon.unmeasuredRatio || 0.10);
 }
 
@@ -821,7 +819,6 @@ function populatePlanetaryMoons(sys) {
       }
     }
 
-    // NASA / Hill-Sphere Dynamical Stability Model (>60% probability threshold)
     if (prob === 0) {
       const minStableAU = isCoolStar ? 0.14 : 0.35;
       if (au >= minStableAU) {
@@ -854,7 +851,6 @@ function populatePlanetaryMoons(sys) {
       const s2 = hashPlanetSeed(`${sys.id}_${p.id}_moon_${i}_b`);
       const distMult = baseDistStart + i * 0.52 + s1 * 0.12;
       const knownR = (knownEarthRadii && knownEarthRadii[i] > 0) ? knownEarthRadii[i] : null;
-      // Unmeasured exomoon: ~1/10th (0.085 - 0.11x) of host planet size
       const unmeasuredRatio = 0.085 + s2 * 0.025;
       const schemRatio = knownR ? Math.min(0.32, Math.max(0.08, knownR / earthR)) : unmeasuredRatio;
       const speedMult = (18.5 / Math.pow(distMult / 1.7, 1.35)) * (i === targetCount - 1 && s1 > 0.78 ? -1 : 1);
@@ -2756,7 +2752,7 @@ function init2D() {
     container2d.style.inset = "0";
     container2d.style.width = "100vw";
     container2d.style.height = "100vh";
-    container2d.style.zIndex = "0";
+    container2d.style.zIndex = "-1";
   }
 
   canvas2D = document.getElementById("solar2dCanvas") || document.querySelector("#canvas-container-2d canvas") || document.querySelector("canvas");
@@ -3305,7 +3301,7 @@ function init3D() {
   container.style.inset = "0";
   container.style.width = "100vw";
   container.style.height = "100vh";
-  container.style.zIndex = "0";
+  container.style.zIndex = "-1";
 
   scene3D = new THREE.Scene();
 
@@ -3636,7 +3632,7 @@ function build3DScene() {
       planetMesh.add(cloudMesh);
     }
 
-    // Crisp Multi-Band Concentric Planetary Rings (UV Mapped Radially)
+    // Crisp Multi-Band Concentric Planetary Rings
     let ringMesh = null;
     if (p.hasRing) {
       const innerR = size * 1.32;
@@ -3666,7 +3662,7 @@ function build3DScene() {
       planetMesh.add(ringMesh);
     }
 
-    // Planetary Moons & Exomoons (Exact NASA ratio if known; strictly 1/10th of planet size if unmeasured)
+    // Planetary Moons & Exomoons
     const moonItems = [];
     const planetEarthR = p._parsedEarthR || parsePlanetEarthRadius(p);
     if (Array.isArray(p._moons) && p._moons.length > 0) {
@@ -3999,10 +3995,12 @@ function toggleHabitableZone() {
   const btnText = document.getElementById("hz-status-text");
   const btn = document.getElementById("btn-hz-toggle");
 
-  btnText.innerText = showHabitableZone ? "ON" : "OFF";
-  btn.className = showHabitableZone
-    ? "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-lg bg-emerald-600 text-white transition-all border border-emerald-400 glow-effect flex items-center gap-1.5"
-    : "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-lg bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-400 transition-all border border-emerald-600/50 flex items-center gap-1.5";
+  if (btnText) btnText.innerText = showHabitableZone ? "ON" : "OFF";
+  if (btn) {
+    btn.className = showHabitableZone
+      ? "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-lg bg-emerald-600 text-white transition-all border border-emerald-400 glow-effect flex items-center gap-1.5"
+      : "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-lg bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-400 transition-all border border-emerald-600/50 flex items-center gap-1.5";
+  }
 
   if (hzMesh3D) hzMesh3D.material.opacity = showHabitableZone ? 0.25 : 0;
 }
@@ -4010,13 +4008,16 @@ function toggleHabitableZone() {
 function togglePlayPause() {
   isPlaying = !isPlaying;
   const icon = document.getElementById("icon-play-pause");
-  icon.className = isPlaying ? "fa-solid fa-pause text-xs md:text-sm" : "fa-solid fa-play ml-0.5 text-xs md:text-sm";
+  if (icon) {
+    icon.className = isPlaying ? "fa-solid fa-pause text-xs md:text-sm" : "fa-solid fa-play ml-0.5 text-xs md:text-sm";
+  }
 }
 
 function updateSpeed(val) {
   timeSpeed = parseFloat(val);
   const formatted = `${timeSpeed.toFixed(1)}x`;
-  document.getElementById("speed-label").innerText = formatted;
+  const speedLabel = document.getElementById("speed-label");
+  if (speedLabel) speedLabel.innerText = formatted;
   const miniLabel = document.getElementById("mini-speed-label");
   if (miniLabel) miniLabel.innerText = formatted;
   syncSpeedPresetButtons();
@@ -4024,7 +4025,8 @@ function updateSpeed(val) {
 
 function toggleScaleMode() {
   isRealisticScale = !isRealisticScale;
-  document.getElementById("scale-mode-text").innerText = isRealisticScale ? "Realistic" : "Schematic";
+  const scaleText = document.getElementById("scale-mode-text");
+  if (scaleText) scaleText.innerText = isRealisticScale ? "Realistic" : "Schematic";
   build3DScene();
   if (trackedObject) {
     zoomCameraToTrackedObject(trackedObject);
@@ -4296,6 +4298,84 @@ function handleSaveCustomSystem(e) {
 
 // --- Event Listeners ---
 function setupEventListeners() {
+  const bindBtn = (id, handler) => {
+    const el = document.getElementById(id);
+    if (!el || el.dataset.bound === "1") return;
+    el.dataset.bound = "1";
+    el.style.pointerEvents = "auto";
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      handler(e);
+    });
+  };
+
+  // 1. ปุ่มสลับมุมมอง 2D / 3D
+  bindBtn("btn-mode-2d", () => switchViewMode("2d"));
+  bindBtn("btn-mode-3d", () => switchViewMode("3d"));
+
+  // 2. ปุ่มแถบเครื่องมือด้านบน
+  bindBtn("btn-hz-toggle", () => toggleHabitableZone());
+  bindBtn("btn-scale-toggle", () => toggleScaleMode());
+  bindBtn("btn-orbit-toggle", () => toggleOrbits());
+  bindBtn("btn-label-toggle", () => toggleLabels());
+  bindBtn("btn-reset-camera", () => resetCamera());
+  bindBtn("btn-settings-toggle", () => toggleSettingsPanel());
+  bindBtn("btn-toggle-systems", () => toggleSystemSidebar());
+
+  // 3. ปุ่มเล่น / หยุดชั่วคราว (Play/Pause)
+  bindBtn("btn-play-pause", () => togglePlayPause());
+  const playIcon = document.getElementById("icon-play-pause");
+  if (playIcon && playIcon.parentElement && playIcon.parentElement.dataset.bound !== "1") {
+    const pBtn = playIcon.parentElement;
+    pBtn.dataset.bound = "1";
+    pBtn.style.pointerEvents = "auto";
+    pBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      togglePlayPause();
+    });
+  }
+
+  // 4. แถบเลื่อนปรับความเร็ว (รองรับทั้งเมาส์และลากนิ้วบน iPad)
+  const speedSlider = document.getElementById("speed-slider");
+  if (speedSlider && speedSlider.dataset.bound !== "1") {
+    speedSlider.dataset.bound = "1";
+    speedSlider.style.pointerEvents = "auto";
+    speedSlider.style.touchAction = "pan-x";
+    const onSpeedChange = (e) => {
+      e.stopPropagation();
+      updateSpeed(e.target.value);
+    };
+    speedSlider.addEventListener("input", onSpeedChange);
+    speedSlider.addEventListener("change", onSpeedChange);
+  }
+
+  // 5. ปุ่มเลือกความเร็วลัด (1x, 2x, 3x, 5x, 10x)
+  document.querySelectorAll(".speed-preset-btn").forEach((btn) => {
+    if (btn.dataset.bound === "1") return;
+    btn.dataset.bound = "1";
+    btn.style.pointerEvents = "auto";
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const val = parseFloat(btn.getAttribute("data-speed"));
+      if (!isNaN(val)) setPresetSpeed(val);
+    });
+  });
+
+  // 6. บังคับให้แถบเมนูอยู่เหนือ Canvas เสมอ
+  ["planet-selector-strip", "speed-controls-bar", "system-sidebar", "planet-drawer", "settings-panel"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.style.zIndex = "40";
+      el.style.pointerEvents = "auto";
+    }
+  });
+  const headerEl = document.querySelector("header");
+  if (headerEl) {
+    headerEl.style.zIndex = "40";
+    headerEl.style.pointerEvents = "auto";
+  }
+
+  // 7. ช่องค้นหาระบบดาว
   const searchInput = document.getElementById("system-search-input");
   if (searchInput) {
     searchInput.addEventListener("input", (e) => {
@@ -4304,9 +4384,11 @@ function setupEventListeners() {
     });
   }
 
+  // 8. ฟอร์มเพิ่มระบบดาวใหม่
   const form = document.getElementById("add-system-form") || document.getElementById("custom-system-form");
   if (form) form.addEventListener("submit", handleSaveCustomSystem);
 
+  // 9. ปิดหน้าต่างตั้งค่าเมื่อคลิกพื้นที่ว่าง
   document.addEventListener("click", (e) => {
     if (!isSettingsOpen) return;
     const panel = document.getElementById("settings-panel");
@@ -4316,7 +4398,8 @@ function setupEventListeners() {
     }
   });
 
-  window.addEventListener("keydown", e => {
+  // 10. คีย์ลัดคีย์บอร์ด
+  window.addEventListener("keydown", (e) => {
     if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
     if (e.code === "Space") { e.preventDefault(); togglePlayPause(); }
     else if (e.key.toLowerCase() === "h") toggleHabitableZone();
