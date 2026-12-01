@@ -389,7 +389,7 @@
         <h3 class="text-base font-bold text-white flex items-center gap-2">
           <i class="fa-solid fa-plus-circle text-emerald-400"></i> <span id="modal-add-title">เพิ่มระบบดาวใหม่ (Create System)</span>
         </h3>
-        <button type="button" onclick="closeAddSystemModal()" class="text-slate-400 hover:text-white p-1">
+        <button type="button" id="btn-close-add-modal" onclick="closeAddSystemModal()" class="text-slate-400 hover:text-white p-1">
           <i class="fa-solid fa-xmark text-lg"></i>
         </button>
       </div>
@@ -442,6 +442,50 @@
       </form>
     </div>
   </div>
+
+  <!-- บังคับเปิด-ปิดหน้าต่างเพิ่มระบบดาวใหม่ให้ทะลุ CSS ใน style.css และปลดล็อกหน้าจอเสมอ -->
+  <script>
+    window.addEventListener("load", () => {
+      const modal = document.getElementById("add-system-modal");
+      const openBtn = document.getElementById("btn-add-system");
+
+      function forceOpenAddModal(e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        if (typeof openAddSystemModal === "function") openAddSystemModal();
+        if (modal) {
+          modal.classList.remove("hidden", "opacity-0", "pointer-events-none");
+          modal.style.cssText = "display: flex !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; z-index: 9999 !important;";
+        }
+        const rows = document.getElementById("planet-rows-container");
+        if (rows && rows.children.length === 0 && typeof addPlanetInputRow === "function") {
+          addPlanetInputRow();
+        }
+      }
+
+      function forceCloseAddModal(e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        if (modal) {
+          modal.classList.add("hidden");
+          modal.style.cssText = "display: none !important; opacity: 0 !important; pointer-events: none !important;";
+        }
+      }
+
+      if (openBtn) {
+        openBtn.replaceWith(openBtn.cloneNode(true));
+        document.getElementById("btn-add-system").addEventListener("click", forceOpenAddModal);
+      }
+
+      if (modal) {
+        modal.querySelectorAll("#btn-close-add-modal, #modal-btn-cancel, button[onclick*='closeAddSystemModal']").forEach(btn => {
+          btn.removeAttribute("onclick");
+          btn.addEventListener("click", forceCloseAddModal);
+        });
+        modal.addEventListener("click", (e) => {
+          if (e.target === modal) forceCloseAddModal(e);
+        });
+      }
+    });
+  </script>
 
   <!-- โหลดไฟล์ฐานข้อมูลและสคริปต์แยกส่วน -->
   <script src="data_catalog.js"></script>
