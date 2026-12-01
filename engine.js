@@ -2372,7 +2372,7 @@ function draw2DBeltsAndOort(sys, centerX, centerY) {
   }
 }
 
-// --- 2D Engine ---
+// --- 2D Engine (Auto-forces Fullscreen Container to prevent 0px Black Screen) ---
 function init2D() {
   const container2d = document.getElementById("canvas-container-2d");
   if (container2d) {
@@ -3503,15 +3503,15 @@ function switchViewMode(mode) {
   const container3d = document.getElementById("canvas-container-3d");
 
   if (mode === "2d") {
-    if (btn2d) btn2d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md";
-    if (btn3d) btn3d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
+    btn2d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md";
+    btn3d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
     if (container2d) container2d.classList.remove("hidden");
     if (container3d) container3d.classList.add("hidden");
     resize2DCanvas();
     if (trackedObject) zoomCameraToTrackedObject(trackedObject);
   } else {
-    if (btn3d) btn3d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md";
-    if (btn2d) btn2d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
+    btn3d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md";
+    btn2d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
     if (container3d) container3d.classList.remove("hidden");
     if (container2d) container2d.classList.add("hidden");
     on3DResize();
@@ -3525,29 +3525,24 @@ function toggleHabitableZone() {
   const btnText = document.getElementById("hz-status-text");
   const btn = document.getElementById("btn-hz-toggle");
 
-  if (btnText) btnText.innerText = showHabitableZone ? "ON" : "OFF";
-  if (btn) {
-    btn.className = showHabitableZone
-      ? "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-lg bg-emerald-600 text-white transition-all border border-emerald-400 glow-effect flex items-center gap-1.5"
-      : "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-lg bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-400 transition-all border border-emerald-600/50 flex items-center gap-1.5";
-  }
+  btnText.innerText = showHabitableZone ? "ON" : "OFF";
+  btn.className = showHabitableZone
+    ? "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-lg bg-emerald-600 text-white transition-all border border-emerald-400 glow-effect flex items-center gap-1.5"
+    : "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-lg bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-400 transition-all border border-emerald-600/50 flex items-center gap-1.5";
 
   if (hzMesh3D) hzMesh3D.material.opacity = showHabitableZone ? 0.25 : 0;
 }
 
 function togglePlayPause() {
   isPlaying = !isPlaying;
-  const icon = document.getElementById("icon-play-pause") || document.querySelector("#speed-controls-bar .fa-pause, #speed-controls-bar .fa-play, .fa-pause, .fa-play");
-  if (icon) {
-    icon.className = isPlaying ? "fa-solid fa-pause text-xs md:text-sm" : "fa-solid fa-play ml-0.5 text-xs md:text-sm";
-  }
+  const icon = document.getElementById("icon-play-pause");
+  icon.className = isPlaying ? "fa-solid fa-pause text-xs md:text-sm" : "fa-solid fa-play ml-0.5 text-xs md:text-sm";
 }
 
 function updateSpeed(val) {
   timeSpeed = parseFloat(val);
   const formatted = `${timeSpeed.toFixed(1)}x`;
-  const speedEl = document.getElementById("speed-label");
-  if (speedEl) speedEl.innerText = formatted;
+  document.getElementById("speed-label").innerText = formatted;
   const miniLabel = document.getElementById("mini-speed-label");
   if (miniLabel) miniLabel.innerText = formatted;
   syncSpeedPresetButtons();
@@ -3555,8 +3550,7 @@ function updateSpeed(val) {
 
 function toggleScaleMode() {
   isRealisticScale = !isRealisticScale;
-  const scaleText = document.getElementById("scale-mode-text");
-  if (scaleText) scaleText.innerText = isRealisticScale ? "Realistic" : "Schematic";
+  document.getElementById("scale-mode-text").innerText = isRealisticScale ? "Realistic" : "Schematic";
   build3DScene();
   if (trackedObject) {
     zoomCameraToTrackedObject(trackedObject);
@@ -3568,9 +3562,7 @@ function toggleScaleMode() {
 
 function toggleOrbits() {
   showOrbits = !showOrbits;
-  const btn = document.getElementById("btn-orbit-toggle")
-    || document.getElementById("btn-orbits")
-    || (document.querySelector(".fa-circle-notch") && document.querySelector(".fa-circle-notch").closest("button"));
+  const btn = document.getElementById("btn-orbit-toggle");
   if (btn) {
     btn.className = showOrbits
       ? "p-1.5 md:p-2 text-xs rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 transition-all border border-blue-500/30"
@@ -3581,9 +3573,7 @@ function toggleOrbits() {
 
 function toggleLabels() {
   showLabels = !showLabels;
-  const btn = document.getElementById("btn-label-toggle")
-    || document.getElementById("btn-labels")
-    || (document.querySelector(".fa-tag") && document.querySelector(".fa-tag").closest("button"));
+  const btn = document.getElementById("btn-label-toggle");
   if (btn) {
     btn.className = showLabels
       ? "p-1.5 md:p-2 text-xs rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 transition-all border border-blue-500/30"
@@ -3704,16 +3694,14 @@ function closeInfoDrawer() {
 // --- Custom System Modal ---
 function openAddSystemModal() {
   toggleSettingsPanel(false);
-  const modal = document.getElementById("add-system-modal");
-  if (modal) modal.classList.remove("hidden");
+  document.getElementById("add-system-modal").classList.remove("hidden");
   const container = document.getElementById("modal-planets-container") || document.getElementById("planet-rows-container");
   if (container) container.innerHTML = "";
   addPlanetInputRow();
 }
 
 function closeAddSystemModal() {
-  const modal = document.getElementById("add-system-modal");
-  if (modal) modal.classList.add("hidden");
+  document.getElementById("add-system-modal").classList.add("hidden");
 }
 
 function addPlanetInputRow() {
@@ -3820,34 +3808,20 @@ function handleSaveCustomSystem(e) {
   selectSystem(newId);
 }
 
-// --- Event Listeners (Auto-match by ID or Icon so every button works) ---
+// --- Event Listeners ---
 function setupEventListeners() {
-  const bindSafe = (selectors, ev, fn) => {
-    const targets = new Set();
-    selectors.forEach(sel => {
-      document.querySelectorAll(sel).forEach(el => {
-        const clickable = el.closest("button") || el;
-        targets.add(clickable);
-      });
-    });
-    targets.forEach(el => {
-      el.removeAttribute("onclick");
-      el.addEventListener(ev, fn);
-    });
-  };
-
-  bindSafe(["#btn-mode-2d", "#btn-2d"], "click", () => switchViewMode("2d"));
-  bindSafe(["#btn-mode-3d", "#btn-3d"], "click", () => switchViewMode("3d"));
-  bindSafe(["#btn-hz-toggle", "#btn-hz"], "click", toggleHabitableZone);
-  bindSafe(["#btn-scale-mode", "#btn-scale"], "click", toggleScaleMode);
-  bindSafe(["#btn-reset-camera", "#btn-reset", ".fa-arrows-to-dot", ".fa-compress"], "click", resetCamera);
-
-  bindSafe(["#btn-orbit-toggle", "#btn-orbits", "#btn-toggle-orbits", ".fa-circle-notch", ".fa-ring"], "click", toggleOrbits);
-  bindSafe(["#btn-label-toggle", "#btn-labels", "#btn-toggle-labels", ".fa-tag", ".fa-tags"], "click", toggleLabels);
-  bindSafe(["#btn-play-pause", "#btn-play", "#btn-pause", "#icon-play-pause", ".fa-pause", ".fa-play"], "click", togglePlayPause);
-  bindSafe(["#speed-slider"], "input", e => updateSpeed(e.target.value));
-  bindSafe(["#btn-add-system", "#btn-open-add-system", ".fa-circle-plus"], "click", openAddSystemModal);
-  bindSafe(["#add-system-form"], "submit", handleSaveCustomSystem);
+  const bind = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
+  bind("btn-mode-2d", "click", () => switchViewMode("2d"));
+  bind("btn-mode-3d", "click", () => switchViewMode("3d"));
+  bind("btn-hz-toggle", "click", toggleHabitableZone);
+  bind("btn-play-pause", "click", togglePlayPause);
+  bind("speed-slider", "input", e => updateSpeed(e.target.value));
+  bind("btn-scale-mode", "click", toggleScaleMode);
+  bind("btn-orbit-toggle", "click", toggleOrbits);
+  bind("btn-label-toggle", "click", toggleLabels);
+  bind("btn-reset-camera", "click", resetCamera);
+  bind("btn-add-system", "click", openAddSystemModal);
+  bind("add-system-form", "submit", handleSaveCustomSystem);
 
   document.addEventListener("click", e => {
     if (!isSettingsOpen) return;
