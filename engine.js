@@ -2752,7 +2752,8 @@ function init2D() {
     container2d.style.inset = "0";
     container2d.style.width = "100vw";
     container2d.style.height = "100vh";
-    container2d.style.zIndex = "-1";
+    container2d.style.zIndex = "0";
+    container2d.style.pointerEvents = "auto";
   }
 
   canvas2D = document.getElementById("solar2dCanvas") || document.querySelector("#canvas-container-2d canvas") || document.querySelector("canvas");
@@ -3301,7 +3302,8 @@ function init3D() {
   container.style.inset = "0";
   container.style.width = "100vw";
   container.style.height = "100vh";
-  container.style.zIndex = "-1";
+  container.style.zIndex = "0";
+  container.style.pointerEvents = "auto";
 
   scene3D = new THREE.Scene();
 
@@ -3521,7 +3523,10 @@ function build3DScene() {
   planetLabels3D = [];
 
   const labelsContainer = document.getElementById("labels-container-3d");
-  if (labelsContainer) labelsContainer.innerHTML = "";
+  if (labelsContainer) {
+    labelsContainer.innerHTML = "";
+    labelsContainer.style.pointerEvents = "none";
+  }
 
   const sys = systemsData[currentSystemId];
   const isCoolStar = isRedOrCoolDwarfStar(sys);
@@ -3973,15 +3978,15 @@ function switchViewMode(mode) {
   const container3d = document.getElementById("canvas-container-3d");
 
   if (mode === "2d") {
-    btn2d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md";
-    btn3d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
+    if (btn2d) btn2d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md";
+    if (btn3d) btn3d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
     if (container2d) container2d.classList.remove("hidden");
     if (container3d) container3d.classList.add("hidden");
     resize2DCanvas();
     if (trackedObject) zoomCameraToTrackedObject(trackedObject);
   } else {
-    btn3d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md";
-    btn2d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
+    if (btn3d) btn3d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md";
+    if (btn2d) btn2d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
     if (container3d) container3d.classList.remove("hidden");
     if (container2d) container2d.classList.add("hidden");
     on3DResize();
@@ -4309,105 +4314,115 @@ function setupEventListeners() {
     });
   };
 
-  // 1. ปุ่มสลับมุมมอง 2D / 3D
   bindBtn("btn-mode-2d", () => switchViewMode("2d"));
   bindBtn("btn-mode-3d", () => switchViewMode("3d"));
-
-  // 2. ปุ่มแถบเครื่องมือด้านบน
   bindBtn("btn-hz-toggle", () => toggleHabitableZone());
   bindBtn("btn-scale-toggle", () => toggleScaleMode());
   bindBtn("btn-orbit-toggle", () => toggleOrbits());
   bindBtn("btn-label-toggle", () => toggleLabels());
   bindBtn("btn-reset-camera", () => resetCamera());
   bindBtn("btn-settings-toggle", () => toggleSettingsPanel());
+  bindBtn("btn-close-settings", () => toggleSettingsPanel(false));
+
+  bindBtn("btn-lang-th", () => setLanguage("th"));
+  bindBtn("btn-lang-en", () => setLanguage("en"));
+  bindBtn("btn-bg-stars", () => setStarfieldMode(true));
+  bindBtn("btn-bg-black", () => setStarfieldMode(false));
+  bindBtn("btn-light-normal", () => setRealisticLighting(false));
+  bindBtn("btn-light-realistic", () => setRealisticLighting(true));
+
   bindBtn("btn-toggle-systems", () => toggleSystemSidebar());
+  bindBtn("btn-close-sidebar", () => toggleSystemSidebar(false));
+  bindBtn("btn-add-system", () => openAddSystemModal());
+  bindBtn("btn-open-planet-strip", () => togglePlanetStrip(true));
+  bindBtn("btn-close-planet-strip", () => togglePlanetStrip(false));
+  bindBtn("btn-open-speed-bar", () => toggleSpeedBar(true));
+  bindBtn("btn-close-speed-bar", () => toggleSpeedBar(false));
 
-  // 3. ปุ่มเล่น / หยุดชั่วคราว (Play/Pause)
   bindBtn("btn-play-pause", () => togglePlayPause());
-  const playIcon = document.getElementById("icon-play-pause");
-  if (playIcon && playIcon.parentElement && playIcon.parentElement.dataset.bound !== "1") {
-    const pBtn = playIcon.parentElement;
-    pBtn.dataset.bound = "1";
-    pBtn.style.pointerEvents = "auto";
-    pBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      togglePlayPause();
-    });
-  }
-
-  // 4. แถบเลื่อนปรับความเร็ว (รองรับทั้งเมาส์และลากนิ้วบน iPad)
   const speedSlider = document.getElementById("speed-slider");
   if (speedSlider && speedSlider.dataset.bound !== "1") {
     speedSlider.dataset.bound = "1";
     speedSlider.style.pointerEvents = "auto";
     speedSlider.style.touchAction = "pan-x";
-    const onSpeedChange = (e) => {
-      e.stopPropagation();
-      updateSpeed(e.target.value);
-    };
-    speedSlider.addEventListener("input", onSpeedChange);
-    speedSlider.addEventListener("change", onSpeedChange);
+    speedSlider.addEventListener("input", (e) => updateSpeed(e.target.value));
+    speedSlider.addEventListener("change", (e) => updateSpeed(e.target.value));
   }
-
-  // 5. ปุ่มเลือกความเร็วลัด (1x, 2x, 3x, 5x, 10x)
   document.querySelectorAll(".speed-preset-btn").forEach((btn) => {
     if (btn.dataset.bound === "1") return;
     btn.dataset.bound = "1";
     btn.style.pointerEvents = "auto";
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
-      const val = parseFloat(btn.getAttribute("data-speed"));
-      if (!isNaN(val)) setPresetSpeed(val);
+      const s = parseFloat(btn.getAttribute("data-speed"));
+      if (!isNaN(s)) setPresetSpeed(s);
     });
   });
 
-  // 6. บังคับให้แถบเมนูอยู่เหนือ Canvas เสมอ
-  ["planet-selector-strip", "speed-controls-bar", "system-sidebar", "planet-drawer", "settings-panel"].forEach((id) => {
+  bindBtn("btn-track-drawer", () => toggleTrackSelected());
+  bindBtn("btn-close-drawer", () => closeInfoDrawer());
+  bindBtn("btn-stop-tracking", () => stopTracking());
+
+  const searchInput = document.getElementById("system-search-input");
+  const clearSearchBtn = document.getElementById("btn-clear-search");
+  if (searchInput && searchInput.dataset.bound !== "1") {
+    searchInput.dataset.bound = "1";
+    searchInput.style.pointerEvents = "auto";
+    searchInput.addEventListener("input", (e) => {
+      systemSearchQuery = e.target.value;
+      if (clearSearchBtn) clearSearchBtn.classList.toggle("hidden", !systemSearchQuery);
+      if (typeof renderSystemList === "function") renderSystemList();
+    });
+  }
+  bindBtn("btn-clear-search", () => {
+    if (searchInput) searchInput.value = "";
+    systemSearchQuery = "";
+    if (clearSearchBtn) clearSearchBtn.classList.add("hidden");
+    if (typeof renderSystemList === "function") renderSystemList();
+  });
+
+  bindBtn("btn-close-modal", () => closeAddSystemModal());
+  bindBtn("modal-btn-cancel", () => closeAddSystemModal());
+  bindBtn("modal-btn-add-planet", () => addPlanetInputRow());
+  const customForm = document.getElementById("custom-system-form");
+  if (customForm && customForm.dataset.bound !== "1") {
+    customForm.dataset.bound = "1";
+    customForm.addEventListener("submit", handleSaveCustomSystem);
+  }
+
+  // บังคับให้แถบเมนู UI อยู่เหนือ Canvas (z-index: 0) เสมอ และกดสัมผัสได้ทุกปุ่ม
+  ["planet-selector-strip", "speed-controls-bar", "system-sidebar", "planet-drawer", "settings-panel", "tracking-status-banner", "btn-open-planet-strip", "btn-open-speed-bar"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) {
+      if (getComputedStyle(el).position === "static") el.style.position = "relative";
       el.style.zIndex = "40";
       el.style.pointerEvents = "auto";
     }
   });
   const headerEl = document.querySelector("header");
   if (headerEl) {
+    if (getComputedStyle(headerEl).position === "static") headerEl.style.position = "relative";
     headerEl.style.zIndex = "40";
     headerEl.style.pointerEvents = "auto";
   }
 
-  // 7. ช่องค้นหาระบบดาว
-  const searchInput = document.getElementById("system-search-input");
-  if (searchInput) {
-    searchInput.addEventListener("input", (e) => {
-      systemSearchQuery = e.target.value;
-      if (typeof renderSystemList === "function") renderSystemList();
-    });
-  }
-
-  // 8. ฟอร์มเพิ่มระบบดาวใหม่
-  const form = document.getElementById("add-system-form") || document.getElementById("custom-system-form");
-  if (form) form.addEventListener("submit", handleSaveCustomSystem);
-
-  // 9. ปิดหน้าต่างตั้งค่าเมื่อคลิกพื้นที่ว่าง
-  document.addEventListener("click", (e) => {
+  document.addEventListener("pointerdown", (e) => {
     if (!isSettingsOpen) return;
     const panel = document.getElementById("settings-panel");
     const btn = document.getElementById("btn-settings-toggle");
-    if (panel && !panel.contains(e.target) && btn && !btn.contains(e.target)) {
+    if (panel && btn && !panel.contains(e.target) && !btn.contains(e.target)) {
       toggleSettingsPanel(false);
     }
   });
 
-  // 10. คีย์ลัดคีย์บอร์ด
   window.addEventListener("keydown", (e) => {
     if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
     if (e.code === "Space") { e.preventDefault(); togglePlayPause(); }
-    else if (e.key.toLowerCase() === "h") toggleHabitableZone();
-    else if (e.key.toLowerCase() === "r") resetCamera();
-    else if (e.key.toLowerCase() === "t") toggleTrackSelected();
+    else if (e.key === "r" || e.key === "R") resetCamera();
+    else if (e.key === "h" || e.key === "H") toggleHabitableZone();
     else if (e.key === "Escape") {
       if (isSettingsOpen) toggleSettingsPanel(false);
-      else closeInfoDrawer();
+      else if (trackedObject) stopTracking();
     }
   });
 }
