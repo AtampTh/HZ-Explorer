@@ -15,6 +15,57 @@
 
   <!-- Stylesheet แยกไฟล์ -->
   <link rel="stylesheet" href="style.css">
+
+  <style>
+    /* แต่งปุ่มเลือกสีทั้งหมดในหน้าต่างสร้างระบบดาวให้เป็นวงกลมสวยๆ */
+    #add-system-modal input[type="color"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px !important;
+      height: 28px !important;
+      min-width: 28px !important;
+      max-width: 28px !important;
+      border-radius: 9999px !important;
+      border: 2px solid rgba(148, 163, 184, 0.65) !important;
+      padding: 0 !important;
+      overflow: hidden !important;
+      background: transparent !important;
+      cursor: pointer;
+      flex-shrink: 0 !important;
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.35), inset 0 0 4px rgba(0, 0, 0, 0.4);
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    #add-system-modal input[type="color"]:hover {
+      transform: scale(1.1);
+      border-color: #60a5fa !important;
+      box-shadow: 0 0 14px rgba(96, 165, 250, 0.65);
+    }
+    #add-system-modal input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0 !important;
+    }
+    #add-system-modal input[type="color"]::-webkit-color-swatch {
+      border: none !important;
+      border-radius: 9999px !important;
+    }
+    #add-system-modal input[type="color"]::-moz-color-swatch {
+      border: none !important;
+      border-radius: 9999px !important;
+    }
+
+    /* จัดระเบียบแถวดาวเคราะห์ไม่ให้ข้อความทับปุ่มสี */
+    #planet-rows-container > div {
+      display: flex !important;
+      align-items: center !important;
+      gap: 6px !important;
+    }
+    #planet-rows-container label {
+      max-width: 64px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 10px !important;
+    }
+  </style>
 </head>
 <body class="relative h-[100dvh] w-screen overflow-hidden">
 
@@ -417,7 +468,10 @@
             </div>
             <div>
               <label id="modal-star-color-label" class="block text-slate-400 mb-1">สีของดาวแม่</label>
-              <input type="color" id="inp-star-color" value="#ffaa00" class="w-full h-8 bg-slate-950 border border-slate-800 rounded-lg cursor-pointer">
+              <div class="flex items-center gap-2.5 h-8">
+                <input type="color" id="inp-star-color" value="#ffaa00">
+                <span class="text-[11px] text-slate-400">เลือกสีดาว</span>
+              </div>
             </div>
           </div>
         </div>
@@ -443,9 +497,18 @@
     </div>
   </div>
 
-  <!-- บังคับเปิด-ปิดหน้าต่างเพิ่มระบบดาวใหม่ให้ทะลุ CSS ใน style.css และปลดล็อกหน้าจอเสมอ -->
+  <!-- โหลดไฟล์ฐานข้อมูลและสคริปต์แยกส่วน -->
+  <script src="data_catalog.js"></script>
+  <script src="nasa_data.js"></script>
+  <script src="orbits_data.js"></script>
+  <script src="filter_system.js"></script>
+  <script src="ruler_system.js"></script>
+  <script src="engine.js"></script>
+
+  <!-- ระบบเปิด-ปิด Modal และป้องกันวงโคจรซ้อนทับกันในโหมด Schematic (เฉพาะระบบที่ Realistic ไม่ทับกัน) -->
   <script>
     window.addEventListener("load", () => {
+      // 1. บังคับเปิด-ปิดหน้าต่างเพิ่มระบบดาวใหม่และปลดล็อกหน้าจอเสมอ
       const modal = document.getElementById("add-system-modal");
       const openBtn = document.getElementById("btn-add-system");
 
@@ -484,15 +547,79 @@
           if (e.target === modal) forceCloseAddModal(e);
         });
       }
+
+      // 2. แก้วงโคจรซ้อนทับกันในโหมด Schematic สำหรับระบบที่ใน Realistic ไม่ทับกันจริง
+      function normalizeSchematicEccentricity() {
+        if (typeof systemsData === "undefined" || !systemsData) return;
+
+        Object.values(systemsData).forEach(sys => {
+          if (!sys || !Array.isArray(sys.planets) || sys.planets.length < 2) return;
+
+          // เรียงตามระยะห่างเฉลี่ยจริงจากดาวฤกษ์ (AU)
+          const sorted = [...sys.planets]
+            .filter(p => typeof p.distanceAU === "number" && p.distanceAU > 0)
+            .sort((a, b) => a.distanceAU - b.distanceAU);
+
+          for (let i = 0; i < sorted.length; i++) {
+            const curr = sorted[i];
+            if (typeof curr._origEccentricity !== "number") {
+              curr._origEccentricity = curr.eccentricity || 0;
+            }
+
+            let overlapsInReality = false;
+            const eCurr = curr._origEccentricity;
+            const periCurr = curr.distanceAU * (1 - eCurr);
+            const apoCurr = curr.distanceAU * (1 + eCurr);
+
+            // ตรวจว่าในโหมด Realistic วงโคจรนี้ทับกับวงข้างเคียงจริงหรือไม่
+            if (i > 0) {
+              const prev = sorted[i - 1];
+              const ePrev = typeof prev._origEccentricity === "number" ? prev._origEccentricity : (prev.eccentricity || 0);
+              const apoPrev = prev.distanceAU * (1 + ePrev);
+              if (periCurr <= apoPrev * 1.02) overlapsInReality = true;
+            }
+            if (i < sorted.length - 1) {
+              const next = sorted[i + 1];
+              const eNext = typeof next._origEccentricity === "number" ? next._origEccentricity : (next.eccentricity || 0);
+              const periNext = next.distanceAU * (1 - eNext);
+              if (apoCurr >= periNext * 0.98) overlapsInReality = true;
+            }
+
+            const isSchematic = (typeof scaleMode !== "undefined" && scaleMode === "schematic");
+            if (isSchematic && !overlapsInReality) {
+              // จำกัดความรีสูงสุดใน Schematic ไม่ให้หด/ขยายล้ำไปทับวงข้างๆ (คงรูปทรงรีเล็กน้อยให้สวยงาม)
+              curr.eccentricity = Math.min(curr._origEccentricity, 0.14);
+            } else {
+              // โหมด Realistic หรือวงโคจรที่ตัดกันจริงๆ ให้ใช้ค่าจริง 100%
+              curr.eccentricity = curr._origEccentricity;
+            }
+          }
+        });
+      }
+
+      // ทำงานทันทีตอนโหลดและทุกครั้งที่สลับโหมด Schematic / Realistic หรือเปลี่ยนระบบดาว
+      normalizeSchematicEccentricity();
+
+      if (typeof toggleScaleMode === "function") {
+        const origToggleScaleMode = toggleScaleMode;
+        window.toggleScaleMode = function() {
+          const res = origToggleScaleMode.apply(this, arguments);
+          normalizeSchematicEccentricity();
+          if (typeof selectSystem === "function" && typeof currentSystemId !== "undefined") {
+            selectSystem(currentSystemId);
+          }
+          return res;
+        };
+      }
+
+      if (typeof selectSystem === "function") {
+        const origSelectSystem = selectSystem;
+        window.selectSystem = function() {
+          normalizeSchematicEccentricity();
+          return origSelectSystem.apply(this, arguments);
+        };
+      }
     });
   </script>
-
-  <!-- โหลดไฟล์ฐานข้อมูลและสคริปต์แยกส่วน -->
-  <script src="data_catalog.js"></script>
-  <script src="nasa_data.js"></script>
-  <script src="orbits_data.js"></script>
-  <script src="filter_system.js"></script>
-  <script src="ruler_system.js"></script>
-  <script src="engine.js"></script>
 </body>
 </html>
