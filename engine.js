@@ -769,11 +769,13 @@ function getMoonDisplayRadius(planetRadius, planetEarthR, moon) {
   return planetRadius * (moon.unmeasuredRatio || 0.10);
 }
 
-function getMoonOrbitRadius(planetRadius, planetEarthR, moon) {
+// ใช้รัศมีจริงตามสเกลก่อนปัดขึ้นขั้นต่ำ (rawRealPlanetRadius) ในโหมด Realistic เพื่อไม่ให้วงโคจรดวงจันทร์ขยายล้ำ
+function getMoonOrbitRadius(planetRadius, planetEarthR, moon, rawRealPlanetRadius) {
   if (isRealisticScale && moon.realKm > 0 && planetEarthR > 0) {
     const planetRadiusKm = planetEarthR * 6371;
-    const realDistMult = Math.max(1.35, moon.realKm / planetRadiusKm);
-    return planetRadius * realDistMult;
+    const realDistMult = moon.realKm / planetRadiusKm;
+    const baseRadius = rawRealPlanetRadius !== undefined ? rawRealPlanetRadius : planetRadius;
+    return baseRadius * realDistMult;
   }
   return planetRadius * moon.distMult;
 }
@@ -1005,31 +1007,39 @@ function buildRealisticBeltsAndOort(sys) {
   return { probability: 0, belts: [], oortCloud: null };
 }
 
+// เทียบสัดส่วนเชิงเส้นกับตำแหน่งพิกเซลของดาวเคราะห์ในโหมด Schematic เพื่อให้แถบ HZ และแถบดาวเคราะห์น้อยตรงตำแหน่งจริง
 function auToSchematicDistance(sys, targetAU) {
   const starR = sys.star._safeSchematicRadius || Number(sys.star.radius) || 20;
   const sorted = [...(sys.planets || [])].sort((a, b) => (a._resolvedAU || 0) - (b._resolvedAU || 0));
   if (sorted.length === 0) return starR + 80;
 
-  const minAU = Math.max(0.001, sorted[0]._resolvedAU);
-  const maxAU = Math.max(minAU * 1.0001, sorted[sorted.length - 1]._resolvedAU);
-  const minSafe = sorted[0]._safeSchematicDist || (starR + 30);
-  const maxSafe = sorted[sorted.length - 1]._safeSchematicDist || (minSafe + 150);
+  const firstAU = Math.max(0.0001, sorted[0]._resolvedAU);
+  const firstDist = sorted[0]._safeSchematicDist || (starR + 30);
 
-  if (sorted.length === 1 || maxAU <= minAU * 1.01) {
-    return Math.max(starR + 12, minSafe * (targetAU / minAU));
+  if (targetAU <= firstAU) {
+    const ratio = targetAU / firstAU;
+    return starR + 6 + ratio * Math.max(4, firstDist - (starR + 6));
   }
 
-  const logMin = Math.log10(minAU);
-  const logMax = Math.log10(maxAU);
-  const logT = Math.log10(Math.max(0.0005, targetAU));
-
-  if (logT <= logMax) {
-    const t = (logT - logMin) / (logMax - logMin);
-    return Math.max(starR + 10, minSafe + t * (maxSafe - minSafe));
-  } else {
-    const slope = (maxSafe - minSafe) / Math.max(0.25, logMax - logMin);
-    return maxSafe + (logT - logMax) * Math.min(slope, 130);
+  for (let i = 0; i < sorted.length - 1; i++) {
+    const p1 = sorted[i];
+    const p2 = sorted[i + 1];
+    const au1 = p1._resolvedAU;
+    const au2 = p2._resolvedAU;
+    if (targetAU >= au1 && targetAU <= au2) {
+      const d1 = p1._safeSchematicDist;
+      const d2 = p2._safeSchematicDist;
+      const t = (targetAU - au1) / Math.max(0.00001, au2 - au1);
+      return d1 + t * (d2 - d1);
+    }
   }
+
+  const last = sorted[sorted.length - 1];
+  const lastAU = Math.max(0.001, last._resolvedAU);
+  const lastDist = last._safeSchematicDist;
+  const prevDist = sorted.length >= 2 ? sorted[sorted.length - 2]._safeSchematicDist : starR;
+  const stepScale = Math.max(25, lastDist - prevDist);
+  return lastDist + Math.log2(targetAU / lastAU) * stepScale;
 }
 
 function populateSparseBeltParticles(sys) {
@@ -1220,15 +1230,8 @@ function calibrateSystemOrbits(sys) {
     const hzMinAU = parseFloat(sys.hzMinAU);
     const hzMaxAU = parseFloat(sys.hzMaxAU);
     if (!isNaN(hzMinAU) && !isNaN(hzMaxAU) && hzMaxAU > hzMinAU) {
-      const auToSchematicPx = (targetAU) => {
-        if (sorted.length === 1 || maxAU <= minAU * 1.01) {
-          return sorted[0]._safeSchematicDist * (targetAU / minAU);
-        }
-        const t = (Math.log10(Math.max(0.0005, targetAU)) - Math.log10(minAU)) / (Math.log10(maxAU) - Math.log10(minAU));
-        return sorted[0]._safeSchematicDist + t * (sorted[sorted.length - 1]._safeSchematicDist - sorted[0]._safeSchematicDist);
-      };
-      sys._safeHzMin = Math.max(schematicStarR + 6, auToSchematicPx(hzMinAU));
-      sys._safeHzMax = Math.max(sys._safeHzMin + 14, auToSchematicPx(hzMaxAU));
+      sys._safeHzMin = Math.max(schematicStarR + 6, auToSchematicDistance(sys, hzMinAU));
+      sys._safeHzMax = Math.max(sys._safeHzMin + 14, auToSchematicDistance(sys, hzMaxAU));
     }
   } else if (sys.hzMin !== undefined && sys.hzMax !== undefined) {
     sys._safeHzMin = Math.max(schematicStarR + 8, Number(sys.hzMin));
@@ -2710,19 +2713,20 @@ function draw2DCrispPlanetaryRings(sx, sy, sizeScreen, p) {
   ctx2D.restore();
 }
 
-// --- 2D Planetary Moons Renderer (True NASA Ratio vs 1/10th Unmeasured Rule) ---
-function draw2DPlanetMoons(sx, sy, sizeScreen, p) {
+// --- 2D Planetary Moons Renderer ---
+function draw2DPlanetMoons(sx, sy, sizeScreen, p, rawRealRadiusScreen) {
   if (!Array.isArray(p._moons) || p._moons.length === 0) return;
   const planetEarthR = p._parsedEarthR || parsePlanetEarthRadius(p);
 
   for (let i = 0; i < p._moons.length; i++) {
     const m = p._moons[i];
-    const orbitR = getMoonOrbitRadius(sizeScreen, planetEarthR, m);
+    const orbitR = getMoonOrbitRadius(sizeScreen, planetEarthR, m, rawRealRadiusScreen);
     if (orbitR < 4.5) continue;
 
     const mx = sx + Math.cos(m.angle) * orbitR;
     const my = sy + Math.sin(m.angle) * orbitR;
-    const rawMoonScreen = getMoonDisplayRadius(sizeScreen, planetEarthR, m);
+    const baseR = (isRealisticScale && rawRealRadiusScreen !== undefined) ? rawRealRadiusScreen : sizeScreen;
+    const rawMoonScreen = getMoonDisplayRadius(baseR, planetEarthR, m);
     const mRadius = Math.max(0.9, rawMoonScreen);
 
     if (showOrbits && orbitR >= 7) {
@@ -3172,7 +3176,7 @@ function render2D() {
     ctx2D.restore();
 
     draw2DCrispPlanetaryRings(sx, sy, sizeScreen, p);
-    draw2DPlanetMoons(sx, sy, sizeScreen, p);
+    draw2DPlanetMoons(sx, sy, sizeScreen, p, realRadiusScreen);
 
     if (isTracked) {
       drawGreenTrackingHighlightScreen2D(sx, sy, sizeScreen);
@@ -3683,7 +3687,7 @@ function build3DScene() {
     if (Array.isArray(p._moons) && p._moons.length > 0) {
       p._moons.forEach(m => {
         const mR = Math.max(0.00005, getMoonDisplayRadius(size, planetEarthR, m));
-        const mOrbitR = getMoonOrbitRadius(size, planetEarthR, m);
+        const mOrbitR = getMoonOrbitRadius(size, planetEarthR, m, size);
 
         const mGeo = new THREE.SphereGeometry(mR, 20, 20);
         const mMat = new THREE.MeshStandardMaterial({
@@ -4313,61 +4317,22 @@ function handleSaveCustomSystem(e) {
 
 // --- Event Listeners ---
 function setupEventListeners() {
-  const bindBtn = (id, handler) => {
-    const el = document.getElementById(id);
-    if (!el || el.dataset.bound === "1") return;
-    el.dataset.bound = "1";
-    el.addEventListener("click", handler);
-  };
+  const form = document.getElementById("custom-system-form") || document.getElementById("add-system-form");
+  if (form) form.addEventListener("submit", handleSaveCustomSystem);
 
-  bindBtn("btn-toggle-systems", () => toggleSystemSidebar());
-  bindBtn("btn-close-sidebar", () => toggleSystemSidebar(false));
-  bindBtn("btn-mode-2d", () => switchViewMode("2d"));
-  bindBtn("btn-mode-3d", () => switchViewMode("3d"));
-  bindBtn("btn-hz-toggle", toggleHabitableZone);
-  bindBtn("btn-settings-toggle", () => toggleSettingsPanel());
-  bindBtn("btn-close-settings", () => toggleSettingsPanel(false));
-  bindBtn("btn-bg-stars", () => setStarfieldMode(true));
-  bindBtn("btn-bg-black", () => setStarfieldMode(false));
-  bindBtn("btn-light-normal", () => setRealisticLighting(false));
-  bindBtn("btn-light-realistic", () => setRealisticLighting(true));
-  bindBtn("btn-lang-th", () => setLanguage("th"));
-  bindBtn("btn-lang-en", () => setLanguage("en"));
-  bindBtn("btn-play-pause", togglePlayPause);
-  bindBtn("btn-scale-toggle", toggleScaleMode);
-  bindBtn("btn-orbit-toggle", toggleOrbits);
-  bindBtn("btn-label-toggle", toggleLabels);
-  bindBtn("btn-reset-cam", resetCamera);
-  bindBtn("btn-close-drawer", closeInfoDrawer);
-  bindBtn("btn-track-drawer", toggleTrackSelected);
-  bindBtn("btn-stop-tracking", stopTracking);
-  bindBtn("btn-add-system", openAddSystemModal);
-  bindBtn("btn-close-modal", closeAddSystemModal);
-  bindBtn("btn-cancel-modal", closeAddSystemModal);
-  bindBtn("btn-add-planet-row", addPlanetInputRow);
-
-  // Unified Bottom Dock Toggle (ปิด/เปิดแถบดาวและแถบควบคุมความเร็วพร้อมกัน)
-  bindBtn("btn-close-planet-strip", () => toggleUnifiedBottomDock(false));
-  bindBtn("btn-open-planet-strip", () => toggleUnifiedBottomDock(true));
-  bindBtn("btn-close-speed-bar", () => toggleUnifiedBottomDock(false));
-  bindBtn("btn-open-speed-bar", () => toggleUnifiedBottomDock(true));
-
-  const speedSlider = document.getElementById("speed-slider");
-  if (speedSlider && speedSlider.dataset.bound !== "1") {
-    speedSlider.dataset.bound = "1";
-    speedSlider.addEventListener("input", e => updateSpeed(e.target.value));
+  const searchInput = document.getElementById("system-search-input");
+  if (searchInput) {
+    searchInput.addEventListener("input", e => {
+      systemSearchQuery = e.target.value;
+      if (typeof renderSystemList === "function") renderSystemList();
+    });
   }
 
-  const customForm = document.getElementById("custom-system-form") || document.getElementById("add-system-form");
-  if (customForm && customForm.dataset.bound !== "1") {
-    customForm.dataset.bound = "1";
-    customForm.addEventListener("submit", handleSaveCustomSystem);
-  }
-
-  document.addEventListener("click", (e) => {
-    const settingsPanel = document.getElementById("settings-panel");
-    const settingsBtn = document.getElementById("btn-settings-toggle");
-    if (isSettingsOpen && settingsPanel && !settingsPanel.contains(e.target) && settingsBtn && !settingsBtn.contains(e.target)) {
+  document.addEventListener("click", e => {
+    if (!isSettingsOpen) return;
+    const panel = document.getElementById("settings-panel");
+    const btn = document.getElementById("btn-settings-toggle");
+    if (panel && btn && !panel.contains(e.target) && !btn.contains(e.target)) {
       toggleSettingsPanel(false);
     }
   });
