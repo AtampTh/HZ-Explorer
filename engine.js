@@ -3832,29 +3832,53 @@ function setupEventListeners() {
     }
   });
 }
-// --- บังคับผูกปุ่มทั้งหมดอัตโนมัติ ---
-window.addEventListener("load", () => {
-  const bindBtn = (selectors, fn) => {
-    const found = new Set();
-    selectors.forEach(s => {
-      document.querySelectorAll(s).forEach(el => found.add(el.closest("button") || el));
-    });
-    found.forEach(btn => {
-      btn.removeAttribute("onclick");
-      btn.addEventListener("click", fn);
-    });
-  };
+// --- บังคับดักจับการกดปุ่มทั้ง 4 ปุ่มแบบ Direct Capture ---
+document.addEventListener("click", function(e) {
+  const btn = e.target.closest("button, [role='button'], a");
+  if (!btn) return;
 
-  if (typeof toggleOrbits === "function") {
-    bindBtn(["#btn-orbit-toggle", "#btn-orbits", ".fa-circle-notch", ".fa-ring"], toggleOrbits);
+  const id = (btn.id || "").toLowerCase();
+  const txt = (btn.textContent || "").trim();
+  const html = btn.innerHTML || "";
+
+  // 1. ปุ่มเส้นวงโคจร (Orbits)
+  if (id.includes("orbit") || html.includes("fa-circle-notch") || html.includes("fa-ring") || html.includes("fa-orbit")) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (typeof toggleOrbits === "function") toggleOrbits();
+    else if (typeof toggleOrbit === "function") toggleOrbit();
+    else if (typeof showOrbits !== "undefined") showOrbits = !showOrbits;
+    return;
   }
-  if (typeof toggleLabels === "function") {
-    bindBtn(["#btn-label-toggle", "#btn-labels", ".fa-tag", ".fa-tags"], toggleLabels);
+
+  // 2. ปุ่มแท็กชื่อ (Labels)
+  if (id.includes("label") || html.includes("fa-tag")) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (typeof toggleLabels === "function") toggleLabels();
+    else if (typeof toggleLabel === "function") toggleLabel();
+    else if (typeof showLabels !== "undefined") showLabels = !showLabels;
+    return;
   }
-  if (typeof togglePlayPause === "function") {
-    bindBtn(["#btn-play-pause", "#btn-play", "#btn-pause", "#icon-play-pause", ".fa-pause", ".fa-play"], togglePlayPause);
+
+  // 3. ปุ่มหยุด/เล่นเวลา (Play / Pause)
+  if (id.includes("play") || id.includes("pause") || html.includes("fa-pause") || html.includes("fa-play")) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (typeof togglePlayPause === "function") togglePlayPause();
+    else if (typeof isPlaying !== "undefined") isPlaying = !isPlaying;
+    return;
   }
-  if (typeof openAddSystemModal === "function") {
-    bindBtn(["#btn-add-system", "#btn-open-add-system", ".fa-circle-plus"], openAddSystemModal);
+
+  // 4. ปุ่มเพิ่มระบบดาวใหม่ (Add System)
+  if (id.includes("add-system") || txt.includes("เพิ่มระบบดาว") || txt.includes("Add System") || html.includes("fa-circle-plus")) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (typeof openAddSystemModal === "function") openAddSystemModal();
+    else {
+      const modal = document.getElementById("add-system-modal");
+      if (modal) modal.classList.remove("hidden");
+    }
+    return;
   }
-});
+}, true);
