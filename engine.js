@@ -2966,28 +2966,6 @@ function drawEllipticalOrbit2D(centerX, centerY, semiMajorScreen, ecc, omegaRad,
   ctx2D.restore();
 }
 
-function drawGreenTrackingHighlightScreen2D(sx, sy, screenRadius) {
-  const pulse = 0.65 + 0.35 * Math.sin(performance.now() * 0.006);
-
-  ctx2D.save();
-  ctx2D.beginPath();
-  ctx2D.arc(sx, sy, screenRadius + 6, 0, Math.PI * 2);
-  ctx2D.strokeStyle = "#22c55e";
-  ctx2D.lineWidth = 2.6;
-  ctx2D.shadowColor = "#22c55e";
-  ctx2D.shadowBlur = 18;
-  ctx2D.stroke();
-  ctx2D.shadowBlur = 0;
-
-  ctx2D.beginPath();
-  ctx2D.arc(sx, sy, screenRadius + 11 + pulse * 3, 0, Math.PI * 2);
-  ctx2D.strokeStyle = `rgba(74, 222, 128, ${0.4 + pulse * 0.35})`;
-  ctx2D.lineWidth = 1.4;
-  ctx2D.setLineDash([5, 4]);
-  ctx2D.stroke();
-  ctx2D.restore();
-}
-
 function render2D() {
   if (viewMode !== "2d" || !canvas2D || !ctx2D) return;
 
@@ -3044,20 +3022,20 @@ function render2D() {
 
   draw2DBeltsAndOort(sys, centerX, centerY);
 
-  // Orbit Lines
+  // Orbit Lines (เส้นวงโคจรของดาวที่กดเลือกหรือกำลังติดตามเปลี่ยนเป็นสีฟ้าสว่าง)
   if (showOrbits) {
     const zoomBoost = zoom2D < 1 ? Math.min(0.45, (1 - zoom2D) * 0.48) : 0;
     sys.planets.forEach(p => {
       const aScreen = getPlanetSemiMajorAxis(sys, p) * zoom2D;
-      const isTracked = isObjectTracked(p);
-      const baseAlpha = isTracked ? 0.75 : (p.habitable ? 0.45 : 0.25);
-      const finalAlpha = Math.min(0.9, baseAlpha + zoomBoost);
-      const strokeCol = isTracked
-        ? `rgba(34, 197, 94, ${finalAlpha})`
+      const isHighlighted = isObjectTracked(p) || (selectedObject && selectedObject.id === p.id);
+      const baseAlpha = isHighlighted ? 0.85 : (p.habitable ? 0.45 : 0.25);
+      const finalAlpha = Math.min(0.95, baseAlpha + zoomBoost);
+      const strokeCol = isHighlighted
+        ? `rgba(56, 189, 248, ${finalAlpha})`
         : p.habitable
           ? `rgba(74, 222, 128, ${finalAlpha})`
           : `rgba(148, 197, 255, ${finalAlpha})`;
-      const lineW = isTracked ? 2.1 : (p.habitable ? 1.8 : 1.3);
+      const lineW = isHighlighted ? 2.2 : (p.habitable ? 1.8 : 1.3);
       drawEllipticalOrbit2D(centerX, centerY, aScreen, getActiveEccentricity(p), p._omegaRad || 0, strokeCol, lineW);
     });
   }
@@ -3067,7 +3045,7 @@ function render2D() {
     draw2DOrbitRuler(sys, centerX, centerY, starRadiusScreen);
   }
 
-  // Host Star
+  // Host Star (ไม่มีวงไฮไลต์รอบดาว)
   if (starRadiusScreen > 0.3 && Math.hypot(centerX - canvas2D.width * 0.5, centerY - canvas2D.height * 0.5) - starRadiusScreen < Math.hypot(canvas2D.width, canvas2D.height)) {
     ctx2D.save();
     if (realisticLighting) {
@@ -3090,21 +3068,18 @@ function render2D() {
     ctx2D.restore();
   }
 
-  if (isObjectTracked(sys.star)) {
-    drawGreenTrackingHighlightScreen2D(centerX, centerY, starRadiusScreen);
-  }
-
   if (showLabels) {
+    const isStarHighlighted = isObjectTracked(sys.star) || (selectedObject && selectedObject === sys.star);
     ctx2D.save();
-    ctx2D.fillStyle = isObjectTracked(sys.star) ? "#4ade80" : (sys._featured ? "#fcd34d" : "#ffffff");
-    ctx2D.font = `${(isObjectTracked(sys.star) || sys._featured) ? 'bold ' : ''}12px Kanit`;
+    ctx2D.fillStyle = isStarHighlighted ? "#38bdf8" : (sys._featured ? "#fcd34d" : "#ffffff");
+    ctx2D.font = `${(isStarHighlighted || sys._featured) ? 'bold ' : ''}12px Kanit`;
     ctx2D.textAlign = "center";
     const starDisplay = getDisplayStarName(sys);
     ctx2D.fillText(sys._featured ? `★ ${starDisplay}` : starDisplay, centerX, centerY + starRadiusScreen + 16);
     ctx2D.restore();
   }
 
-  // Planets
+  // Planets (ไม่มีวงไฮไลต์รอบดาว)
   sys.planets.forEach(p => {
     const distScreen = getPlanetDist(sys, p) * zoom2D;
     const sx = centerX + Math.cos(p.angle) * distScreen;
@@ -3117,15 +3092,13 @@ function render2D() {
 
     if (sx + sizeScreen * 4 < -60 || sx - sizeScreen * 4 > canvas2D.width + 60 || sy + sizeScreen * 4 < -60 || sy - sizeScreen * 4 > canvas2D.height + 60) return;
 
-    const isTracked = isObjectTracked(p);
+    const isHighlighted = isObjectTracked(p) || (selectedObject && selectedObject.id === p.id);
     const comp = analyzePlanetComposition(p);
-    const glowColor = isTracked
-      ? "#22c55e"
-      : (comp.biome === "earth" || comp.biome === "ocean_world")
-        ? "#60a5fa"
-        : (comp.biome === "gas_giant" && comp.tempK >= 1400)
-          ? "#f97316"
-          : p.color;
+    const glowColor = (comp.biome === "earth" || comp.biome === "ocean_world")
+      ? "#60a5fa"
+      : (comp.biome === "gas_giant" && comp.tempK >= 1400)
+        ? "#f97316"
+        : p.color;
 
     ctx2D.save();
     if (!realisticLighting) {
@@ -3133,7 +3106,7 @@ function render2D() {
       ctx2D.arc(sx, sy, sizeScreen, 0, Math.PI * 2);
       ctx2D.fillStyle = glowColor;
       ctx2D.shadowColor = glowColor;
-      ctx2D.shadowBlur = isTracked ? 16 : (p.habitable ? 9 : 5);
+      ctx2D.shadowBlur = p.habitable ? 9 : 5;
       ctx2D.fill();
       ctx2D.shadowBlur = 0;
     }
@@ -3173,22 +3146,10 @@ function render2D() {
     draw2DCrispPlanetaryRings(sx, sy, sizeScreen, p);
     draw2DPlanetMoons(sx, sy, sizeScreen, p, realRadiusScreen);
 
-    if (isTracked) {
-      drawGreenTrackingHighlightScreen2D(sx, sy, sizeScreen);
-    } else if (selectedObject && selectedObject.id === p.id) {
-      ctx2D.save();
-      ctx2D.beginPath();
-      ctx2D.arc(sx, sy, sizeScreen + 5, 0, Math.PI * 2);
-      ctx2D.strokeStyle = "#60a5fa";
-      ctx2D.lineWidth = 2;
-      ctx2D.stroke();
-      ctx2D.restore();
-    }
-
     if (showLabels) {
       ctx2D.save();
-      ctx2D.fillStyle = isTracked ? "#4ade80" : (p.habitable ? "#86efac" : "#cbd5e1");
-      ctx2D.font = `${isTracked ? 'bold ' : ''}11px Kanit`;
+      ctx2D.fillStyle = isHighlighted ? "#38bdf8" : (p.habitable ? "#86efac" : "#cbd5e1");
+      ctx2D.font = `${isHighlighted ? 'bold ' : ''}11px Kanit`;
       ctx2D.textAlign = "center";
       ctx2D.fillText(getDisplayPlanetName(p), sx, sy + sizeScreen + 15);
       ctx2D.restore();
@@ -3555,13 +3516,6 @@ function build3DScene() {
   starLight3D = new THREE.PointLight(0xffffff, realisticLighting ? 2.4 : 1.5, 0, 0);
   starMesh3D.add(starLight3D);
 
-  const trackGeo = new THREE.RingGeometry(1.35, 1.75, 48);
-  const trackMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false });
-  trackRing3D = new THREE.Mesh(trackGeo, trackMat);
-  trackRing3D.rotation.x = Math.PI / 2;
-  trackRing3D.visible = false;
-  scene3D.add(trackRing3D);
-
   const hz = getHZBounds(sys);
   if (hz.min && hz.max) {
     const hzGeo = new THREE.RingGeometry(hz.min, hz.max, 128);
@@ -3752,7 +3706,6 @@ function update3DPlanets(dt) {
   }
 
   let trackedMesh3D = null;
-  let trackedRadius3D = 1;
 
   planetMeshes3D.forEach(item => {
     const p = item.data;
@@ -3792,13 +3745,11 @@ function update3DPlanets(dt) {
 
     if (isObjectTracked(p)) {
       trackedMesh3D = item.mesh;
-      trackedRadius3D = item.currentWorldRadius;
     }
   });
 
   if (trackedObject && isObjectTracked(sys.star)) {
     trackedMesh3D = starMesh3D;
-    trackedRadius3D = starR;
   }
 
   if (trackedObject && trackedMesh3D) {
@@ -3807,23 +3758,18 @@ function update3DPlanets(dt) {
     camera3D.position.add(delta);
     controls3D.target.copy(currentPos);
     lastTrackedPos3D.copy(currentPos);
-
-    if (trackRing3D) {
-      trackRing3D.visible = true;
-      trackRing3D.position.copy(currentPos);
-      const pulse = 1 + 0.08 * Math.sin(performance.now() * 0.006);
-      trackRing3D.scale.setScalar(Math.max(trackedRadius3D, 0.002) * pulse);
-    }
-  } else if (trackRing3D) {
-    trackRing3D.visible = false;
   }
 
   if (showOrbits) {
     const distFactor = Math.max(0, Math.min(1, (camDist - 500) / 2500));
     orbitLines3D.forEach(l => {
-      const isTrackedOrbit = trackedObject && trackedObject.id && l.userData.planetId === trackedObject.id;
-      if (isTrackedOrbit) {
-        l.material.color.setHex(0x22c55e);
+      const pId = l.userData.planetId;
+      const isHighlightedOrbit =
+        (trackedObject && trackedObject.id && pId === trackedObject.id) ||
+        (selectedObject && selectedObject.id && pId === selectedObject.id);
+
+      if (isHighlightedOrbit) {
+        l.material.color.setHex(0x38bdf8);
         l.material.opacity = 0.95;
       } else {
         l.material.color.setHex(l.userData.habitable ? 0x4ade80 : 0x93c5fd);
@@ -3850,7 +3796,7 @@ function update3DLabels() {
   const cameraUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera3D.quaternion);
   const projVec = new THREE.Vector3();
 
-  function positionTag(el, worldPos, worldRadius, isTracked, isStar, isHabitable) {
+  function positionTag(el, worldPos, worldRadius, isHighlighted, isStar, isHabitable) {
     if (!el) return;
     projVec.copy(worldPos).addScaledVector(cameraUp, -worldRadius);
     projVec.project(camera3D);
@@ -3867,8 +3813,8 @@ function update3DLabels() {
     el.style.left = `${screenX}px`;
     el.style.top = `${screenY}px`;
 
-    if (isTracked) {
-      el.style.color = "#4ade80";
+    if (isHighlighted) {
+      el.style.color = "#38bdf8";
       el.style.fontWeight = "600";
     } else {
       el.style.color = isStar ? (sys._featured ? "#fcd34d" : "#ffffff") : (isHabitable ? "#86efac" : "#cbd5e1");
@@ -3878,13 +3824,15 @@ function update3DLabels() {
 
   if (starMesh3D && starLabel3D) {
     const starR = starMesh3D.userData.baseRadius || 15;
-    positionTag(starLabel3D, starMesh3D.position, starR, isObjectTracked(sys.star), true, false);
+    const isStarHighlighted = isObjectTracked(sys.star) || (selectedObject && selectedObject === sys.star);
+    positionTag(starLabel3D, starMesh3D.position, starR, isStarHighlighted, true, false);
   }
 
   planetLabels3D.forEach((item, idx) => {
     const pMeshInfo = planetMeshes3D[idx];
     const worldR = pMeshInfo && pMeshInfo.currentWorldRadius ? pMeshInfo.currentWorldRadius : item.baseSize;
-    positionTag(item.el, item.mesh.position, worldR, isObjectTracked(item.data), false, item.data.habitable);
+    const isHighlighted = isObjectTracked(item.data) || (selectedObject && selectedObject.id === item.data.id);
+    positionTag(item.el, item.mesh.position, worldR, isHighlighted, false, item.data.habitable);
   });
 }
 
@@ -4368,73 +4316,62 @@ function setupEventListeners() {
     customForm.addEventListener("submit", handleSaveCustomSystem);
   }
 
-  // Search Input
+  // System Search Input & Clear Button
   const searchInput = document.getElementById("system-search-input");
-  const clearBtn = document.getElementById("btn-clear-search");
-
+  const clearSearchBtn = document.getElementById("btn-clear-search");
   if (searchInput && searchInput.dataset.boundSearch !== "1") {
     searchInput.dataset.boundSearch = "1";
     searchInput.addEventListener("input", (e) => {
       systemSearchQuery = e.target.value;
-      if (clearBtn) clearBtn.classList.toggle("hidden", !systemSearchQuery);
+      if (clearSearchBtn) clearSearchBtn.classList.toggle("hidden", !systemSearchQuery);
       if (typeof renderSystemList === "function") renderSystemList();
     });
   }
+  bindClick("btn-clear-search", () => {
+    systemSearchQuery = "";
+    if (searchInput) searchInput.value = "";
+    if (clearSearchBtn) clearSearchBtn.classList.add("hidden");
+    if (typeof renderSystemList === "function") renderSystemList();
+  });
 
-  if (clearBtn && clearBtn.dataset.boundClear !== "1") {
-    clearBtn.dataset.boundClear = "1";
-    clearBtn.addEventListener("click", () => {
-      systemSearchQuery = "";
-      if (searchInput) {
-        searchInput.value = "";
-        searchInput.focus();
-      }
-      clearBtn.classList.add("hidden");
-      if (typeof renderSystemList === "function") renderSystemList();
-    });
-  }
-
-  // Keyboard Shortcuts
-  if (!window._hzKeydownBound) {
-    window._hzKeydownBound = true;
-    window.addEventListener("keydown", e => {
-      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
-      if (e.code === "Space") { e.preventDefault(); togglePlayPause(); }
-      if (e.code === "Escape") {
-        if (isSettingsOpen) toggleSettingsPanel(false);
-        else if (trackedObject) stopTracking();
-        else { closeInfoDrawer(); closeAddSystemModal(); }
-      }
-      if (e.code === "KeyF" && selectedObject) { e.preventDefault(); toggleTrackSelected(); }
-    });
-  }
+  // Close Settings Panel when clicking outside
+  document.addEventListener("click", (e) => {
+    if (!isSettingsOpen) return;
+    const panel = document.getElementById("settings-panel");
+    const btn = document.getElementById("btn-settings-toggle");
+    if (panel && !panel.contains(e.target) && btn && !btn.contains(e.target)) {
+      toggleSettingsPanel(false);
+    }
+  });
 }
 
-// Expose global functions for other script modules (filter_system.js, ruler_system.js, etc.)
+// --- Global Window Exports (รองรับ inline onclick ใน index.html และระบบภายนอก) ---
+window.forceDismissPreloader = forceDismissPreloader;
+window.setLanguage = setLanguage;
+window.togglePlanetStrip = togglePlanetStrip;
+window.toggleSpeedBar = toggleSpeedBar;
+window.toggleUnifiedBottomDock = toggleUnifiedBottomDock;
+window.setPresetSpeed = setPresetSpeed;
+window.toggleSettingsPanel = toggleSettingsPanel;
+window.setStarfieldMode = setStarfieldMode;
+window.setRealisticLighting = setRealisticLighting;
+window.toggleSystemSidebar = toggleSystemSidebar;
 window.selectSystem = selectSystem;
 window.deleteCustomSystem = deleteCustomSystem;
-window.showInfoDrawer = showInfoDrawer;
-window.closeInfoDrawer = closeInfoDrawer;
-window.toggleSystemSidebar = toggleSystemSidebar;
 window.switchViewMode = switchViewMode;
 window.toggleHabitableZone = toggleHabitableZone;
+window.togglePlayPause = togglePlayPause;
+window.updateSpeed = updateSpeed;
 window.toggleScaleMode = toggleScaleMode;
 window.toggleOrbits = toggleOrbits;
 window.toggleLabels = toggleLabels;
 window.resetCamera = resetCamera;
-window.togglePlayPause = togglePlayPause;
-window.updateSpeed = updateSpeed;
-window.setPresetSpeed = setPresetSpeed;
-window.toggleSettingsPanel = toggleSettingsPanel;
-window.setLanguage = setLanguage;
-window.setStarfieldMode = setStarfieldMode;
-window.setRealisticLighting = setRealisticLighting;
+window.showInfoDrawer = showInfoDrawer;
+window.closeInfoDrawer = closeInfoDrawer;
+window.toggleTrackObject = toggleTrackObject;
+window.toggleTrackSelected = toggleTrackSelected;
+window.stopTracking = stopTracking;
 window.openAddSystemModal = openAddSystemModal;
 window.closeAddSystemModal = closeAddSystemModal;
 window.addPlanetInputRow = addPlanetInputRow;
 window.handleSaveCustomSystem = handleSaveCustomSystem;
-window.t = t;
-window.getDisplaySystemName = getDisplaySystemName;
-window.getDisplayStarName = getDisplayStarName;
-window.getDisplayPlanetName = getDisplayPlanetName;
-window.getFeaturedTag = getFeaturedTag;
