@@ -717,45 +717,66 @@ function resolvePlanetAU(sys, p) {
 }
 
 // --- NASA-Informed Planetary Moons & Exomoons Generator (>60% Probability) ---
+// Real NASA radii & orbital distances for known moons; unmeasured exomoons default to ~1/10th (0.10x) planet radius
 const SOLAR_SYSTEM_MOONS_NASA = {
   earth: [
-    { id: "moon", name: "ดวงจันทร์ (Moon)", distMult: 2.35, realKm: 384400, sizeMult: 0.27, speedMult: 13.3, color: "#cbd5e1", inc: 0.09 }
+    { id: "moon", name: "ดวงจันทร์ (Moon)", hasKnownRadius: true, realRadiusEarth: 0.2727, realKm: 384400, distMult: 2.35, schemRatio: 0.27, speedMult: 13.3, color: "#cbd5e1", inc: 0.09 }
   ],
   mars: [
-    { id: "phobos", name: "โฟบอส (Phobos)", distMult: 1.55, realKm: 9376, sizeMult: 0.13, speedMult: 28.0, color: "#a8a29e", inc: 0.02 },
-    { id: "deimos", name: "ดีมอส (Deimos)", distMult: 2.15, realKm: 23463, sizeMult: 0.10, speedMult: 16.5, color: "#d6d3d1", inc: 0.03 }
+    { id: "phobos", name: "โฟบอส (Phobos)", hasKnownRadius: true, realRadiusEarth: 0.00176, realKm: 9376, distMult: 1.55, schemRatio: 0.08, speedMult: 28.0, color: "#a8a29e", inc: 0.02 },
+    { id: "deimos", name: "ดีมอส (Deimos)", hasKnownRadius: true, realRadiusEarth: 0.00097, realKm: 23463, distMult: 2.15, schemRatio: 0.065, speedMult: 16.5, color: "#d6d3d1", inc: 0.03 }
   ],
   jupiter: [
-    { id: "io", name: "ไอโอ (Io)", distMult: 1.52, realKm: 421700, sizeMult: 0.095, speedMult: 24.0, color: "#fde047", inc: 0.01 },
-    { id: "europa", name: "ยูโรปา (Europa)", distMult: 1.88, realKm: 670900, sizeMult: 0.088, speedMult: 17.5, color: "#e2e8f0", inc: 0.015 },
-    { id: "ganymede", name: "แกนีมีด (Ganymede)", distMult: 2.32, realKm: 1070400, sizeMult: 0.125, speedMult: 11.8, color: "#94a3b8", inc: 0.01 },
-    { id: "callisto", name: "คัลลิสโต (Callisto)", distMult: 2.85, realKm: 1882700, sizeMult: 0.115, speedMult: 7.5, color: "#64748b", inc: 0.012 }
+    { id: "io", name: "ไอโอ (Io)", hasKnownRadius: true, realRadiusEarth: 0.286, realKm: 421700, distMult: 1.52, schemRatio: 0.085, speedMult: 24.0, color: "#fde047", inc: 0.01 },
+    { id: "europa", name: "ยูโรปา (Europa)", hasKnownRadius: true, realRadiusEarth: 0.245, realKm: 670900, distMult: 1.88, schemRatio: 0.075, speedMult: 17.5, color: "#e2e8f0", inc: 0.015 },
+    { id: "ganymede", name: "แกนีมีด (Ganymede)", hasKnownRadius: true, realRadiusEarth: 0.413, realKm: 1070400, distMult: 2.32, schemRatio: 0.11, speedMult: 11.8, color: "#94a3b8", inc: 0.01 },
+    { id: "callisto", name: "คัลลิสโต (Callisto)", hasKnownRadius: true, realRadiusEarth: 0.378, realKm: 1882700, distMult: 2.85, schemRatio: 0.10, speedMult: 7.5, color: "#64748b", inc: 0.012 }
   ],
   saturn: [
-    { id: "enceladus", name: "เอนเซลาดัส (Enceladus)", distMult: 2.38, realKm: 237948, sizeMult: 0.075, speedMult: 21.0, color: "#f8fafc", inc: 0.01 },
-    { id: "rhea", name: "รีอา (Rhea)", distMult: 2.75, realKm: 527108, sizeMult: 0.085, speedMult: 14.5, color: "#cbd5e1", inc: 0.015 },
-    { id: "titan", name: "ไททัน (Titan)", distMult: 3.30, realKm: 1221870, sizeMult: 0.135, speedMult: 9.2, color: "#f59e0b", inc: 0.02 }
+    { id: "enceladus", name: "เอนเซลาดัส (Enceladus)", hasKnownRadius: true, realRadiusEarth: 0.0395, realKm: 237948, distMult: 2.38, schemRatio: 0.06, speedMult: 21.0, color: "#f8fafc", inc: 0.01 },
+    { id: "rhea", name: "รีอา (Rhea)", hasKnownRadius: true, realRadiusEarth: 0.1198, realKm: 527108, distMult: 2.75, schemRatio: 0.075, speedMult: 14.5, color: "#cbd5e1", inc: 0.015 },
+    { id: "titan", name: "ไททัน (Titan)", hasKnownRadius: true, realRadiusEarth: 0.404, realKm: 1221870, distMult: 3.30, schemRatio: 0.115, speedMult: 9.2, color: "#f59e0b", inc: 0.02 }
   ],
   uranus: [
-    { id: "miranda", name: "มิแรนดา (Miranda)", distMult: 1.65, realKm: 129390, sizeMult: 0.085, speedMult: 20.0, color: "#cbd5e1", inc: 1.38 },
-    { id: "titania", name: "ไททาเนีย (Titania)", distMult: 2.25, realKm: 435910, sizeMult: 0.115, speedMult: 12.0, color: "#94a3b8", inc: 1.40 },
-    { id: "oberon", name: "โอเบอรอน (Oberon)", distMult: 2.75, realKm: 583520, sizeMult: 0.110, speedMult: 9.0, color: "#a8a29e", inc: 1.39 }
+    { id: "miranda", name: "มิแรนดา (Miranda)", hasKnownRadius: true, realRadiusEarth: 0.037, realKm: 129390, distMult: 1.65, schemRatio: 0.065, speedMult: 20.0, color: "#cbd5e1", inc: 1.38 },
+    { id: "titania", name: "ไททาเนีย (Titania)", hasKnownRadius: true, realRadiusEarth: 0.1235, realKm: 435910, distMult: 2.25, schemRatio: 0.095, speedMult: 12.0, color: "#94a3b8", inc: 1.40 },
+    { id: "oberon", name: "โอเบอรอน (Oberon)", hasKnownRadius: true, realRadiusEarth: 0.1195, realKm: 583520, distMult: 2.75, schemRatio: 0.09, speedMult: 9.0, color: "#a8a29e", inc: 1.39 }
   ],
   neptune: [
-    { id: "proteus", name: "โพรทีอัส (Proteus)", distMult: 1.65, realKm: 117647, sizeMult: 0.080, speedMult: 22.0, color: "#94a3b8", inc: 0.02 },
-    { id: "triton", name: "ไทรทัน (Triton)", distMult: 2.35, realKm: 354759, sizeMult: 0.130, speedMult: -13.5, color: "#bae6fd", inc: 0.35 }
+    { id: "proteus", name: "โพรทีอัส (Proteus)", hasKnownRadius: true, realRadiusEarth: 0.033, realKm: 117647, distMult: 1.65, schemRatio: 0.065, speedMult: 22.0, color: "#94a3b8", inc: 0.02 },
+    { id: "triton", name: "ไทรทัน (Triton)", hasKnownRadius: true, realRadiusEarth: 0.212, realKm: 354759, distMult: 2.35, schemRatio: 0.11, speedMult: -13.5, color: "#bae6fd", inc: 0.35 }
   ]
 };
 
 const CONFIRMED_EXOMOON_CANDIDATES = [
-  { match: /kepler-?1625\s*b/i, probability: 78, count: 1, labels: ["Kepler-1625 b I (Candidate)"] },
-  { match: /kepler-?1708\s*b/i, probability: 82, count: 1, labels: ["Kepler-1708 b-i (Candidate)"] },
-  { match: /pds\s*70\s*c/i, probability: 85, count: 2, labels: ["PDS 70 c-i", "PDS 70 c-ii"] },
-  { match: /hr\s*8799/i, probability: 76, count: 3 },
-  { match: /beta\s*pic/i, probability: 74, count: 2 },
-  { match: /55\s*cnc\s*d/i, probability: 72, count: 3 },
-  { match: /epsilon\s*eri/i, probability: 74, count: 3 }
+  { match: /kepler-?1625\s*b/i, probability: 78, count: 1, labels: ["Kepler-1625 b I (Candidate)"], knownEarthRadii: [4.0] },
+  { match: /kepler-?1708\s*b/i, probability: 82, count: 1, labels: ["Kepler-1708 b-i (Candidate)"], knownEarthRadii: [2.6] },
+  { match: /pds\s*70\s*c/i, probability: 85, count: 2, labels: ["PDS 70 c-i", "PDS 70 c-ii"], knownEarthRadii: null },
+  { match: /hr\s*8799/i, probability: 76, count: 3, knownEarthRadii: null },
+  { match: /beta\s*pic/i, probability: 74, count: 2, knownEarthRadii: null },
+  { match: /55\s*cnc\s*d/i, probability: 72, count: 3, knownEarthRadii: null },
+  { match: /epsilon\s*eri/i, probability: 74, count: 3, knownEarthRadii: null }
 ];
+
+function getMoonDisplayRadius(planetRadius, planetEarthR, moon) {
+  if (moon.hasKnownRadius && moon.realRadiusEarth > 0 && planetEarthR > 0) {
+    if (isRealisticScale) {
+      return planetRadius * (moon.realRadiusEarth / planetEarthR);
+    }
+    return planetRadius * (moon.schemRatio || Math.min(0.28, Math.max(0.06, moon.realRadiusEarth / planetEarthR)));
+  }
+  // Unmeasured exomoon: strictly 1/10th (~0.085 - 0.105x) of host planet radius
+  return planetRadius * (moon.unmeasuredRatio || 0.10);
+}
+
+function getMoonOrbitRadius(planetRadius, planetEarthR, moon) {
+  if (isRealisticScale && moon.realKm > 0 && planetEarthR > 0) {
+    const planetRadiusKm = planetEarthR * 6371;
+    const realDistMult = Math.max(1.35, moon.realKm / planetRadiusKm);
+    return planetRadius * realDistMult;
+  }
+  return planetRadius * moon.distMult;
+}
 
 function populatePlanetaryMoons(sys) {
   if (!sys || !Array.isArray(sys.planets)) return;
@@ -763,11 +784,13 @@ function populatePlanetaryMoons(sys) {
   sys.planets.forEach(p => {
     const idLower = String(p.id || "").toLowerCase();
     const fullName = `${p.name || ""} ${p.nameEn || ""}`.trim();
+    const earthR = p._parsedEarthR || parsePlanetEarthRadius(p);
 
     if (sys.id === "sol" && SOLAR_SYSTEM_MOONS_NASA[idLower]) {
       p._moonProbability = 100;
       p._moons = SOLAR_SYSTEM_MOONS_NASA[idLower].map((m, i) => ({
         ...m,
+        sizeMult: m.schemRatio,
         angle: hashPlanetSeed(`${p.id}_${m.id}_${i}`) * Math.PI * 2
       }));
       return;
@@ -780,19 +803,20 @@ function populatePlanetaryMoons(sys) {
     }
 
     const au = p._resolvedAU || resolvePlanetAU(sys, p);
-    const earthR = p._parsedEarthR || parsePlanetEarthRadius(p);
     const earthM = p._parsedEarthM || parsePlanetEarthMass(p) || Math.pow(earthR, 2.1);
     const isCoolStar = isRedOrCoolDwarfStar(sys);
 
     let prob = 0;
     let targetCount = 0;
     let customLabels = null;
+    let knownEarthRadii = null;
 
     for (const cand of CONFIRMED_EXOMOON_CANDIDATES) {
       if (cand.match.test(fullName)) {
         prob = cand.probability;
         targetCount = cand.count;
         customLabels = cand.labels || null;
+        knownEarthRadii = cand.knownEarthRadii || null;
         break;
       }
     }
@@ -802,15 +826,12 @@ function populatePlanetaryMoons(sys) {
       const minStableAU = isCoolStar ? 0.14 : 0.35;
       if (au >= minStableAU) {
         if (earthR >= 6.0 || earthM >= 55) {
-          // Cold / Temperate Gas Giant (Jovian)
           prob = au >= 0.8 ? 88 : 68;
           targetCount = au >= 1.5 ? 4 : (au >= 0.8 ? 3 : 2);
         } else if (earthR >= 2.2 || earthM >= 8) {
-          // Ice Giant / Sub-Neptune
           prob = au >= 0.6 ? 72 : 62;
           targetCount = au >= 1.2 ? 2 : 1;
         } else if (earthR >= 1.15 && au >= 0.55) {
-          // Temperate / Outer Super-Earth
           prob = 64;
           targetCount = 1;
         }
@@ -832,7 +853,10 @@ function populatePlanetaryMoons(sys) {
       const s1 = hashPlanetSeed(`${sys.id}_${p.id}_moon_${i}_a`);
       const s2 = hashPlanetSeed(`${sys.id}_${p.id}_moon_${i}_b`);
       const distMult = baseDistStart + i * 0.52 + s1 * 0.12;
-      const sizeMult = Math.max(0.085, Math.min(0.22, (0.14 - i * 0.015) + s2 * 0.04));
+      const knownR = (knownEarthRadii && knownEarthRadii[i] > 0) ? knownEarthRadii[i] : null;
+      // Unmeasured exomoon: ~1/10th (0.085 - 0.11x) of host planet size
+      const unmeasuredRatio = 0.085 + s2 * 0.025;
+      const schemRatio = knownR ? Math.min(0.32, Math.max(0.08, knownR / earthR)) : unmeasuredRatio;
       const speedMult = (18.5 / Math.pow(distMult / 1.7, 1.35)) * (i === targetCount - 1 && s1 > 0.78 ? -1 : 1);
       const roman = ["I", "II", "III", "IV"][i] || `${i + 1}`;
       const labelName = (customLabels && customLabels[i]) ? customLabels[i] : `${getDisplayPlanetName(p)} ${roman}`;
@@ -840,9 +864,13 @@ function populatePlanetaryMoons(sys) {
       moons.push({
         id: `${p.id}_moon_${i}`,
         name: labelName,
+        hasKnownRadius: Boolean(knownR),
+        realRadiusEarth: knownR || (earthR * unmeasuredRatio),
+        unmeasuredRatio,
+        schemRatio,
+        sizeMult: schemRatio,
         distMult,
-        realKm: Math.round(distMult * earthR * 6371 * 6),
-        sizeMult,
+        realKm: Math.round(distMult * earthR * 6371 * 5),
         speedMult,
         color: moonPalette[(i + Math.floor(s2 * 5)) % moonPalette.length],
         inc: (s1 - 0.5) * 0.18,
@@ -1305,49 +1333,40 @@ function get3DPlanetaryRingTexture(p) {
   const seed = hashPlanetSeed(key);
 
   for (let x = 0; x < width; x++) {
-    const u = x / (width - 1); // 0 = inner edge, 1 = outer edge
+    const u = x / (width - 1);
     let density = 0;
     let tint = 1.0;
 
     if (isUranusLike) {
-      // Narrow, razor-sharp rings like Uranus (epsilon, alpha, beta, eta)
       const r1 = Math.exp(-Math.pow((u - 0.18) / 0.016, 2)) * 0.65;
       const r2 = Math.exp(-Math.pow((u - 0.34) / 0.014, 2)) * 0.72;
       const r3 = Math.exp(-Math.pow((u - 0.56) / 0.018, 2)) * 0.78;
-      const r4 = Math.exp(-Math.pow((u - 0.86) / 0.028, 2)) * 0.95; // Epsilon main ring
+      const r4 = Math.exp(-Math.pow((u - 0.86) / 0.028, 2)) * 0.95;
       density = Math.max(r1, r2, r3, r4);
       tint = 0.85 + 0.25 * Math.sin(u * 140);
     } else {
-      // Rich Saturn-like multi-band ring system with crisp Cassini & Encke divisions
       if (u < 0.05 || u > 0.98) {
         density = 0;
       } else if (u < 0.22) {
-        // Inner C-Ring (translucent fine ringlets)
         const wave = 0.5 + 0.5 * Math.sin(u * 190 + seed * 10);
         density = 0.22 + wave * 0.24;
         tint = 0.78;
       } else if (u >= 0.22 && u < 0.245) {
-        // Maxwell Gap
         density = 0.03;
       } else if (u >= 0.245 && u < 0.60) {
-        // Dense bright B-Ring with crisp fine grooves
         const fine = 0.5 + 0.5 * Math.sin(u * 260 + seed * 7);
         const med = 0.5 + 0.5 * Math.cos(u * 85);
         density = 0.68 + fine * 0.24 + med * 0.08;
         tint = 0.92 + fine * 0.16;
       } else if (u >= 0.60 && u < 0.655) {
-        // Cassini Division (distinct dark gap)
         density = 0.02;
       } else if (u >= 0.655 && u < 0.89) {
-        // Outer A-Ring
         const fine = 0.5 + 0.5 * Math.sin(u * 220 - seed * 5);
         density = 0.56 + fine * 0.22;
         tint = 0.88 + fine * 0.12;
       } else if (u >= 0.89 && u < 0.915) {
-        // Encke Gap
         density = 0.02;
       } else {
-        // Thin crisp F-Ring at outer edge
         const fRing = Math.exp(-Math.pow((u - 0.945) / 0.015, 2));
         density = fRing * 0.85;
         tint = 1.05;
@@ -2322,8 +2341,8 @@ function zoomCameraToTrackedObject(obj) {
     const targetPos = isStar ? new THREE.Vector3(0, 0, 0) : getPlanetPosition3D(sys, obj, obj.angle);
     const vFovRad = (camera3D.fov * Math.PI) / 180;
     const halfScreenH = Math.max(240, window.innerHeight * 0.5);
-    const idealCamDist = (Math.max(0.01, objRadius3D) * halfScreenH) / (targetScreenRadius * Math.tan(vFovRad / 2));
-    const clampedCamDist = Math.max(0.08, Math.min(90000, idealCamDist));
+    const idealCamDist = (Math.max(0.001, objRadius3D) * halfScreenH) / (targetScreenRadius * Math.tan(vFovRad / 2));
+    const clampedCamDist = Math.max(0.02, Math.min(90000, idealCamDist));
 
     const viewAngle = isStar ? 0 : (obj.angle + Math.PI * 0.5);
     const horizDist = clampedCamDist * 0.94;
@@ -2665,10 +2684,8 @@ function draw2DCrispPlanetaryRings(sx, sy, sizeScreen, p) {
     { r: 1.50, w: 0.075, col: `rgba(232, 200, 142, ${0.72 * alphaMult})` },
     { r: 1.61, w: 0.085, col: `rgba(246, 224, 176, ${0.88 * alphaMult})` },
     { r: 1.72, w: 0.065, col: `rgba(224, 188, 128, ${0.75 * alphaMult})` },
-    // Cassini Division gap around 1.79 - 1.84
     { r: 1.88, w: 0.075, col: `rgba(236, 208, 156, ${0.74 * alphaMult})` },
     { r: 1.99, w: 0.060, col: `rgba(218, 186, 134, ${0.62 * alphaMult})` },
-    // Encke Gap around 2.05
     { r: 2.12, w: 0.030, col: `rgba(248, 232, 198, ${0.78 * alphaMult})` }
   ];
 
@@ -2687,18 +2704,20 @@ function draw2DCrispPlanetaryRings(sx, sy, sizeScreen, p) {
   ctx2D.restore();
 }
 
-// --- 2D Planetary Moons Renderer ---
+// --- 2D Planetary Moons Renderer (True NASA Ratio vs 1/10th Unmeasured Rule) ---
 function draw2DPlanetMoons(sx, sy, sizeScreen, p) {
   if (!Array.isArray(p._moons) || p._moons.length === 0) return;
+  const planetEarthR = p._parsedEarthR || parsePlanetEarthRadius(p);
 
   for (let i = 0; i < p._moons.length; i++) {
     const m = p._moons[i];
-    const orbitR = sizeScreen * m.distMult;
+    const orbitR = getMoonOrbitRadius(sizeScreen, planetEarthR, m);
     if (orbitR < 4.5) continue;
 
     const mx = sx + Math.cos(m.angle) * orbitR;
     const my = sy + Math.sin(m.angle) * orbitR;
-    const mRadius = Math.max(1.15, sizeScreen * m.sizeMult);
+    const rawMoonScreen = getMoonDisplayRadius(sizeScreen, planetEarthR, m);
+    const mRadius = Math.max(0.9, rawMoonScreen);
 
     if (showOrbits && orbitR >= 7) {
       ctx2D.save();
@@ -3290,7 +3309,7 @@ function init3D() {
 
   scene3D = new THREE.Scene();
 
-  camera3D = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.001, 320000);
+  camera3D = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.0001, 320000);
   camera3D.position.set(0, 450, 650);
 
   renderer3D = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
@@ -3303,7 +3322,7 @@ function init3D() {
   controls3D = new THREE.OrbitControls(camera3D, renderer3D.domElement);
   controls3D.enableDamping = true;
   controls3D.dampingFactor = 0.05;
-  controls3D.minDistance = 0.002;
+  controls3D.minDistance = 0.0005;
   controls3D.maxDistance = 180000;
   controls3D.enableRotate = true;
   controls3D.enableZoom = true;
@@ -3624,7 +3643,6 @@ function build3DScene() {
       const outerR = size * 2.28;
       const ringGeo = new THREE.RingGeometry(innerR, outerR, 128, 2);
 
-      // Remap UVs so U = radial distance (0 -> 1) for razor-sharp concentric ring bands
       const pos = ringGeo.attributes.position;
       const uv = ringGeo.attributes.uv;
       for (let i = 0; i < pos.count; i++) {
@@ -3648,12 +3666,13 @@ function build3DScene() {
       planetMesh.add(ringMesh);
     }
 
-    // Planetary Moons & Exomoons (>60% probability)
+    // Planetary Moons & Exomoons (Exact NASA ratio if known; strictly 1/10th of planet size if unmeasured)
     const moonItems = [];
+    const planetEarthR = p._parsedEarthR || parsePlanetEarthRadius(p);
     if (Array.isArray(p._moons) && p._moons.length > 0) {
       p._moons.forEach(m => {
-        const mR = Math.max(size * m.sizeMult, 0.08);
-        const mOrbitR = size * m.distMult;
+        const mR = Math.max(0.00005, getMoonDisplayRadius(size, planetEarthR, m));
+        const mOrbitR = getMoonOrbitRadius(size, planetEarthR, m);
 
         const mGeo = new THREE.SphereGeometry(mR, 20, 20);
         const mMat = new THREE.MeshStandardMaterial({
@@ -3744,7 +3763,6 @@ function update3DPlanets(dt) {
       if (item.cloudMesh) item.cloudMesh.rotation.y += 0.14 * dt;
     }
 
-    // Update planetary moons local positions (counter-rotating planet spin)
     if (Array.isArray(item.moonItems)) {
       const spinY = item.mesh.rotation.y;
       item.moonItems.forEach(mi => {
@@ -3793,7 +3811,7 @@ function update3DPlanets(dt) {
       trackRing3D.visible = true;
       trackRing3D.position.copy(currentPos);
       const pulse = 1 + 0.08 * Math.sin(performance.now() * 0.006);
-      trackRing3D.scale.setScalar(Math.max(trackedRadius3D, 0.05) * pulse);
+      trackRing3D.scale.setScalar(Math.max(trackedRadius3D, 0.002) * pulse);
     }
   } else if (trackRing3D) {
     trackRing3D.visible = false;
@@ -4257,15 +4275,18 @@ function handleSaveCustomSystem(e) {
       displayRadius: "1.00 R☉",
       temp: "5,500 K",
       desc: `ดาวฤกษ์ศูนย์กลางของระบบ ${sysName}`,
-      funFact: "ระบบดาวที่สร้างขึ้นเองในฐานข้อมูลจำลอง"
+      funFact: "ระบบดาวที่ผู้ใช้งานสร้างขึ้นเองเพื่อจำลองเขตเอื้อต่อสิ่งมีชีวิต"
     },
     planets: planets
   };
 
   calibrateSystemOrbits(newSystem);
   systemsData[newId] = newSystem;
+
   const customOnly = {};
-  Object.keys(systemsData).forEach(k => { if (systemsData[k].isCustom) customOnly[k] = systemsData[k]; });
+  Object.keys(systemsData).forEach(k => {
+    if (systemsData[k].isCustom) customOnly[k] = systemsData[k];
+  });
   localStorage.setItem("custom_stellar_systems", JSON.stringify(customOnly));
 
   closeAddSystemModal();
@@ -4273,44 +4294,37 @@ function handleSaveCustomSystem(e) {
   selectSystem(newId);
 }
 
+// --- Event Listeners ---
 function setupEventListeners() {
-  const bind = (selectors, ev, fn) => {
-    const list = Array.isArray(selectors) ? selectors : [selectors];
-    const matched = new Set();
-    list.forEach(sel => {
-      document.querySelectorAll(sel).forEach(el => {
-        matched.add(el.closest("button") || el);
-      });
+  const searchInput = document.getElementById("system-search-input");
+  if (searchInput) {
+    searchInput.addEventListener("input", (e) => {
+      systemSearchQuery = e.target.value;
+      if (typeof renderSystemList === "function") renderSystemList();
     });
-    matched.forEach(el => {
-      el.removeAttribute("onclick");
-      el.addEventListener(ev, fn);
-    });
-  };
+  }
 
-  bind(["#btn-mode-2d", "#btn-2d"], "click", () => switchViewMode("2d"));
-  bind(["#btn-mode-3d", "#btn-3d"], "click", () => switchViewMode("3d"));
-  bind(["#btn-hz-toggle", "#btn-hz"], "click", toggleHabitableZone);
-  bind(["#btn-scale-mode", "#btn-scale"], "click", toggleScaleMode);
-  bind(["#btn-reset-camera", "#btn-reset", ".fa-arrows-to-dot", ".fa-compress"], "click", resetCamera);
+  const form = document.getElementById("add-system-form") || document.getElementById("custom-system-form");
+  if (form) form.addEventListener("submit", handleSaveCustomSystem);
 
-  bind(["#btn-orbit-toggle", "#btn-orbits", ".fa-circle-notch", ".fa-ring"], "click", toggleOrbits);
-  bind(["#btn-label-toggle", "#btn-labels", ".fa-tag", ".fa-tags"], "click", toggleLabels);
-  bind(["#btn-play-pause", "#btn-play", "#btn-pause", "#icon-play-pause", ".fa-pause", ".fa-play"], "click", togglePlayPause);
-  bind(["#speed-slider"], "input", e => updateSpeed(e.target.value));
-  bind(["#btn-add-system", "#btn-open-add-system", ".fa-circle-plus"], "click", openAddSystemModal);
-  bind(["#add-system-form"], "submit", handleSaveCustomSystem);
-
-  document.addEventListener("click", e => {
+  document.addEventListener("click", (e) => {
     if (!isSettingsOpen) return;
     const panel = document.getElementById("settings-panel");
     const btn = document.getElementById("btn-settings-toggle");
-    if (panel && !panel.contains(e.target) && (!btn || !btn.contains(e.target))) toggleSettingsPanel(false);
+    if (panel && !panel.contains(e.target) && btn && !btn.contains(e.target)) {
+      toggleSettingsPanel(false);
+    }
   });
 
-  if (controls3D) {
-    controls3D.addEventListener("start", () => {
-      if (trackedObject) stopTracking();
-    });
-  }
+  window.addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+    if (e.code === "Space") { e.preventDefault(); togglePlayPause(); }
+    else if (e.key.toLowerCase() === "h") toggleHabitableZone();
+    else if (e.key.toLowerCase() === "r") resetCamera();
+    else if (e.key.toLowerCase() === "t") toggleTrackSelected();
+    else if (e.key === "Escape") {
+      if (isSettingsOpen) toggleSettingsPanel(false);
+      else closeInfoDrawer();
+    }
+  });
 }
