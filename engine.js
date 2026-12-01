@@ -2,7 +2,7 @@
 // MODULE 3: CORE SIMULATION & 2D/3D RENDERING ENGINE (engine.js)
 // ============================================================================
 
-// --- Safe Astronomical Constants Fallbacks (Prevents Black Screen on Load) ---
+// --- Safe Astronomical Constants Fallbacks ---
 const SAFE_AU_BASE_PX = typeof REAL_AU_BASE_PX !== "undefined" ? REAL_AU_BASE_PX : 260;
 const SAFE_SOLAR_RADIUS_PX = typeof REAL_SOLAR_RADIUS_PX !== "undefined" ? REAL_SOLAR_RADIUS_PX : 1.21;
 const SAFE_EARTH_RADIUS_PX = typeof REAL_EARTH_RADIUS_PX !== "undefined" ? REAL_EARTH_RADIUS_PX : 0.0111;
@@ -123,19 +123,10 @@ function getPlanetClassificationInfo(item, type) {
   if (comp.biome === "jupiter" || comp.biome === "saturn" || comp.biome === "gas_giant") {
     let classDetailTh = "เมฆไอน้ำ (Class II)";
     let classDetailEn = "Water Vapor Clouds (Class II)";
-    if (T < 150) {
-      classDetailTh = "เมฆแอมโมเนีย (Class I)";
-      classDetailEn = "Ammonia Clouds (Class I)";
-    } else if (T >= 350 && T < 900) {
-      classDetailTh = "บรรยากาศไร้เมฆ/มีเทน (Class III)";
-      classDetailEn = "Cloudless / Methane (Class III)";
-    } else if (T >= 900 && T < 1400) {
-      classDetailTh = "เมฆโลหะอัลคาไล (Class IV)";
-      classDetailEn = "Alkali Metal Clouds (Class IV)";
-    } else if (T >= 1400) {
-      classDetailTh = "ดาวพฤหัสร้อน เมฆซิลิเกต/เหล็ก (Hot Jupiter • Class V)";
-      classDetailEn = "Hot Jupiter • Silicate/Iron Clouds (Class V)";
-    }
+    if (T < 150) { classDetailTh = "เมฆแอมโมเนีย (Class I)"; classDetailEn = "Ammonia Clouds (Class I)"; }
+    else if (T >= 350 && T < 900) { classDetailTh = "บรรยากาศไร้เมฆ/มีเทน (Class III)"; classDetailEn = "Cloudless / Methane (Class III)"; }
+    else if (T >= 900 && T < 1400) { classDetailTh = "เมฆโลหะอัลคาไล (Class IV)"; classDetailEn = "Alkali Metal Clouds (Class IV)"; }
+    else if (T >= 1400) { classDetailTh = "ดาวพฤหัสร้อน เมฆซิลิเกต/เหล็ก (Hot Jupiter • Class V)"; classDetailEn = "Hot Jupiter • Silicate/Iron Clouds (Class V)"; }
 
     return {
       label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
@@ -151,12 +142,8 @@ function getPlanetClassificationInfo(item, type) {
     const isMiniNep = earthR < 3.8;
     return {
       label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: isEn
-        ? (isMiniNep ? "Mini-Neptune / Sub-Neptune" : "Ice Giant (Neptunian)")
-        : (isMiniNep ? "มินิเนปจูน / ซับเนปจูน (Mini-Neptune)" : "ดาวน้ำแข็งยักษ์ (Ice Giant)"),
-      sub: isEn
-        ? "Thick volatile mantle (H₂O, CH₄, NH₃) & H/He envelope"
-        : "ชั้นบรรยากาศแก๊สหนาแน่นปนน้ำ มีเทน และแอมโมเนีย",
+      title: isEn ? (isMiniNep ? "Mini-Neptune / Sub-Neptune" : "Ice Giant (Neptunian)") : (isMiniNep ? "มินิเนปจูน / ซับเนปจูน (Mini-Neptune)" : "ดาวน้ำแข็งยักษ์ (Ice Giant)"),
+      sub: isEn ? "Thick volatile mantle (H₂O, CH₄, NH₃) & H/He envelope" : "ชั้นบรรยากาศแก๊สหนาแน่นปนน้ำ มีเทน และแอมโมเนีย",
       icon: "fa-wind",
       badgeClass: "bg-cyan-950/45 border-cyan-500/40 text-cyan-200",
       iconClass: "text-cyan-400"
@@ -166,12 +153,8 @@ function getPlanetClassificationInfo(item, type) {
   if (comp.biome === "ocean_world") {
     return {
       label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: isEn
-        ? (isSuperEarthSize ? "Super-Earth • Ocean World" : "Ocean / Water World")
-        : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธ • ดาวมหาสมุทร (Ocean World)" : "ดาวเคราะห์มหาสมุทร (Ocean World)"),
-      sub: isEn
-        ? "Rocky core covered by a deep global liquid water ocean"
-        : "แกนหินปกคลุมด้วยมหาสมุทรน้ำเหลวลึกทั่วทั้งดวง",
+      title: isEn ? (isSuperEarthSize ? "Super-Earth • Ocean World" : "Ocean / Water World") : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธ • ดาวมหาสมุทร (Ocean World)" : "ดาวเคราะห์มหาสมุทร (Ocean World)"),
+      sub: isEn ? "Rocky core covered by a deep global liquid water ocean" : "แกนหินปกคลุมด้วยมหาสมุทรน้ำเหลวลึกทั่วทั้งดวง",
       icon: "fa-water",
       badgeClass: "bg-blue-950/50 border-blue-500/45 text-blue-200",
       iconClass: "text-blue-400"
@@ -182,12 +165,8 @@ function getPlanetClassificationInfo(item, type) {
     const isExactEarth = comp.biome === "earth";
     return {
       label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: isEn
-        ? (isExactEarth ? "Terrestrial World (Earth)" : (isSuperEarthSize ? "Temperate Super-Earth (Rocky)" : "Temperate Terrestrial (Rocky)"))
-        : (isExactEarth ? "ดาวเคราะห์หินเขตอบอุ่น (โลก)" : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธเขตอบอุ่น (Super-Earth)" : "ดาวเคราะห์หินเขตอบอุ่น (Terrestrial)")),
-      sub: isEn
-        ? "Silicate-iron rocky crust with surface liquid water & continents"
-        : "เปลือกหินซิลิเกต-เหล็ก มีทวีปและน้ำเหลวบนพื้นผิว",
+      title: isEn ? (isExactEarth ? "Terrestrial World (Earth)" : (isSuperEarthSize ? "Temperate Super-Earth (Rocky)" : "Temperate Terrestrial (Rocky)")) : (isExactEarth ? "ดาวเคราะห์หินเขตอบอุ่น (โลก)" : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธเขตอบอุ่น (Super-Earth)" : "ดาวเคราะห์หินเขตอบอุ่น (Terrestrial)")),
+      sub: isEn ? "Silicate-iron rocky crust with surface liquid water & continents" : "เปลือกหินซิลิเกต-เหล็ก มีทวีปและน้ำเหลวบนพื้นผิว",
       icon: "fa-earth-asia",
       badgeClass: "bg-emerald-950/45 border-emerald-500/45 text-emerald-200",
       iconClass: "text-emerald-400"
@@ -197,12 +176,8 @@ function getPlanetClassificationInfo(item, type) {
   if (comp.biome === "arid_terran" || comp.biome === "mars") {
     return {
       label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: isEn
-        ? (isSuperEarthSize ? "Arid Super-Earth (Rocky)" : "Arid / Desert Rocky World")
-        : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธแห้งแล้ง (Arid Super-Earth)" : "ดาวเคราะห์หินแห้งแล้ง (Arid / Desert Rocky)"),
-      sub: isEn
-        ? "Iron-rich rocky desert terrain with thin atmosphere"
-        : "พื้นผิวหินและทะเลทรายอุดมแร่เหล็ก บรรยากาศเบาบาง",
+      title: isEn ? (isSuperEarthSize ? "Arid Super-Earth (Rocky)" : "Arid / Desert Rocky World") : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธแห้งแล้ง (Arid Super-Earth)" : "ดาวเคราะห์หินแห้งแล้ง (Arid / Desert Rocky)"),
+      sub: isEn ? "Iron-rich rocky desert terrain with thin atmosphere" : "พื้นผิวหินและทะเลทรายอุดมแร่เหล็ก บรรยากาศเบาบาง",
       icon: "fa-mountain-sun",
       badgeClass: "bg-amber-950/45 border-amber-500/40 text-amber-200",
       iconClass: "text-amber-400"
@@ -212,12 +187,8 @@ function getPlanetClassificationInfo(item, type) {
   if (comp.biome === "tundra_world" || comp.biome === "ice_world") {
     return {
       label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: isEn
-        ? (isSuperEarthSize ? "Frozen Super-Earth (Ice/Rocky)" : "Frozen / Icy Terrestrial World")
-        : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธเยือกแข็ง (Frozen Super-Earth)" : "ดาวเคราะห์หินน้ำแข็งเยือกแข็ง (Ice/Rocky)"),
-      sub: isEn
-        ? "Silicate-ice crust dominated by glaciers and frozen volatiles"
-        : "พื้นผิวหินปกคลุมด้วยธารน้ำแข็งหนาแน่นจากอุณหภูมิต่ำ",
+      title: isEn ? (isSuperEarthSize ? "Frozen Super-Earth (Ice/Rocky)" : "Frozen / Icy Terrestrial World") : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธเยือกแข็ง (Frozen Super-Earth)" : "ดาวเคราะห์หินน้ำแข็งเยือกแข็ง (Ice/Rocky)"),
+      sub: isEn ? "Silicate-ice crust dominated by glaciers and frozen volatiles" : "พื้นผิวหินปกคลุมด้วยธารน้ำแข็งหนาแน่นจากอุณหภูมิต่ำ",
       icon: "fa-snowflake",
       badgeClass: "bg-sky-950/45 border-sky-500/40 text-sky-200",
       iconClass: "text-sky-300"
@@ -227,12 +198,8 @@ function getPlanetClassificationInfo(item, type) {
   if (comp.biome === "lava") {
     return {
       label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: isEn
-        ? (isSuperEarthSize ? "Lava Super-Earth (Ultra-Hot Rocky)" : "Lava / Molten Rocky World")
-        : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธลาวา (Lava Super-Earth)" : "ดาวเคราะห์หินหลอมเหลว / ดาวลาวา (Lava World)"),
-      sub: isEn
-        ? "Extreme irradiation melting silicate crust into magma oceans"
-        : "ได้รับความร้อนสูงจัดจนเปลือกหินหลอมละลายเป็นทะเลแมกมา",
+      title: isEn ? (isSuperEarthSize ? "Lava Super-Earth (Ultra-Hot Rocky)" : "Lava / Molten Rocky World") : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธลาวา (Lava Super-Earth)" : "ดาวเคราะห์หินหลอมเหลว / ดาวลาวา (Lava World)"),
+      sub: isEn ? "Extreme irradiation melting silicate crust into magma oceans" : "ได้รับความร้อนสูงจัดจนเปลือกหินหลอมละลายเป็นทะเลแมกมา",
       icon: "fa-fire-flame-curved",
       badgeClass: "bg-rose-950/50 border-rose-500/45 text-rose-200",
       iconClass: "text-rose-400"
@@ -242,12 +209,8 @@ function getPlanetClassificationInfo(item, type) {
   if (comp.biome === "venus") {
     return {
       label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: isEn
-        ? (isSuperEarthSize ? "Hot Greenhouse Super-Earth" : "Hot Greenhouse Rocky World")
-        : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธเรือนกระจกร้อนจัด" : "ดาวเคราะห์หินเรือนกระจกร้อนจัด (Greenhouse Rocky)"),
-      sub: isEn
-        ? "Dense heat-trapping atmosphere over scorching rocky terrain"
-        : "พื้นผิวหินร้อนระอุภายใต้ชั้นบรรยากาศหนาแน่น",
+      title: isEn ? (isSuperEarthSize ? "Hot Greenhouse Super-Earth" : "Hot Greenhouse Rocky World") : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธเรือนกระจกร้อนจัด" : "ดาวเคราะห์หินเรือนกระจกร้อนจัด (Greenhouse Rocky)"),
+      sub: isEn ? "Dense heat-trapping atmosphere over scorching rocky terrain" : "พื้นผิวหินร้อนระอุภายใต้ชั้นบรรยากาศหนาแน่น",
       icon: "fa-smog",
       badgeClass: "bg-yellow-950/45 border-yellow-600/40 text-yellow-200",
       iconClass: "text-yellow-400"
@@ -257,12 +220,8 @@ function getPlanetClassificationInfo(item, type) {
   if (comp.biome === "cratered") {
     return {
       label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: isEn
-        ? (isSuperEarthSize ? "Barren Cratered Super-Earth" : (isSubEarthSize ? "Barren Sub-Earth (Mercury-like)" : "Barren Cratered Rocky World"))
-        : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธหินแห้งแล้ง (Barren Super-Earth)" : (isSubEarthSize ? "ดาวเคราะห์หินขนาดเล็กไร้บรรยากาศ (Sub-Earth)" : "ดาวเคราะห์หินแห้งแล้งมีหลุมอุกกาบาต")),
-      sub: isEn
-        ? "Airless silicate-iron rocky surface exposed to stellar radiation"
-        : "พื้นผิวหินแห้งแล้งไร้ชั้นบรรยากาศและแหล่งน้ำ (คล้ายดาวพุธ)",
+      title: isEn ? (isSuperEarthSize ? "Barren Cratered Super-Earth" : (isSubEarthSize ? "Barren Sub-Earth (Mercury-like)" : "Barren Cratered Rocky World")) : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธหินแห้งแล้ง (Barren Super-Earth)" : (isSubEarthSize ? "ดาวเคราะห์หินขนาดเล็กไร้บรรยากาศ (Sub-Earth)" : "ดาวเคราะห์หินแห้งแล้งมีหลุมอุกกาบาต")),
+      sub: isEn ? "Airless silicate-iron rocky surface exposed to stellar radiation" : "พื้นผิวหินแห้งแล้งไร้ชั้นบรรยากาศและแหล่งน้ำ (คล้ายดาวพุธ)",
       icon: "fa-circle-dot",
       badgeClass: "bg-stone-800/80 border-stone-600/50 text-stone-200",
       iconClass: "text-stone-300"
@@ -271,12 +230,8 @@ function getPlanetClassificationInfo(item, type) {
 
   return {
     label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-    title: isEn
-      ? (isSuperEarthSize ? "Super-Earth (Rocky World)" : (isSubEarthSize ? "Sub-Earth Rocky World" : "Terrestrial / Rocky Planet"))
-      : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธ (Super-Earth • ดาวเคราะห์หิน)" : (isSubEarthSize ? "ดาวเคราะห์หินขนาดเล็ก (Sub-Earth)" : "ดาวเคราะห์หิน (Rocky / Terrestrial)")),
-    sub: isEn
-      ? "Solid silicate-rock and iron-core planetary body"
-      : "ดาวเคราะห์พื้นแข็งมีองค์ประกอบหลักเป็นหินซิลิเกตและแกนเหล็ก",
+    title: isEn ? (isSuperEarthSize ? "Super-Earth (Rocky World)" : (isSubEarthSize ? "Sub-Earth Rocky World" : "Terrestrial / Rocky Planet")) : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธ (Super-Earth • ดาวเคราะห์หิน)" : (isSubEarthSize ? "ดาวเคราะห์หินขนาดเล็ก (Sub-Earth)" : "ดาวเคราะห์หิน (Rocky / Terrestrial)")),
+    sub: isEn ? "Solid silicate-rock and iron-core planetary body" : "ดาวเคราะห์พื้นแข็งมีองค์ประกอบหลักเป็นหินซิลิเกตและแกนเหล็ก",
     icon: "fa-circle-dot",
     badgeClass: "bg-slate-800/80 border-slate-600/50 text-slate-200",
     iconClass: "text-slate-300"
@@ -404,7 +359,7 @@ function startPreloaderSequence() {
 
   const totalSystemCount = Object.keys(systemsData).length;
   const featuredCount = Object.values(systemsData).filter(s => s._featured).length;
-  const totalDurationMs = 2200;
+  const totalDurationMs = 1800;
   const startTime = performance.now();
 
   const stages = currentLang === "en" ? [
@@ -435,41 +390,46 @@ function startPreloaderSequence() {
         preloader.style.opacity = "0";
         preloader.style.visibility = "hidden";
         preloader.style.pointerEvents = "none";
-        setTimeout(() => { preloader.style.display = "none"; }, 500);
-      }, 150);
+        setTimeout(() => { preloader.style.display = "none"; }, 400);
+      }, 120);
     }
   }
 
   requestAnimationFrame(updateLoader);
 }
 
-// --- Merge NASA Data + Default Solar System + Custom Systems ---
-const baseDefaultData = typeof defaultSystemsData !== "undefined" ? defaultSystemsData : {
-  sol: {
-    id: "sol",
-    name: "Solar System",
-    discoveryYear: "Ancient",
-    type: "G2V Main Sequence",
-    hzMinAU: 0.95,
-    hzMaxAU: 1.67,
-    star: { name: "ดวงอาทิตย์ (Sun)", radius: 22, realRadiusSolar: 1.0, color: "#fdb813", mass: "1.0 M☉", displayRadius: "1.00 R☉", temp: "5,778 K" },
-    planets: [
-      { id: "mercury", name: "ดาวพุธ", nameEn: "Mercury", realDistAU: 0.39, realRadiusEarth: 0.38, periodDays: 88, color: "#9ca3af", habitable: false },
-      { id: "venus", name: "ดาวศุกร์", nameEn: "Venus", realDistAU: 0.72, realRadiusEarth: 0.95, periodDays: 224.7, color: "#eab308", habitable: false },
-      { id: "earth", name: "โลก (Earth)", nameEn: "Earth", realDistAU: 1.0, realRadiusEarth: 1.0, periodDays: 365.25, color: "#3b82f6", habitable: true },
-      { id: "mars", name: "ดาวอังคาร", nameEn: "Mars", realDistAU: 1.52, realRadiusEarth: 0.53, periodDays: 687, color: "#ef4444", habitable: true },
-      { id: "jupiter", name: "ดาวพฤหัสบดี", nameEn: "Jupiter", realDistAU: 5.2, realRadiusEarth: 11.2, periodDays: 4333, color: "#d97706", habitable: false },
-      { id: "saturn", name: "ดาวเสาร์", nameEn: "Saturn", realDistAU: 9.58, realRadiusEarth: 9.45, periodDays: 10759, color: "#fde047", hasRing: true, habitable: false },
-      { id: "uranus", name: "ดาวยูเรนัส", nameEn: "Uranus", realDistAU: 19.2, realRadiusEarth: 4.0, periodDays: 30687, color: "#38bdf8", habitable: false },
-      { id: "neptune", name: "ดาวเนปจูน", nameEn: "Neptune", realDistAU: 30.05, realRadiusEarth: 3.88, periodDays: 60190, color: "#2563eb", habitable: false }
-    ]
-  }
+// --- Merge Catalog Data + NASA Data + Default Solar System ---
+const fallbackSolSystem = {
+  id: "sol",
+  name: "Solar System",
+  discoveryYear: "Ancient",
+  type: "G2V Main Sequence",
+  hzMinAU: 0.95,
+  hzMaxAU: 1.67,
+  star: { name: "ดวงอาทิตย์ (Sun)", radius: 22, realRadiusSolar: 1.0, color: "#fdb813", mass: "1.0 M☉", displayRadius: "1.00 R☉", temp: "5,778 K" },
+  planets: [
+    { id: "mercury", name: "ดาวพุธ", nameEn: "Mercury", realDistAU: 0.39, realRadiusEarth: 0.38, periodDays: 88, color: "#9ca3af", habitable: false },
+    { id: "venus", name: "ดาวศุกร์", nameEn: "Venus", realDistAU: 0.72, realRadiusEarth: 0.95, periodDays: 224.7, color: "#eab308", habitable: false },
+    { id: "earth", name: "โลก (Earth)", nameEn: "Earth", realDistAU: 1.0, realRadiusEarth: 1.0, periodDays: 365.25, color: "#3b82f6", habitable: true },
+    { id: "mars", name: "ดาวอังคาร", nameEn: "Mars", realDistAU: 1.52, realRadiusEarth: 0.53, periodDays: 687, color: "#ef4444", habitable: true },
+    { id: "jupiter", name: "ดาวพฤหัสบดี", nameEn: "Jupiter", realDistAU: 5.2, realRadiusEarth: 11.2, periodDays: 4333, color: "#d97706", habitable: false },
+    { id: "saturn", name: "ดาวเสาร์", nameEn: "Saturn", realDistAU: 9.58, realRadiusEarth: 9.45, periodDays: 10759, color: "#fde047", hasRing: true, habitable: false },
+    { id: "uranus", name: "ดาวยูเรนัส", nameEn: "Uranus", realDistAU: 19.2, realRadiusEarth: 4.0, periodDays: 30687, color: "#38bdf8", habitable: false },
+    { id: "neptune", name: "ดาวเนปจูน", nameEn: "Neptune", realDistAU: 30.05, realRadiusEarth: 3.88, periodDays: 60190, color: "#2563eb", habitable: false }
+  ]
 };
 
-const colabSystems = window.NASA_COLAB_SYSTEMS || {};
-let systemsData = Object.keys(colabSystems).length > 0
-  ? { sol: baseDefaultData.sol, ...colabSystems }
-  : { ...baseDefaultData };
+const catalogData = (typeof defaultSystemsData !== "undefined" && defaultSystemsData)
+  || (typeof systemsCatalog !== "undefined" && systemsCatalog)
+  || window.DEFAULT_SYSTEMS_DATA
+  || { sol: fallbackSolSystem };
+
+const colabSystems = window.NASA_COLAB_SYSTEMS || window.NASA_SYSTEMS || {};
+let systemsData = {
+  sol: catalogData.sol || fallbackSolSystem,
+  ...catalogData,
+  ...colabSystems
+};
 
 const savedCustomSystems = localStorage.getItem("custom_stellar_systems");
 if (savedCustomSystems) {
@@ -481,7 +441,7 @@ if (savedCustomSystems) {
 
 // --- NASA Elliptical Orbits Lookup ---
 const NASA_ORBITS_MAP = (() => {
-  const raw = window.NASA_ORBITS_DATA || {};
+  const raw = window.NASA_ORBITS_DATA || window.ORBITS_DATA || {};
   const normalized = {};
   Object.keys(raw).forEach(k => {
     const cleanKey = String(k).trim().toLowerCase();
@@ -1163,29 +1123,17 @@ function hashPlanetSeed(str) {
 
 function getGasGiantSpectralPalette(tempK, seed) {
   const T = tempK || 220;
-  if (T < 150) {
-    return { primary: new THREE.Color(seed > 0.5 ? 0xd8b480 : 0xc89662), secondary: new THREE.Color(0xf4e6cf), deep: new THREE.Color(0x7c4d2b), accent: new THREE.Color(0xb85a38) };
-  }
-  if (T < 350) {
-    return { primary: new THREE.Color(0xcfdce6), secondary: new THREE.Color(0xf4f8fc), deep: new THREE.Color(0x8ba2b8), accent: new THREE.Color(0xd9cdb8) };
-  }
-  if (T < 900) {
-    return { primary: new THREE.Color(0x2d68b8), secondary: new THREE.Color(0x639ce0), deep: new THREE.Color(0x16366b), accent: new THREE.Color(0x4b82c8) };
-  }
-  if (T < 1400) {
-    return { primary: new THREE.Color(0x4a3f4d), secondary: new THREE.Color(0x786470), deep: new THREE.Color(0x231d26), accent: new THREE.Color(0x9e5b3c) };
-  }
+  if (T < 150) return { primary: new THREE.Color(seed > 0.5 ? 0xd8b480 : 0xc89662), secondary: new THREE.Color(0xf4e6cf), deep: new THREE.Color(0x7c4d2b), accent: new THREE.Color(0xb85a38) };
+  if (T < 350) return { primary: new THREE.Color(0xcfdce6), secondary: new THREE.Color(0xf4f8fc), deep: new THREE.Color(0x8ba2b8), accent: new THREE.Color(0xd9cdb8) };
+  if (T < 900) return { primary: new THREE.Color(0x2d68b8), secondary: new THREE.Color(0x639ce0), deep: new THREE.Color(0x16366b), accent: new THREE.Color(0x4b82c8) };
+  if (T < 1400) return { primary: new THREE.Color(0x4a3f4d), secondary: new THREE.Color(0x786470), deep: new THREE.Color(0x231d26), accent: new THREE.Color(0x9e5b3c) };
   return { primary: new THREE.Color(0x8e8682), secondary: new THREE.Color(0xd6cfc9), deep: new THREE.Color(0x3a2824), accent: new THREE.Color(0xe85d24) };
 }
 
 function getIceGiantSpectralPalette(tempK, seed) {
   const T = tempK || 120;
-  if (T < 90) {
-    return { primary: new THREE.Color(0x7ad1db), secondary: new THREE.Color(0xb8eef2), deep: new THREE.Color(0x489ca8), accent: new THREE.Color(0xdcf8fa) };
-  }
-  if (T < 260) {
-    return { primary: new THREE.Color(seed > 0.45 ? 0x3b7dd8 : 0x3a9db8), secondary: new THREE.Color(0x8ac4f2), deep: new THREE.Color(0x1d438a), accent: new THREE.Color(0xd2ecff) };
-  }
+  if (T < 90) return { primary: new THREE.Color(0x7ad1db), secondary: new THREE.Color(0xb8eef2), deep: new THREE.Color(0x489ca8), accent: new THREE.Color(0xdcf8fa) };
+  if (T < 260) return { primary: new THREE.Color(seed > 0.45 ? 0x3b7dd8 : 0x3a9db8), secondary: new THREE.Color(0x8ac4f2), deep: new THREE.Color(0x1d438a), accent: new THREE.Color(0xd2ecff) };
   return { primary: new THREE.Color(0x5b7694), secondary: new THREE.Color(0x9eb2c4), deep: new THREE.Color(0x314359), accent: new THREE.Color(0xc4b093) };
 }
 
@@ -2182,7 +2130,7 @@ window.addEventListener("DOMContentLoaded", () => {
     init3D();
     setStarfieldMode(showStarfield);
     setLanguage(currentLang);
-    selectSystem("sol");
+    selectSystem(systemsData["sol"] ? "sol" : Object.keys(systemsData)[0]);
     setupEventListeners();
     lastFrameTime = performance.now();
     requestAnimationFrame(animate);
@@ -2205,7 +2153,7 @@ function deleteCustomSystem(event, systemId) {
   localStorage.setItem("custom_stellar_systems", JSON.stringify(customOnly));
 
   if (typeof renderPrefixFilterChips === "function") renderPrefixFilterChips();
-  if (currentSystemId === systemId) selectSystem("sol");
+  if (currentSystemId === systemId) selectSystem(systemsData["sol"] ? "sol" : Object.keys(systemsData)[0]);
   else if (typeof renderSystemList === "function") renderSystemList();
 }
 
@@ -2424,9 +2372,23 @@ function draw2DBeltsAndOort(sys, centerX, centerY) {
   }
 }
 
-// --- 2D Engine ---
+// --- 2D Engine (Auto-forces Fullscreen Container to prevent 0px Black Screen) ---
 function init2D() {
-  canvas2D = document.getElementById("solar2dCanvas");
+  const container2d = document.getElementById("canvas-container-2d");
+  if (container2d) {
+    container2d.style.position = "fixed";
+    container2d.style.inset = "0";
+    container2d.style.width = "100vw";
+    container2d.style.height = "100vh";
+    container2d.style.zIndex = "0";
+  }
+
+  canvas2D = document.getElementById("solar2dCanvas") || document.querySelector("#canvas-container-2d canvas") || document.querySelector("canvas");
+  if (!canvas2D) return;
+  canvas2D.style.display = "block";
+  canvas2D.style.width = "100%";
+  canvas2D.style.height = "100%";
+
   ctx2D = canvas2D.getContext("2d");
   init2DStars();
   resize2DCanvas();
@@ -2545,8 +2507,8 @@ function init2D() {
 
 function resize2DCanvas() {
   if (!canvas2D) return;
-  const w = canvas2D.clientWidth || window.innerWidth;
-  const h = canvas2D.clientHeight || window.innerHeight;
+  const w = window.innerWidth || document.documentElement.clientWidth || 1024;
+  const h = window.innerHeight || document.documentElement.clientHeight || 768;
   canvas2D.width = Math.max(1, Math.floor(w));
   canvas2D.height = Math.max(1, Math.floor(h));
 }
@@ -2645,9 +2607,9 @@ function drawGreenTrackingHighlightScreen2D(sx, sy, screenRadius) {
 }
 
 function render2D() {
-  if (viewMode !== "2d") return;
+  if (viewMode !== "2d" || !canvas2D || !ctx2D) return;
 
-  if (canvas2D.width === 0 || canvas2D.height === 0) {
+  if (canvas2D.width <= 1 || canvas2D.height <= 1) {
     resize2DCanvas();
   }
 
@@ -2970,6 +2932,12 @@ function init3DStars() {
 function init3D() {
   const container = document.getElementById("canvas-container-3d");
   if (!container || typeof THREE === "undefined") return;
+  container.style.position = "fixed";
+  container.style.inset = "0";
+  container.style.width = "100vw";
+  container.style.height = "100vh";
+  container.style.zIndex = "0";
+
   scene3D = new THREE.Scene();
 
   camera3D = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.001, 320000);
@@ -3537,15 +3505,15 @@ function switchViewMode(mode) {
   if (mode === "2d") {
     btn2d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md";
     btn3d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
-    container2d.classList.remove("hidden");
-    container3d.classList.add("hidden");
+    if (container2d) container2d.classList.remove("hidden");
+    if (container3d) container3d.classList.add("hidden");
     resize2DCanvas();
     if (trackedObject) zoomCameraToTrackedObject(trackedObject);
   } else {
     btn3d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md";
     btn2d.className = "px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
-    container3d.classList.remove("hidden");
-    container2d.classList.add("hidden");
+    if (container3d) container3d.classList.remove("hidden");
+    if (container2d) container2d.classList.add("hidden");
     on3DResize();
     if (trackedObject) zoomCameraToTrackedObject(trackedObject);
   }
@@ -3727,7 +3695,8 @@ function closeInfoDrawer() {
 function openAddSystemModal() {
   toggleSettingsPanel(false);
   document.getElementById("add-system-modal").classList.remove("hidden");
-  document.getElementById("modal-planets-container").innerHTML = "";
+  const container = document.getElementById("modal-planets-container") || document.getElementById("planet-rows-container");
+  if (container) container.innerHTML = "";
   addPlanetInputRow();
 }
 
@@ -3736,7 +3705,8 @@ function closeAddSystemModal() {
 }
 
 function addPlanetInputRow() {
-  const container = document.getElementById("modal-planets-container");
+  const container = document.getElementById("modal-planets-container") || document.getElementById("planet-rows-container");
+  if (!container) return;
   const idx = container.children.length + 1;
   const row = document.createElement("div");
   row.className = "p-3 rounded-lg bg-slate-900 border border-slate-800 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center";
@@ -3760,7 +3730,7 @@ function handleSaveCustomSystem(e) {
   const starName = document.getElementById("inp-star-name").value.trim();
   const starColor = document.getElementById("inp-star-color").value;
 
-  const planetRows = document.querySelectorAll("#modal-planets-container > div");
+  const planetRows = document.querySelectorAll("#modal-planets-container > div, #planet-rows-container > div");
   if (planetRows.length === 0) return alert(t("alertMinPlanet"));
 
   const planets = [];
@@ -3840,17 +3810,18 @@ function handleSaveCustomSystem(e) {
 
 // --- Event Listeners ---
 function setupEventListeners() {
-  document.getElementById("btn-mode-2d").addEventListener("click", () => switchViewMode("2d"));
-  document.getElementById("btn-mode-3d").addEventListener("click", () => switchViewMode("3d"));
-  document.getElementById("btn-hz-toggle").addEventListener("click", toggleHabitableZone);
-  document.getElementById("btn-play-pause").addEventListener("click", togglePlayPause);
-  document.getElementById("speed-slider").addEventListener("input", e => updateSpeed(e.target.value));
-  document.getElementById("btn-scale-mode").addEventListener("click", toggleScaleMode);
-  document.getElementById("btn-orbit-toggle").addEventListener("click", toggleOrbits);
-  document.getElementById("btn-label-toggle").addEventListener("click", toggleLabels);
-  document.getElementById("btn-reset-camera").addEventListener("click", resetCamera);
-  document.getElementById("btn-add-system").addEventListener("click", openAddSystemModal);
-  document.getElementById("add-system-form").addEventListener("submit", handleSaveCustomSystem);
+  const bind = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
+  bind("btn-mode-2d", "click", () => switchViewMode("2d"));
+  bind("btn-mode-3d", "click", () => switchViewMode("3d"));
+  bind("btn-hz-toggle", "click", toggleHabitableZone);
+  bind("btn-play-pause", "click", togglePlayPause);
+  bind("speed-slider", "input", e => updateSpeed(e.target.value));
+  bind("btn-scale-mode", "click", toggleScaleMode);
+  bind("btn-orbit-toggle", "click", toggleOrbits);
+  bind("btn-label-toggle", "click", toggleLabels);
+  bind("btn-reset-camera", "click", resetCamera);
+  bind("btn-add-system", "click", openAddSystemModal);
+  bind("add-system-form", "submit", handleSaveCustomSystem);
 
   document.addEventListener("click", e => {
     if (!isSettingsOpen) return;
