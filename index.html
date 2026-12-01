@@ -14,7 +14,7 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 
   <!-- Stylesheet แยกไฟล์ -->
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2026">
 
   <style>
     /* แต่งปุ่มเลือกสีทั้งหมดในหน้าต่างสร้างระบบดาวให้เป็นวงกลมสวยๆ */
@@ -67,10 +67,10 @@
     }
   </style>
 </head>
-<body class="relative h-[100dvh] w-screen overflow-hidden">
+<body class="relative h-[100dvh] w-screen overflow-hidden bg-[#010206]">
 
   <!-- HZ Explorer Preloader Screen -->
-  <div id="hz-preloader" class="fixed inset-0 z-[100] flex flex-col items-center justify-between py-14 sm:py-20 px-6">
+  <div id="hz-preloader" class="fixed inset-0 z-[100] flex flex-col items-center justify-between py-14 sm:py-20 px-6 bg-[#010206]">
     <div class="text-center mt-2 sm:mt-4">
       <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] tracking-widest uppercase mb-3">
         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
@@ -114,16 +114,16 @@
     </div>
   </div>
 
-  <!-- Canvas Rendering Views -->
-  <div id="canvas-container-2d">
+  <!-- Canvas Rendering Views (ใส่ fixed inset-0 w-screen h-[100dvh] z-0 เพื่อให้เต็มจอ 100%) -->
+  <div id="canvas-container-2d" class="fixed inset-0 w-screen h-[100dvh] z-0">
     <canvas id="solar2dCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
   </div>
-  <div id="canvas-container-3d" class="hidden">
+  <div id="canvas-container-3d" class="hidden fixed inset-0 w-screen h-[100dvh] z-0">
     <div id="labels-container-3d" class="absolute inset-0 pointer-events-none overflow-hidden z-10"></div>
   </div>
 
-  <!-- UI Overlay -->
-  <div class="relative z-10 flex flex-col justify-between h-full pointer-events-none p-2.5 sm:p-4 md:p-6">
+  <!-- UI Overlay (อยู่ชั้น z-20 เหนือ Canvas เสมอ) -->
+  <div class="relative z-20 flex flex-col justify-between h-full pointer-events-none p-2.5 sm:p-4 md:p-6">
     
     <!-- Top Bar: Header & Controls -->
     <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-2 md:gap-4 pointer-events-auto">
@@ -154,34 +154,34 @@
       <!-- Mode & Display Switches -->
       <div class="glass-panel p-1.5 md:p-2 rounded-xl flex items-center gap-1.5 md:gap-2 flex-wrap w-full md:w-auto justify-between md:justify-start">
         <div class="flex bg-slate-900/80 p-0.5 md:p-1 rounded-lg border border-slate-700/50">
-          <button id="btn-mode-2d" type="button" class="px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md">
+          <button id="btn-mode-2d" type="button" onclick="switchViewMode('2d')" class="px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md">
             <i class="fa-solid fa-layer-group mr-1"></i> 2D View
           </button>
-          <button id="btn-mode-3d" type="button" class="px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all">
+          <button id="btn-mode-3d" type="button" onclick="switchViewMode('3d')" class="px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all">
             <i class="fa-solid fa-cube mr-1"></i> 3D View
           </button>
         </div>
 
         <div class="hidden sm:block h-6 w-px bg-slate-700/50 mx-0.5"></div>
 
-        <button id="btn-hz-toggle" type="button" class="px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-lg bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-400 transition-all border border-emerald-600/50 flex items-center gap-1.5">
+        <button id="btn-hz-toggle" type="button" onclick="toggleHabitableZone()" class="px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-lg bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-400 transition-all border border-emerald-600/50 flex items-center gap-1.5">
           <i class="fa-solid fa-leaf"></i> <span>HZ: <strong id="hz-status-text">OFF</strong></span>
         </button>
 
-        <button id="btn-scale-mode" type="button" class="px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all border border-slate-700">
+        <button id="btn-scale-mode" type="button" onclick="toggleScaleMode()" class="px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all border border-slate-700">
           <i class="fa-solid fa-ruler-combined mr-1 text-blue-400"></i> <span id="scale-mode-text">Schematic</span>
         </button>
 
         <div class="flex items-center gap-1.5">
-          <button id="btn-orbit-toggle" type="button" class="p-1.5 md:p-2 text-xs rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 transition-all border border-blue-500/30">
+          <button id="btn-orbit-toggle" type="button" onclick="toggleOrbits()" class="p-1.5 md:p-2 text-xs rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 transition-all border border-blue-500/30">
             <i class="fa-solid fa-circle-notch"></i>
           </button>
 
-          <button id="btn-label-toggle" type="button" class="p-1.5 md:p-2 text-xs rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 transition-all border border-blue-500/30">
+          <button id="btn-label-toggle" type="button" onclick="toggleLabels()" class="p-1.5 md:p-2 text-xs rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 transition-all border border-blue-500/30">
             <i class="fa-solid fa-tag"></i>
           </button>
 
-          <button id="btn-reset-camera" type="button" class="p-1.5 md:p-2 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all border border-slate-700">
+          <button id="btn-reset-camera" type="button" onclick="resetCamera()" class="p-1.5 md:p-2 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all border border-slate-700">
             <i class="fa-solid fa-arrows-to-dot"></i>
           </button>
 
@@ -194,7 +194,7 @@
     </div>
 
     <!-- Settings Floating Panel -->
-    <div id="settings-panel" class="hidden fixed top-24 sm:top-20 right-3 sm:right-6 w-72 sm:w-80 glass-panel p-4 rounded-2xl border border-blue-500/30 shadow-2xl pointer-events-auto z-30 text-xs space-y-4">
+    <div id="settings-panel" class="hidden fixed top-24 sm:top-20 right-3 sm:right-6 w-72 sm:w-80 glass-panel p-4 rounded-2xl border border-blue-500/30 shadow-2xl pointer-events-auto z-40 text-xs space-y-4">
       <div class="flex justify-between items-center pb-2.5 border-b border-slate-700/60">
         <h3 class="font-bold text-white flex items-center gap-2 text-sm">
           <i class="fa-solid fa-gear text-blue-400"></i> <span id="settings-modal-title">ตั้งค่าการแสดงผล</span>
@@ -252,7 +252,7 @@
     <div class="flex-1 my-2 md:my-4 flex justify-between pointer-events-none overflow-hidden relative">
       
       <!-- Left Sidebar: System Selector -->
-      <div id="system-sidebar" class="flex glass-panel w-72 sm:w-80 p-3.5 md:p-4 rounded-xl flex-col pointer-events-auto h-full max-h-full z-20 transition-all duration-200">
+      <div id="system-sidebar" class="flex glass-panel w-72 sm:w-80 p-3.5 md:p-4 rounded-xl flex-col pointer-events-auto h-full max-h-full z-30 transition-all duration-200">
         <div class="flex justify-between items-center mb-2">
           <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
             <i class="fa-solid fa-sun text-amber-400"></i> <span id="sidebar-title-text">เลือกระบบดาว</span>
@@ -289,7 +289,7 @@
       </div>
 
       <!-- Right Panel: Selected Planet Info -->
-      <div id="planet-drawer" class="glass-panel w-full sm:w-80 p-4 md:p-5 rounded-xl pointer-events-auto max-h-[55vh] md:max-h-full md:h-full self-end md:self-auto overflow-y-auto scrollable-panel transform transition-all duration-300 translate-x-full opacity-0 pointer-events-none z-20 ml-auto">
+      <div id="planet-drawer" class="glass-panel w-full sm:w-80 p-4 md:p-5 rounded-xl pointer-events-auto max-h-[55vh] md:max-h-full md:h-full self-end md:self-auto overflow-y-auto scrollable-panel transform transition-all duration-300 translate-x-full opacity-0 pointer-events-none z-30 ml-auto">
         <div class="flex justify-between items-start gap-2 pb-3 border-b border-slate-700/50">
           <div class="min-w-0">
             <span class="text-[10px] text-blue-400 font-semibold uppercase tracking-widest" id="info-type">ดาวเคราะห์</span>
@@ -364,7 +364,7 @@
     </div>
 
     <!-- Bottom Area -->
-    <div class="flex flex-col items-center gap-1.5 md:gap-2 pointer-events-none">
+    <div class="flex flex-col items-center gap-1.5 md:gap-2 pointer-events-none z-30">
       
       <div id="tracking-status-banner" class="hidden glass-panel px-3.5 py-1 rounded-full border border-emerald-500/60 bg-emerald-950/75 text-emerald-300 text-xs flex items-center gap-2.5 pointer-events-auto track-glow">
         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
@@ -382,14 +382,14 @@
       </div>
 
       <div id="speed-controls-bar" class="glass-panel px-3.5 md:px-5 py-2 md:py-2.5 rounded-2xl flex flex-wrap sm:flex-nowrap items-center justify-center gap-2.5 md:gap-4 shadow-2xl pointer-events-auto max-w-[96vw]">
-        <button id="btn-play-pause" type="button" class="w-8 h-8 md:w-9 md:h-9 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center transition-all shadow-lg glow-effect flex-shrink-0">
+        <button id="btn-play-pause" type="button" onclick="togglePlayPause()" class="w-8 h-8 md:w-9 md:h-9 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center transition-all shadow-lg glow-effect flex-shrink-0">
           <i class="fa-solid fa-pause text-xs md:text-sm" id="icon-play-pause"></i>
         </button>
 
         <div class="flex items-center gap-2">
           <i class="fa-solid fa-gauge-high text-xs text-blue-400"></i>
           <span class="text-xs font-semibold text-slate-200 w-12 text-center tabular-nums" id="speed-label">1.0x</span>
-          <input type="range" id="speed-slider" min="0" max="100" step="0.1" value="1" class="w-20 sm:w-28 accent-blue-500 h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+          <input type="range" id="speed-slider" min="0" max="100" step="0.1" value="1" oninput="updateSpeed(this.value)" class="w-20 sm:w-28 accent-blue-500 h-1.5 bg-slate-700 rounded-lg cursor-pointer">
         </div>
 
         <div class="hidden sm:block h-5 w-px bg-slate-700/70"></div>
@@ -445,7 +445,7 @@
         </button>
       </div>
 
-      <form id="add-system-form" class="space-y-4 max-h-[75vh] overflow-y-auto pr-1 scrollable-panel">
+      <form id="add-system-form" onsubmit="handleSaveCustomSystem(event)" class="space-y-4 max-h-[75vh] overflow-y-auto pr-1 scrollable-panel">
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label id="modal-sys-name-label" class="block text-slate-400 mb-1">ชื่อระบบดาว (System Name)</label>
@@ -497,18 +497,17 @@
     </div>
   </div>
 
-  <!-- โหลดไฟล์ฐานข้อมูลและสคริปต์แยกส่วน -->
-  <script src="data_catalog.js"></script>
-  <script src="nasa_data.js"></script>
-  <script src="orbits_data.js"></script>
-  <script src="filter_system.js"></script>
-  <script src="ruler_system.js"></script>
-  <script src="engine.js"></script>
+  <!-- โหลดไฟล์ฐานข้อมูลและสคริปต์แยกส่วน (เติม ?v=2026 บังคับโหลดใหม่ไม่ใช้แคชเก่า) -->
+  <script src="data_catalog.js?v=2026"></script>
+  <script src="nasa_data.js?v=2026"></script>
+  <script src="orbits_data.js?v=2026"></script>
+  <script src="filter_system.js?v=2026"></script>
+  <script src="ruler_system.js?v=2026"></script>
+  <script src="engine.js?v=2026"></script>
 
-  <!-- ระบบเปิด-ปิด Modal และป้องกันวงโคจรซ้อนทับกันในโหมด Schematic (เฉพาะระบบที่ Realistic ไม่ทับกัน) -->
+  <!-- ระบบเปิด-ปิด Modal และป้องกันวงโคจรซ้อนทับกันในโหมด Schematic -->
   <script>
     window.addEventListener("load", () => {
-      // 1. บังคับเปิด-ปิดหน้าต่างเพิ่มระบบดาวใหม่และปลดล็อกหน้าจอเสมอ
       const modal = document.getElementById("add-system-modal");
       const openBtn = document.getElementById("btn-add-system");
 
@@ -546,78 +545,6 @@
         modal.addEventListener("click", (e) => {
           if (e.target === modal) forceCloseAddModal(e);
         });
-      }
-
-      // 2. แก้วงโคจรซ้อนทับกันในโหมด Schematic สำหรับระบบที่ใน Realistic ไม่ทับกันจริง
-      function normalizeSchematicEccentricity() {
-        if (typeof systemsData === "undefined" || !systemsData) return;
-
-        Object.values(systemsData).forEach(sys => {
-          if (!sys || !Array.isArray(sys.planets) || sys.planets.length < 2) return;
-
-          // เรียงตามระยะห่างเฉลี่ยจริงจากดาวฤกษ์ (AU)
-          const sorted = [...sys.planets]
-            .filter(p => typeof p.distanceAU === "number" && p.distanceAU > 0)
-            .sort((a, b) => a.distanceAU - b.distanceAU);
-
-          for (let i = 0; i < sorted.length; i++) {
-            const curr = sorted[i];
-            if (typeof curr._origEccentricity !== "number") {
-              curr._origEccentricity = curr.eccentricity || 0;
-            }
-
-            let overlapsInReality = false;
-            const eCurr = curr._origEccentricity;
-            const periCurr = curr.distanceAU * (1 - eCurr);
-            const apoCurr = curr.distanceAU * (1 + eCurr);
-
-            // ตรวจว่าในโหมด Realistic วงโคจรนี้ทับกับวงข้างเคียงจริงหรือไม่
-            if (i > 0) {
-              const prev = sorted[i - 1];
-              const ePrev = typeof prev._origEccentricity === "number" ? prev._origEccentricity : (prev.eccentricity || 0);
-              const apoPrev = prev.distanceAU * (1 + ePrev);
-              if (periCurr <= apoPrev * 1.02) overlapsInReality = true;
-            }
-            if (i < sorted.length - 1) {
-              const next = sorted[i + 1];
-              const eNext = typeof next._origEccentricity === "number" ? next._origEccentricity : (next.eccentricity || 0);
-              const periNext = next.distanceAU * (1 - eNext);
-              if (apoCurr >= periNext * 0.98) overlapsInReality = true;
-            }
-
-            const isSchematic = (typeof scaleMode !== "undefined" && scaleMode === "schematic");
-            if (isSchematic && !overlapsInReality) {
-              // จำกัดความรีสูงสุดใน Schematic ไม่ให้หด/ขยายล้ำไปทับวงข้างๆ (คงรูปทรงรีเล็กน้อยให้สวยงาม)
-              curr.eccentricity = Math.min(curr._origEccentricity, 0.14);
-            } else {
-              // โหมด Realistic หรือวงโคจรที่ตัดกันจริงๆ ให้ใช้ค่าจริง 100%
-              curr.eccentricity = curr._origEccentricity;
-            }
-          }
-        });
-      }
-
-      // ทำงานทันทีตอนโหลดและทุกครั้งที่สลับโหมด Schematic / Realistic หรือเปลี่ยนระบบดาว
-      normalizeSchematicEccentricity();
-
-      if (typeof toggleScaleMode === "function") {
-        const origToggleScaleMode = toggleScaleMode;
-        window.toggleScaleMode = function() {
-          const res = origToggleScaleMode.apply(this, arguments);
-          normalizeSchematicEccentricity();
-          if (typeof selectSystem === "function" && typeof currentSystemId !== "undefined") {
-            selectSystem(currentSystemId);
-          }
-          return res;
-        };
-      }
-
-      if (typeof selectSystem === "function") {
-        const origSelectSystem = selectSystem;
-        window.selectSystem = function() {
-          normalizeSchematicEccentricity();
-          return origSelectSystem.apply(this, arguments);
-        };
       }
     });
   </script>
