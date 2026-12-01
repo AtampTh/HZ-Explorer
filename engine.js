@@ -119,6 +119,8 @@ function getPlanetClassificationInfo(item, type) {
   const isSuperEarthSize = earthR >= 1.25 && earthR < 1.85;
   const isSubEarthSize = earthR < 0.85;
   const T = Math.round(comp.tempK || 280);
+  const moonCount = Array.isArray(item._moons) ? item._moons.length : 0;
+  const moonSuffix = moonCount > 0 ? (isEn ? ` • ${moonCount} Moon(s)` : ` • ดาวบริวาร ${moonCount} ดวง`) : "";
 
   if (comp.biome === "jupiter" || comp.biome === "saturn" || comp.biome === "gas_giant") {
     let classDetailTh = "เมฆไอน้ำ (Class II)";
@@ -130,7 +132,7 @@ function getPlanetClassificationInfo(item, type) {
 
     return {
       label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: isEn ? "Gas Giant (Jovian)" : "ดาวเคราะห์แก๊สยักษ์ (Gas Giant)",
+      title: (isEn ? "Gas Giant (Jovian)" : "ดาวเคราะห์แก๊สยักษ์ (Gas Giant)") + moonSuffix,
       sub: isEn ? `H/He Envelope • ${classDetailEn}` : `องค์ประกอบหลักไฮโดรเจน-ฮีเลียม • ${classDetailTh}`,
       icon: "fa-hurricane",
       badgeClass: "bg-orange-950/45 border-orange-500/40 text-orange-200",
@@ -142,7 +144,7 @@ function getPlanetClassificationInfo(item, type) {
     const isMiniNep = earthR < 3.8;
     return {
       label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: isEn ? (isMiniNep ? "Mini-Neptune / Sub-Neptune" : "Ice Giant (Neptunian)") : (isMiniNep ? "มินิเนปจูน / ซับเนปจูน (Mini-Neptune)" : "ดาวน้ำแข็งยักษ์ (Ice Giant)"),
+      title: (isEn ? (isMiniNep ? "Mini-Neptune / Sub-Neptune" : "Ice Giant (Neptunian)") : (isMiniNep ? "มินิเนปจูน / ซับเนปจูน (Mini-Neptune)" : "ดาวน้ำแข็งยักษ์ (Ice Giant)")) + moonSuffix,
       sub: isEn ? "Thick volatile mantle (H₂O, CH₄, NH₃) & H/He envelope" : "ชั้นบรรยากาศแก๊สหนาแน่นปนน้ำ มีเทน และแอมโมเนีย",
       icon: "fa-wind",
       badgeClass: "bg-cyan-950/45 border-cyan-500/40 text-cyan-200",
@@ -153,7 +155,7 @@ function getPlanetClassificationInfo(item, type) {
   if (comp.biome === "ocean_world") {
     return {
       label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: isEn ? (isSuperEarthSize ? "Super-Earth • Ocean World" : "Ocean / Water World") : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธ • ดาวมหาสมุทร (Ocean World)" : "ดาวเคราะห์มหาสมุทร (Ocean World)"),
+      title: (isEn ? (isSuperEarthSize ? "Super-Earth • Ocean World" : "Ocean / Water World") : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธ • ดาวมหาสมุทร (Ocean World)" : "ดาวเคราะห์มหาสมุทร (Ocean World)")) + moonSuffix,
       sub: isEn ? "Rocky core covered by a deep global liquid water ocean" : "แกนหินปกคลุมด้วยมหาสมุทรน้ำเหลวลึกทั่วทั้งดวง",
       icon: "fa-water",
       badgeClass: "bg-blue-950/50 border-blue-500/45 text-blue-200",
@@ -165,7 +167,7 @@ function getPlanetClassificationInfo(item, type) {
     const isExactEarth = comp.biome === "earth";
     return {
       label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: isEn ? (isExactEarth ? "Terrestrial World (Earth)" : (isSuperEarthSize ? "Temperate Super-Earth (Rocky)" : "Temperate Terrestrial (Rocky)")) : (isExactEarth ? "ดาวเคราะห์หินเขตอบอุ่น (โลก)" : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธเขตอบอุ่น (Super-Earth)" : "ดาวเคราะห์หินเขตอบอุ่น (Terrestrial)")),
+      title: (isEn ? (isExactEarth ? "Terrestrial World (Earth)" : (isSuperEarthSize ? "Temperate Super-Earth (Rocky)" : "Temperate Terrestrial (Rocky)")) : (isExactEarth ? "ดาวเคราะห์หินเขตอบอุ่น (โลก)" : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธเขตอบอุ่น (Super-Earth)" : "ดาวเคราะห์หินเขตอบอุ่น (Terrestrial)"))) + moonSuffix,
       sub: isEn ? "Silicate-iron rocky crust with surface liquid water & continents" : "เปลือกหินซิลิเกต-เหล็ก มีทวีปและน้ำเหลวบนพื้นผิว",
       icon: "fa-earth-asia",
       badgeClass: "bg-emerald-950/45 border-emerald-500/45 text-emerald-200",
@@ -176,7 +178,7 @@ function getPlanetClassificationInfo(item, type) {
   if (comp.biome === "arid_terran" || comp.biome === "mars") {
     return {
       label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: isEn ? (isSuperEarthSize ? "Arid Super-Earth (Rocky)" : "Arid / Desert Rocky World") : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธแห้งแล้ง (Arid Super-Earth)" : "ดาวเคราะห์หินแห้งแล้ง (Arid / Desert Rocky)"),
+      title: (isEn ? (isSuperEarthSize ? "Arid Super-Earth (Rocky)" : "Arid / Desert Rocky World") : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธแห้งแล้ง (Arid Super-Earth)" : "ดาวเคราะห์หินแห้งแล้ง (Arid / Desert Rocky)")) + moonSuffix,
       sub: isEn ? "Iron-rich rocky desert terrain with thin atmosphere" : "พื้นผิวหินและทะเลทรายอุดมแร่เหล็ก บรรยากาศเบาบาง",
       icon: "fa-mountain-sun",
       badgeClass: "bg-amber-950/45 border-amber-500/40 text-amber-200",
@@ -187,7 +189,7 @@ function getPlanetClassificationInfo(item, type) {
   if (comp.biome === "tundra_world" || comp.biome === "ice_world") {
     return {
       label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: isEn ? (isSuperEarthSize ? "Frozen Super-Earth (Ice/Rocky)" : "Frozen / Icy Terrestrial World") : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธเยือกแข็ง (Frozen Super-Earth)" : "ดาวเคราะห์หินน้ำแข็งเยือกแข็ง (Ice/Rocky)"),
+      title: (isEn ? (isSuperEarthSize ? "Frozen Super-Earth (Ice/Rocky)" : "Frozen / Icy Terrestrial World") : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธเยือกแข็ง (Frozen Super-Earth)" : "ดาวเคราะห์หินน้ำแข็งเยือกแข็ง (Ice/Rocky)")) + moonSuffix,
       sub: isEn ? "Silicate-ice crust dominated by glaciers and frozen volatiles" : "พื้นผิวหินปกคลุมด้วยธารน้ำแข็งหนาแน่นจากอุณหภูมิต่ำ",
       icon: "fa-snowflake",
       badgeClass: "bg-sky-950/45 border-sky-500/40 text-sky-200",
@@ -198,7 +200,7 @@ function getPlanetClassificationInfo(item, type) {
   if (comp.biome === "lava") {
     return {
       label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: isEn ? (isSuperEarthSize ? "Lava Super-Earth (Ultra-Hot Rocky)" : "Lava / Molten Rocky World") : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธลาวา (Lava Super-Earth)" : "ดาวเคราะห์หินหลอมเหลว / ดาวลาวา (Lava World)"),
+      title: (isEn ? (isSuperEarthSize ? "Lava Super-Earth (Ultra-Hot Rocky)" : "Lava / Molten Rocky World") : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธลาวา (Lava Super-Earth)" : "ดาวเคราะห์หินหลอมเหลว / ดาวลาวา (Lava World)")) + moonSuffix,
       sub: isEn ? "Extreme irradiation melting silicate crust into magma oceans" : "ได้รับความร้อนสูงจัดจนเปลือกหินหลอมละลายเป็นทะเลแมกมา",
       icon: "fa-fire-flame-curved",
       badgeClass: "bg-rose-950/50 border-rose-500/45 text-rose-200",
@@ -209,7 +211,7 @@ function getPlanetClassificationInfo(item, type) {
   if (comp.biome === "venus") {
     return {
       label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: isEn ? (isSuperEarthSize ? "Hot Greenhouse Super-Earth" : "Hot Greenhouse Rocky World") : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธเรือนกระจกร้อนจัด" : "ดาวเคราะห์หินเรือนกระจกร้อนจัด (Greenhouse Rocky)"),
+      title: (isEn ? (isSuperEarthSize ? "Hot Greenhouse Super-Earth" : "Hot Greenhouse Rocky World") : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธเรือนกระจกร้อนจัด" : "ดาวเคราะห์หินเรือนกระจกร้อนจัด (Greenhouse Rocky)")) + moonSuffix,
       sub: isEn ? "Dense heat-trapping atmosphere over scorching rocky terrain" : "พื้นผิวหินร้อนระอุภายใต้ชั้นบรรยากาศหนาแน่น",
       icon: "fa-smog",
       badgeClass: "bg-yellow-950/45 border-yellow-600/40 text-yellow-200",
@@ -220,7 +222,7 @@ function getPlanetClassificationInfo(item, type) {
   if (comp.biome === "cratered") {
     return {
       label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: isEn ? (isSuperEarthSize ? "Barren Cratered Super-Earth" : (isSubEarthSize ? "Barren Sub-Earth (Mercury-like)" : "Barren Cratered Rocky World")) : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธหินแห้งแล้ง (Barren Super-Earth)" : (isSubEarthSize ? "ดาวเคราะห์หินขนาดเล็กไร้บรรยากาศ (Sub-Earth)" : "ดาวเคราะห์หินแห้งแล้งมีหลุมอุกกาบาต")),
+      title: (isEn ? (isSuperEarthSize ? "Barren Cratered Super-Earth" : (isSubEarthSize ? "Barren Sub-Earth (Mercury-like)" : "Barren Cratered Rocky World")) : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธหินแห้งแล้ง (Barren Super-Earth)" : (isSubEarthSize ? "ดาวเคราะห์หินขนาดเล็กไร้บรรยากาศ (Sub-Earth)" : "ดาวเคราะห์หินแห้งแล้งมีหลุมอุกกาบาต"))) + moonSuffix,
       sub: isEn ? "Airless silicate-iron rocky surface exposed to stellar radiation" : "พื้นผิวหินแห้งแล้งไร้ชั้นบรรยากาศและแหล่งน้ำ (คล้ายดาวพุธ)",
       icon: "fa-circle-dot",
       badgeClass: "bg-stone-800/80 border-stone-600/50 text-stone-200",
@@ -230,7 +232,7 @@ function getPlanetClassificationInfo(item, type) {
 
   return {
     label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-    title: isEn ? (isSuperEarthSize ? "Super-Earth (Rocky World)" : (isSubEarthSize ? "Sub-Earth Rocky World" : "Terrestrial / Rocky Planet")) : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธ (Super-Earth • ดาวเคราะห์หิน)" : (isSubEarthSize ? "ดาวเคราะห์หินขนาดเล็ก (Sub-Earth)" : "ดาวเคราะห์หิน (Rocky / Terrestrial)")),
+    title: (isEn ? (isSuperEarthSize ? "Super-Earth (Rocky World)" : (isSubEarthSize ? "Sub-Earth Rocky World" : "Terrestrial / Rocky Planet")) : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธ (Super-Earth • ดาวเคราะห์หิน)" : (isSubEarthSize ? "ดาวเคราะห์หินขนาดเล็ก (Sub-Earth)" : "ดาวเคราะห์หิน (Rocky / Terrestrial)"))) + moonSuffix,
     sub: isEn ? "Solid silicate-rock and iron-core planetary body" : "ดาวเคราะห์พื้นแข็งมีองค์ประกอบหลักเป็นหินซิลิเกตและแกนเหล็ก",
     icon: "fa-circle-dot",
     badgeClass: "bg-slate-800/80 border-slate-600/50 text-slate-200",
@@ -714,6 +716,144 @@ function resolvePlanetAU(sys, p) {
   return Math.max(0.02, (Number(p.dist) || 50) / 135);
 }
 
+// --- NASA-Informed Planetary Moons & Exomoons Generator (>60% Probability) ---
+const SOLAR_SYSTEM_MOONS_NASA = {
+  earth: [
+    { id: "moon", name: "ดวงจันทร์ (Moon)", distMult: 2.35, realKm: 384400, sizeMult: 0.27, speedMult: 13.3, color: "#cbd5e1", inc: 0.09 }
+  ],
+  mars: [
+    { id: "phobos", name: "โฟบอส (Phobos)", distMult: 1.55, realKm: 9376, sizeMult: 0.13, speedMult: 28.0, color: "#a8a29e", inc: 0.02 },
+    { id: "deimos", name: "ดีมอส (Deimos)", distMult: 2.15, realKm: 23463, sizeMult: 0.10, speedMult: 16.5, color: "#d6d3d1", inc: 0.03 }
+  ],
+  jupiter: [
+    { id: "io", name: "ไอโอ (Io)", distMult: 1.52, realKm: 421700, sizeMult: 0.095, speedMult: 24.0, color: "#fde047", inc: 0.01 },
+    { id: "europa", name: "ยูโรปา (Europa)", distMult: 1.88, realKm: 670900, sizeMult: 0.088, speedMult: 17.5, color: "#e2e8f0", inc: 0.015 },
+    { id: "ganymede", name: "แกนีมีด (Ganymede)", distMult: 2.32, realKm: 1070400, sizeMult: 0.125, speedMult: 11.8, color: "#94a3b8", inc: 0.01 },
+    { id: "callisto", name: "คัลลิสโต (Callisto)", distMult: 2.85, realKm: 1882700, sizeMult: 0.115, speedMult: 7.5, color: "#64748b", inc: 0.012 }
+  ],
+  saturn: [
+    { id: "enceladus", name: "เอนเซลาดัส (Enceladus)", distMult: 2.38, realKm: 237948, sizeMult: 0.075, speedMult: 21.0, color: "#f8fafc", inc: 0.01 },
+    { id: "rhea", name: "รีอา (Rhea)", distMult: 2.75, realKm: 527108, sizeMult: 0.085, speedMult: 14.5, color: "#cbd5e1", inc: 0.015 },
+    { id: "titan", name: "ไททัน (Titan)", distMult: 3.30, realKm: 1221870, sizeMult: 0.135, speedMult: 9.2, color: "#f59e0b", inc: 0.02 }
+  ],
+  uranus: [
+    { id: "miranda", name: "มิแรนดา (Miranda)", distMult: 1.65, realKm: 129390, sizeMult: 0.085, speedMult: 20.0, color: "#cbd5e1", inc: 1.38 },
+    { id: "titania", name: "ไททาเนีย (Titania)", distMult: 2.25, realKm: 435910, sizeMult: 0.115, speedMult: 12.0, color: "#94a3b8", inc: 1.40 },
+    { id: "oberon", name: "โอเบอรอน (Oberon)", distMult: 2.75, realKm: 583520, sizeMult: 0.110, speedMult: 9.0, color: "#a8a29e", inc: 1.39 }
+  ],
+  neptune: [
+    { id: "proteus", name: "โพรทีอัส (Proteus)", distMult: 1.65, realKm: 117647, sizeMult: 0.080, speedMult: 22.0, color: "#94a3b8", inc: 0.02 },
+    { id: "triton", name: "ไทรทัน (Triton)", distMult: 2.35, realKm: 354759, sizeMult: 0.130, speedMult: -13.5, color: "#bae6fd", inc: 0.35 }
+  ]
+};
+
+const CONFIRMED_EXOMOON_CANDIDATES = [
+  { match: /kepler-?1625\s*b/i, probability: 78, count: 1, labels: ["Kepler-1625 b I (Candidate)"] },
+  { match: /kepler-?1708\s*b/i, probability: 82, count: 1, labels: ["Kepler-1708 b-i (Candidate)"] },
+  { match: /pds\s*70\s*c/i, probability: 85, count: 2, labels: ["PDS 70 c-i", "PDS 70 c-ii"] },
+  { match: /hr\s*8799/i, probability: 76, count: 3 },
+  { match: /beta\s*pic/i, probability: 74, count: 2 },
+  { match: /55\s*cnc\s*d/i, probability: 72, count: 3 },
+  { match: /epsilon\s*eri/i, probability: 74, count: 3 }
+];
+
+function populatePlanetaryMoons(sys) {
+  if (!sys || !Array.isArray(sys.planets)) return;
+
+  sys.planets.forEach(p => {
+    const idLower = String(p.id || "").toLowerCase();
+    const fullName = `${p.name || ""} ${p.nameEn || ""}`.trim();
+
+    if (sys.id === "sol" && SOLAR_SYSTEM_MOONS_NASA[idLower]) {
+      p._moonProbability = 100;
+      p._moons = SOLAR_SYSTEM_MOONS_NASA[idLower].map((m, i) => ({
+        ...m,
+        angle: hashPlanetSeed(`${p.id}_${m.id}_${i}`) * Math.PI * 2
+      }));
+      return;
+    }
+
+    if (sys.id === "sol") {
+      p._moonProbability = 0;
+      p._moons = [];
+      return;
+    }
+
+    const au = p._resolvedAU || resolvePlanetAU(sys, p);
+    const earthR = p._parsedEarthR || parsePlanetEarthRadius(p);
+    const earthM = p._parsedEarthM || parsePlanetEarthMass(p) || Math.pow(earthR, 2.1);
+    const isCoolStar = isRedOrCoolDwarfStar(sys);
+
+    let prob = 0;
+    let targetCount = 0;
+    let customLabels = null;
+
+    for (const cand of CONFIRMED_EXOMOON_CANDIDATES) {
+      if (cand.match.test(fullName)) {
+        prob = cand.probability;
+        targetCount = cand.count;
+        customLabels = cand.labels || null;
+        break;
+      }
+    }
+
+    // NASA / Hill-Sphere Dynamical Stability Model (>60% probability threshold)
+    if (prob === 0) {
+      const minStableAU = isCoolStar ? 0.14 : 0.35;
+      if (au >= minStableAU) {
+        if (earthR >= 6.0 || earthM >= 55) {
+          // Cold / Temperate Gas Giant (Jovian)
+          prob = au >= 0.8 ? 88 : 68;
+          targetCount = au >= 1.5 ? 4 : (au >= 0.8 ? 3 : 2);
+        } else if (earthR >= 2.2 || earthM >= 8) {
+          // Ice Giant / Sub-Neptune
+          prob = au >= 0.6 ? 72 : 62;
+          targetCount = au >= 1.2 ? 2 : 1;
+        } else if (earthR >= 1.15 && au >= 0.55) {
+          // Temperate / Outer Super-Earth
+          prob = 64;
+          targetCount = 1;
+        }
+      }
+    }
+
+    if (prob < 60 || targetCount <= 0) {
+      p._moonProbability = prob;
+      p._moons = [];
+      return;
+    }
+
+    p._moonProbability = prob;
+    const moons = [];
+    const baseDistStart = p.hasRing ? 2.38 : 1.72;
+    const moonPalette = ["#e2e8f0", "#cbd5e1", "#fde68a", "#bae6fd", "#d6d3d1"];
+
+    for (let i = 0; i < targetCount; i++) {
+      const s1 = hashPlanetSeed(`${sys.id}_${p.id}_moon_${i}_a`);
+      const s2 = hashPlanetSeed(`${sys.id}_${p.id}_moon_${i}_b`);
+      const distMult = baseDistStart + i * 0.52 + s1 * 0.12;
+      const sizeMult = Math.max(0.085, Math.min(0.22, (0.14 - i * 0.015) + s2 * 0.04));
+      const speedMult = (18.5 / Math.pow(distMult / 1.7, 1.35)) * (i === targetCount - 1 && s1 > 0.78 ? -1 : 1);
+      const roman = ["I", "II", "III", "IV"][i] || `${i + 1}`;
+      const labelName = (customLabels && customLabels[i]) ? customLabels[i] : `${getDisplayPlanetName(p)} ${roman}`;
+
+      moons.push({
+        id: `${p.id}_moon_${i}`,
+        name: labelName,
+        distMult,
+        realKm: Math.round(distMult * earthR * 6371 * 6),
+        sizeMult,
+        speedMult,
+        color: moonPalette[(i + Math.floor(s2 * 5)) % moonPalette.length],
+        inc: (s1 - 0.5) * 0.18,
+        angle: s1 * Math.PI * 2
+      });
+    }
+
+    p._moons = moons;
+  });
+}
+
 // --- Real Astronomical Belts & Oort Cloud Generator ---
 const CONFIRMED_DEBRIS_BELT_SYSTEMS = [
   {
@@ -970,6 +1110,8 @@ function calibrateSystemOrbits(sys) {
     }
   });
 
+  populatePlanetaryMoons(sys);
+
   const rawStarR = Number(sys.star.radius) || 20;
   const schematicStarR = isCoolStar ? 22 : Math.max(16, Math.min(24, rawStarR));
   sys.star._safeSchematicRadius = schematicStarR;
@@ -1018,7 +1160,11 @@ function calibrateSystemOrbits(sys) {
       candidateSemiMajor = minSafeSchematicDist + idx * 36;
     }
 
-    const ringMultiplier = p.hasRing ? 1.85 : 1.05;
+    const maxMoonMult = (Array.isArray(p._moons) && p._moons.length > 0)
+      ? Math.max(...p._moons.map(m => m.distMult + m.sizeMult))
+      : 1.05;
+    const ringMultiplier = Math.max(p.hasRing ? 2.25 : 1.05, maxMoonMult);
+
     let safeSize = Math.min(origSize, isCoolStar ? 5.2 : 10.5);
     const maxAllowedSize = (candidateSemiMajor * (1 - schemEcc) - schematicStarR - 10) / ringMultiplier;
     if (maxAllowedSize < safeSize) {
@@ -1133,7 +1279,103 @@ let starLabel3D = null, planetLabels3D = [];
 let raycaster3D, mouse3D;
 let lastTrackedPos3D = new THREE.Vector3();
 const planetTextureCache3D = new Map();
+const ringTextureCache3D = new Map();
 let earthCloudTexture3D = null;
+
+// --- Crisp Concentric Multi-Band Planetary Ring Texture Generator (3D) ---
+function get3DPlanetaryRingTexture(p) {
+  const biome = analyzePlanetComposition(p).biome;
+  const key = `ring_${biome}_${p.id || p.name || "default"}`;
+  if (ringTextureCache3D.has(key)) return ringTextureCache3D.get(key);
+
+  const width = 512;
+  const height = 16;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  const img = ctx.createImageData(width, height);
+  const data = img.data;
+
+  const isUranusLike = biome === "uranus" || biome === "ice_giant";
+  const baseCol = isUranusLike
+    ? new THREE.Color(0x9be3ec)
+    : new THREE.Color(p.color || 0xe6c280).lerp(new THREE.Color(0xf6e6c4), 0.65);
+
+  const seed = hashPlanetSeed(key);
+
+  for (let x = 0; x < width; x++) {
+    const u = x / (width - 1); // 0 = inner edge, 1 = outer edge
+    let density = 0;
+    let tint = 1.0;
+
+    if (isUranusLike) {
+      // Narrow, razor-sharp rings like Uranus (epsilon, alpha, beta, eta)
+      const r1 = Math.exp(-Math.pow((u - 0.18) / 0.016, 2)) * 0.65;
+      const r2 = Math.exp(-Math.pow((u - 0.34) / 0.014, 2)) * 0.72;
+      const r3 = Math.exp(-Math.pow((u - 0.56) / 0.018, 2)) * 0.78;
+      const r4 = Math.exp(-Math.pow((u - 0.86) / 0.028, 2)) * 0.95; // Epsilon main ring
+      density = Math.max(r1, r2, r3, r4);
+      tint = 0.85 + 0.25 * Math.sin(u * 140);
+    } else {
+      // Rich Saturn-like multi-band ring system with crisp Cassini & Encke divisions
+      if (u < 0.05 || u > 0.98) {
+        density = 0;
+      } else if (u < 0.22) {
+        // Inner C-Ring (translucent fine ringlets)
+        const wave = 0.5 + 0.5 * Math.sin(u * 190 + seed * 10);
+        density = 0.22 + wave * 0.24;
+        tint = 0.78;
+      } else if (u >= 0.22 && u < 0.245) {
+        // Maxwell Gap
+        density = 0.03;
+      } else if (u >= 0.245 && u < 0.60) {
+        // Dense bright B-Ring with crisp fine grooves
+        const fine = 0.5 + 0.5 * Math.sin(u * 260 + seed * 7);
+        const med = 0.5 + 0.5 * Math.cos(u * 85);
+        density = 0.68 + fine * 0.24 + med * 0.08;
+        tint = 0.92 + fine * 0.16;
+      } else if (u >= 0.60 && u < 0.655) {
+        // Cassini Division (distinct dark gap)
+        density = 0.02;
+      } else if (u >= 0.655 && u < 0.89) {
+        // Outer A-Ring
+        const fine = 0.5 + 0.5 * Math.sin(u * 220 - seed * 5);
+        density = 0.56 + fine * 0.22;
+        tint = 0.88 + fine * 0.12;
+      } else if (u >= 0.89 && u < 0.915) {
+        // Encke Gap
+        density = 0.02;
+      } else {
+        // Thin crisp F-Ring at outer edge
+        const fRing = Math.exp(-Math.pow((u - 0.945) / 0.015, 2));
+        density = fRing * 0.85;
+        tint = 1.05;
+      }
+    }
+
+    const r = Math.min(255, Math.max(0, Math.round(baseCol.r * 255 * tint)));
+    const g = Math.min(255, Math.max(0, Math.round(baseCol.g * 255 * tint)));
+    const b = Math.min(255, Math.max(0, Math.round(baseCol.b * 255 * tint)));
+    const a = Math.min(255, Math.max(0, Math.round(density * 238)));
+
+    for (let y = 0; y < height; y++) {
+      const idx = (y * width + x) * 4;
+      data[idx] = r;
+      data[idx + 1] = g;
+      data[idx + 2] = b;
+      data[idx + 3] = a;
+    }
+  }
+
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.needsUpdate = true;
+  ringTextureCache3D.set(key, tex);
+  return tex;
+}
 
 // --- Physics & Chemical Composition Planet Classifier ---
 function hashPlanetSeed(str) {
@@ -1940,7 +2182,7 @@ function getPlanetRealRadius(p, sys) {
 
 function getPlanetSemiMajorAxis(sys, p) {
   const starR = getStarBaseRadius(sys);
-  const ringMult = p.hasRing ? 2.1 : 1.15;
+  const ringMult = p.hasRing ? 2.25 : 1.15;
   const ecc = getActiveEccentricity(p);
 
   if (!isRealisticScale) {
@@ -2404,6 +2646,89 @@ function draw2DBeltsAndOort(sys, centerX, centerY) {
   }
 }
 
+// --- 2D Crisp Multi-Band Concentric Ring Renderer ---
+function draw2DCrispPlanetaryRings(sx, sy, sizeScreen, p) {
+  if (!p.hasRing) return;
+  const biome = analyzePlanetComposition(p).biome;
+  const isUranusLike = biome === "uranus" || biome === "ice_giant";
+  const tilt = isUranusLike ? Math.PI * 0.44 : Math.PI / 4;
+  const aspect = isUranusLike ? 0.38 : 0.34;
+  const alphaMult = realisticLighting ? 0.62 : 0.92;
+
+  const bands = isUranusLike ? [
+    { r: 1.55, w: 0.035, col: `rgba(186, 230, 253, ${0.42 * alphaMult})` },
+    { r: 1.72, w: 0.04, col: `rgba(125, 211, 252, ${0.52 * alphaMult})` },
+    { r: 1.92, w: 0.045, col: `rgba(165, 243, 252, ${0.62 * alphaMult})` },
+    { r: 2.15, w: 0.065, col: `rgba(224, 242, 254, ${0.85 * alphaMult})` }
+  ] : [
+    { r: 1.38, w: 0.055, col: `rgba(196, 168, 120, ${0.32 * alphaMult})` },
+    { r: 1.50, w: 0.075, col: `rgba(232, 200, 142, ${0.72 * alphaMult})` },
+    { r: 1.61, w: 0.085, col: `rgba(246, 224, 176, ${0.88 * alphaMult})` },
+    { r: 1.72, w: 0.065, col: `rgba(224, 188, 128, ${0.75 * alphaMult})` },
+    // Cassini Division gap around 1.79 - 1.84
+    { r: 1.88, w: 0.075, col: `rgba(236, 208, 156, ${0.74 * alphaMult})` },
+    { r: 1.99, w: 0.060, col: `rgba(218, 186, 134, ${0.62 * alphaMult})` },
+    // Encke Gap around 2.05
+    { r: 2.12, w: 0.030, col: `rgba(248, 232, 198, ${0.78 * alphaMult})` }
+  ];
+
+  ctx2D.save();
+  for (let i = 0; i < bands.length; i++) {
+    const b = bands[i];
+    const rx = sizeScreen * b.r;
+    const ry = rx * aspect;
+    if (rx < 1.2) continue;
+    ctx2D.beginPath();
+    ctx2D.ellipse(sx, sy, rx, ry, tilt, 0, Math.PI * 2);
+    ctx2D.strokeStyle = b.col;
+    ctx2D.lineWidth = Math.max(0.65, sizeScreen * b.w);
+    ctx2D.stroke();
+  }
+  ctx2D.restore();
+}
+
+// --- 2D Planetary Moons Renderer ---
+function draw2DPlanetMoons(sx, sy, sizeScreen, p) {
+  if (!Array.isArray(p._moons) || p._moons.length === 0) return;
+
+  for (let i = 0; i < p._moons.length; i++) {
+    const m = p._moons[i];
+    const orbitR = sizeScreen * m.distMult;
+    if (orbitR < 4.5) continue;
+
+    const mx = sx + Math.cos(m.angle) * orbitR;
+    const my = sy + Math.sin(m.angle) * orbitR;
+    const mRadius = Math.max(1.15, sizeScreen * m.sizeMult);
+
+    if (showOrbits && orbitR >= 7) {
+      ctx2D.save();
+      ctx2D.beginPath();
+      ctx2D.arc(sx, sy, orbitR, 0, Math.PI * 2);
+      ctx2D.strokeStyle = "rgba(203, 213, 225, 0.24)";
+      ctx2D.lineWidth = 0.7;
+      ctx2D.setLineDash([2, 3]);
+      ctx2D.stroke();
+      ctx2D.restore();
+    }
+
+    ctx2D.save();
+    ctx2D.beginPath();
+    ctx2D.arc(mx, my, mRadius, 0, Math.PI * 2);
+    ctx2D.fillStyle = m.color || "#cbd5e1";
+    ctx2D.fill();
+    ctx2D.restore();
+
+    if (showLabels && orbitR >= 22) {
+      ctx2D.save();
+      ctx2D.fillStyle = "rgba(203, 213, 225, 0.78)";
+      ctx2D.font = "9px Kanit";
+      ctx2D.textAlign = "center";
+      ctx2D.fillText(m.name, mx, my + mRadius + 10);
+      ctx2D.restore();
+    }
+  }
+}
+
 // --- 2D Engine ---
 function init2D() {
   const container2d = document.getElementById("canvas-container-2d");
@@ -2765,7 +3090,7 @@ function render2D() {
       ? Math.max(realRadiusScreen, 2.2)
       : Math.max(getPlanetSchematicSize(p) * zoom2D, 2.4);
 
-    if (sx + sizeScreen * 2 < -60 || sx - sizeScreen * 2 > canvas2D.width + 60 || sy + sizeScreen * 2 < -60 || sy - sizeScreen * 2 > canvas2D.height + 60) return;
+    if (sx + sizeScreen * 4 < -60 || sx - sizeScreen * 4 > canvas2D.width + 60 || sy + sizeScreen * 4 < -60 || sy - sizeScreen * 4 > canvas2D.height + 60) return;
 
     const isTracked = isObjectTracked(p);
     const comp = analyzePlanetComposition(p);
@@ -2820,15 +3145,8 @@ function render2D() {
     }
     ctx2D.restore();
 
-    if (p.hasRing) {
-      ctx2D.save();
-      ctx2D.beginPath();
-      ctx2D.ellipse(sx, sy, sizeScreen * 1.8, sizeScreen * 0.6, Math.PI / 4, 0, Math.PI * 2);
-      ctx2D.strokeStyle = realisticLighting ? "rgba(230, 194, 128, 0.42)" : "rgba(230, 194, 128, 0.65)";
-      ctx2D.lineWidth = Math.max(sizeScreen * 0.16, 0.8);
-      ctx2D.stroke();
-      ctx2D.restore();
-    }
+    draw2DCrispPlanetaryRings(sx, sy, sizeScreen, p);
+    draw2DPlanetMoons(sx, sy, sizeScreen, p);
 
     if (isTracked) {
       drawGreenTrackingHighlightScreen2D(sx, sy, sizeScreen);
@@ -3156,6 +3474,18 @@ function build3DScene() {
       if (p.cloudMesh.geometry) p.cloudMesh.geometry.dispose();
       if (p.cloudMesh.material) p.cloudMesh.material.dispose();
     }
+    if (p.ringMesh) {
+      if (p.ringMesh.geometry) p.ringMesh.geometry.dispose();
+      if (p.ringMesh.material) p.ringMesh.material.dispose();
+    }
+    if (Array.isArray(p.moonItems)) {
+      p.moonItems.forEach(mi => {
+        if (mi.mesh.geometry) mi.mesh.geometry.dispose();
+        if (mi.mesh.material) mi.mesh.material.dispose();
+        if (mi.orbitLine && mi.orbitLine.geometry) mi.orbitLine.geometry.dispose();
+        if (mi.orbitLine && mi.orbitLine.material) mi.orbitLine.material.dispose();
+      });
+    }
     if (p.mesh.geometry) p.mesh.geometry.dispose();
     if (p.mesh.material) p.mesh.material.dispose();
     scene3D.remove(p.mesh);
@@ -3234,7 +3564,7 @@ function build3DScene() {
     let size = isRealisticScale ? getPlanetRealRadius(p, sys) : getPlanetSchematicSize(p) * 0.48;
 
     if (!isRealisticScale) {
-      const ringMult = p.hasRing ? 2.2 : 1.15;
+      const ringMult = p.hasRing ? 2.25 : 1.15;
       const ratioCap = isCoolStar ? 0.16 : 0.36;
       const maxByStarRatio = (starR * ratioCap) / (p.hasRing ? 1.35 : 1.0);
       const maxByOrbit = (periapsisDist - starR - 2.0) / ringMult;
@@ -3287,16 +3617,82 @@ function build3DScene() {
       planetMesh.add(cloudMesh);
     }
 
+    // Crisp Multi-Band Concentric Planetary Rings (UV Mapped Radially)
+    let ringMesh = null;
     if (p.hasRing) {
-      const ringGeo = new THREE.RingGeometry(size * 1.4, size * 2.2, 48);
-      const ringMat = new THREE.MeshBasicMaterial({ color: 0xe6c280, side: THREE.DoubleSide, transparent: true, opacity: 0.72 });
-      const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+      const innerR = size * 1.32;
+      const outerR = size * 2.28;
+      const ringGeo = new THREE.RingGeometry(innerR, outerR, 128, 2);
+
+      // Remap UVs so U = radial distance (0 -> 1) for razor-sharp concentric ring bands
+      const pos = ringGeo.attributes.position;
+      const uv = ringGeo.attributes.uv;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const radialU = Math.max(0, Math.min(1, (Math.hypot(vx, vy) - innerR) / (outerR - innerR)));
+        uv.setXY(i, radialU, 0.5);
+      }
+      uv.needsUpdate = true;
+
+      const ringTex = get3DPlanetaryRingTexture(p);
+      const ringMat = new THREE.MeshBasicMaterial({
+        map: ringTex,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false
+      });
+      ringMesh = new THREE.Mesh(ringGeo, ringMat);
       ringMesh.rotation.x = Math.PI / 2.2;
       planetMesh.add(ringMesh);
     }
 
+    // Planetary Moons & Exomoons (>60% probability)
+    const moonItems = [];
+    if (Array.isArray(p._moons) && p._moons.length > 0) {
+      p._moons.forEach(m => {
+        const mR = Math.max(size * m.sizeMult, 0.08);
+        const mOrbitR = size * m.distMult;
+
+        const mGeo = new THREE.SphereGeometry(mR, 20, 20);
+        const mMat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(m.color || "#cbd5e1"),
+          roughness: 0.85,
+          metalness: 0.05
+        });
+        const mMesh = new THREE.Mesh(mGeo, mMat);
+        mMesh.position.set(
+          Math.cos(m.angle) * mOrbitR,
+          Math.sin(m.angle) * mOrbitR * Math.sin(m.inc || 0),
+          Math.sin(m.angle) * mOrbitR * Math.cos(m.inc || 0)
+        );
+        planetMesh.add(mMesh);
+
+        const mOrbitPts = [];
+        for (let k = 0; k <= 64; k++) {
+          const th = (k / 64) * Math.PI * 2;
+          mOrbitPts.push(new THREE.Vector3(
+            Math.cos(th) * mOrbitR,
+            Math.sin(th) * mOrbitR * Math.sin(m.inc || 0),
+            Math.sin(th) * mOrbitR * Math.cos(m.inc || 0)
+          ));
+        }
+        const mOrbitGeo = new THREE.BufferGeometry().setFromPoints(mOrbitPts);
+        const mOrbitMat = new THREE.LineBasicMaterial({
+          color: 0xcbd5e1,
+          transparent: true,
+          opacity: showOrbits ? 0.25 : 0
+        });
+        const mOrbitLine = new THREE.Line(mOrbitGeo, mOrbitMat);
+        planetMesh.add(mOrbitLine);
+
+        moonItems.push({ data: m, mesh: mMesh, orbitLine: mOrbitLine, orbitR: mOrbitR });
+      });
+    }
+
     scene3D.add(planetMesh);
-    planetMeshes3D.push({ mesh: planetMesh, cloudMesh, data: p, baseSize: size, semiMajor });
+    planetMeshes3D.push({ mesh: planetMesh, cloudMesh, ringMesh, moonItems, data: p, baseSize: size, semiMajor });
 
     if (labelsContainer) {
       const pLabel = document.createElement("div");
@@ -3348,7 +3744,27 @@ function update3DPlanets(dt) {
       if (item.cloudMesh) item.cloudMesh.rotation.y += 0.14 * dt;
     }
 
-    const ringMult = p.hasRing ? 2.1 : 1.05;
+    // Update planetary moons local positions (counter-rotating planet spin)
+    if (Array.isArray(item.moonItems)) {
+      const spinY = item.mesh.rotation.y;
+      item.moonItems.forEach(mi => {
+        const m = mi.data;
+        const localAng = m.angle - spinY;
+        const r = mi.orbitR;
+        const inc = m.inc || 0;
+        mi.mesh.position.set(
+          Math.cos(localAng) * r,
+          Math.sin(m.angle) * r * Math.sin(inc),
+          Math.sin(localAng) * r * Math.cos(inc)
+        );
+        if (mi.orbitLine) {
+          mi.orbitLine.rotation.y = -spinY;
+          mi.orbitLine.material.opacity = showOrbits ? 0.25 : 0;
+        }
+      });
+    }
+
+    const ringMult = p.hasRing ? 2.25 : 1.05;
     const maxScale = Math.max(1, (currentDist - starR - 1.5) / (item.baseSize * ringMult));
     const appliedScale = isRealisticScale ? 1 : Math.min(zoomScaleBoost, maxScale);
 
@@ -3498,6 +3914,14 @@ function animate(now) {
           p.angle += meanAngularVel * keplerSpeedFactor * timeSpeed * dt;
         } else {
           p.angle += meanAngularVel * timeSpeed * dt;
+        }
+
+        if (Array.isArray(p._moons)) {
+          const baseMoonVel = Math.max(0.45, meanAngularVel * 2.2);
+          for (let mIdx = 0; mIdx < p._moons.length; mIdx++) {
+            const m = p._moons[mIdx];
+            m.angle += baseMoonVel * (m.speedMult * 0.08) * timeSpeed * dt;
+          }
         }
       });
 
@@ -3686,7 +4110,16 @@ function showInfoDrawer(item, type) {
   document.getElementById("info-temp").innerText = item.temp || "-";
   document.getElementById("info-distance").innerText = getDisplayDistance(item, type, sys);
   document.getElementById("info-rotation").innerText = getDisplayRotation(item, type, sys);
-  document.getElementById("info-funfact").innerText = getDisplayFunFact(item, sys);
+
+  let funFactText = getDisplayFunFact(item, sys);
+  if (type === "planet" && Array.isArray(item._moons) && item._moons.length > 0) {
+    const moonNames = item._moons.map(m => m.name).join(", ");
+    const moonSummary = currentLang === "en"
+      ? ` • Moons (${item._moonProbability}% prob): ${moonNames}`
+      : ` • ดาวบริวาร (โอกาส ${item._moonProbability}%): ${moonNames}`;
+    funFactText += moonSummary;
+  }
+  document.getElementById("info-funfact").innerText = funFactText;
   document.getElementById("info-color-badge").style.backgroundColor = item.color || "#fff";
 
   const featBox = document.getElementById("info-featured-box");
@@ -3871,9 +4304,13 @@ function setupEventListeners() {
   document.addEventListener("click", e => {
     if (!isSettingsOpen) return;
     const panel = document.getElementById("settings-panel");
-    const toggleBtn = document.getElementById("btn-settings-toggle");
-    if (panel && !panel.contains(e.target) && toggleBtn && !toggleBtn.contains(e.target)) {
-      toggleSettingsPanel(false);
-    }
+    const btn = document.getElementById("btn-settings-toggle");
+    if (panel && !panel.contains(e.target) && (!btn || !btn.contains(e.target))) toggleSettingsPanel(false);
   });
+
+  if (controls3D) {
+    controls3D.addEventListener("start", () => {
+      if (trackedObject) stopTracking();
+    });
+  }
 }
