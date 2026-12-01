@@ -17,11 +17,20 @@ html, body {
   color: #e2e8f0;
   overflow: hidden;
   overscroll-behavior: none;
-  touch-action: none;
+  touch-action: manipulation;
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
+}
+
+button, a, input[type="range"], [role="button"] {
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+input[type="range"] {
+  touch-action: pan-x;
 }
 
 ::-webkit-scrollbar {
@@ -37,7 +46,7 @@ html, body {
 }
 
 .glass-panel {
-  background: rgba(10, 15, 30, 0.78);
+  background: rgba(10, 15, 30, 0.84);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(59, 130, 246, 0.2);
@@ -61,12 +70,11 @@ html, body {
 }
 
 #canvas-container-2d, #canvas-container-3d, #solar2dCanvas {
-  position: absolute;
-  top: 0;
-  left: 0;
+  position: fixed;
+  inset: 0;
   width: 100%;
   height: 100%;
-  z-index: 1;
+  z-index: 0;
   touch-action: none;
 }
 
