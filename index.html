@@ -14,7 +14,7 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 
   <!-- Stylesheet แยกไฟล์ -->
-  <link rel="stylesheet" href="style.css?v=2026_3">
+  <link rel="stylesheet" href="style.css?v=2026_4">
 
   <style>
     /* แต่งปุ่มเลือกสีทั้งหมดในหน้าต่างสร้างระบบดาวให้เป็นวงกลมสวยๆ */
@@ -173,11 +173,11 @@
         </button>
 
         <div class="flex items-center gap-1.5">
-          <button id="btn-orbit-toggle" type="button" onclick="toggleOrbits()" class="p-1.5 md:p-2 text-xs rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 transition-all border border-blue-500/30">
+          <button id="btn-orbit-toggle" type="button" class="p-1.5 md:p-2 text-xs rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 transition-all border border-blue-500/30">
             <i class="fa-solid fa-circle-notch"></i>
           </button>
 
-          <button id="btn-label-toggle" type="button" onclick="toggleLabels()" class="p-1.5 md:p-2 text-xs rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 transition-all border border-blue-500/30">
+          <button id="btn-label-toggle" type="button" class="p-1.5 md:p-2 text-xs rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 transition-all border border-blue-500/30">
             <i class="fa-solid fa-tag"></i>
           </button>
 
@@ -498,14 +498,14 @@
   </div>
 
   <!-- โหลดไฟล์ฐานข้อมูลและสคริปต์แยกส่วน -->
-  <script src="data_catalog.js?v=2026_3"></script>
-  <script src="nasa_data.js?v=2026_3"></script>
-  <script src="orbits_data.js?v=2026_3"></script>
-  <script src="filter_system.js?v=2026_3"></script>
-  <script src="ruler_system.js?v=2026_3"></script>
-  <script src="engine.js?v=2026_3"></script>
+  <script src="data_catalog.js?v=2026_4"></script>
+  <script src="nasa_data.js?v=2026_4"></script>
+  <script src="orbits_data.js?v=2026_4"></script>
+  <script src="filter_system.js?v=2026_4"></script>
+  <script src="ruler_system.js?v=2026_4"></script>
+  <script src="engine.js?v=2026_4"></script>
 
-  <!-- ระบบจัดการปุ่ม Settings, แถบปรับเวลา และ Modal สำหรับ iPad / Touch Screen -->
+  <!-- ระบบจัดการปุ่มทั้งหมดสำหรับ iPad / Touch Screen -->
   <script>
     window.addEventListener("load", () => {
       // 1. ปลดล็อกปุ่ม Settings (ฟันเฟือง) และปุ่มปิดหน้าต่างตั้งค่า
@@ -542,7 +542,32 @@
         });
       }
 
-      // 2. ปลดล็อกแถบปรับเวลา (Play/Pause, Slider, ปุ่ม 1x-10x) บน iPad
+      // 2. ปลดล็อกปุ่มเส้นวงโคจร และปุ่มป้ายชื่อดาว (แก้กดเบิ้ล 2 รอบ)
+      const orbitBtn = document.getElementById("btn-orbit-toggle");
+      if (orbitBtn) {
+        const cleanOrbit = orbitBtn.cloneNode(true);
+        cleanOrbit.removeAttribute("onclick");
+        orbitBtn.replaceWith(cleanOrbit);
+        cleanOrbit.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (typeof toggleOrbits === "function") toggleOrbits();
+        });
+      }
+
+      const labelBtn = document.getElementById("btn-label-toggle");
+      if (labelBtn) {
+        const cleanLabel = labelBtn.cloneNode(true);
+        cleanLabel.removeAttribute("onclick");
+        labelBtn.replaceWith(cleanLabel);
+        cleanLabel.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (typeof toggleLabels === "function") toggleLabels();
+        });
+      }
+
+      // 3. ปลดล็อกแถบปรับเวลา (Play/Pause, Slider, ปุ่ม 1x-10x) บน iPad
       const speedBar = document.getElementById("speed-controls-bar");
       if (speedBar) {
         speedBar.style.zIndex = "60";
@@ -562,7 +587,7 @@
 
         const slider = document.getElementById("speed-slider");
         if (slider) {
-          slider.style.touchAction = "none";
+          slider.style.touchAction = "pan-x";
           slider.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
           slider.addEventListener("touchmove", (e) => {
             e.stopPropagation();
@@ -588,7 +613,7 @@
         });
       }
 
-      // 3. ระบบเปิด-ปิด Modal เพิ่มระบบดาวใหม่
+      // 4. ระบบเปิด-ปิด Modal เพิ่มระบบดาวใหม่
       const modal = document.getElementById("add-system-modal");
       const openBtn = document.getElementById("btn-add-system");
 
