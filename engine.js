@@ -83,6 +83,174 @@ function getDisplayRotation(item, type, sys) {
   return `${t("estimatedRotationPrefix")} 18–36 ${t("hoursUnit")}`;
 }
 
+function getPlanetClassificationInfo(item, type) {
+  const isEn = currentLang === "en";
+  if (type === "star") {
+    const starSpec = item.type || item.st_spectype || (isEn ? "Main Sequence Star" : "ดาวฤกษ์ในแถบลำดับหลัก");
+    return {
+      label: isEn ? "Stellar Classification" : "ชนิดของดาวฤกษ์ (Stellar Type)",
+      title: starSpec,
+      sub: isEn ? "Host star radiative & spectral class" : "ประเภทสเปกตรัมและคุณสมบัติของดาวฤกษ์ศูนย์กลาง",
+      icon: "fa-sun",
+      badgeClass: "bg-amber-950/45 border-amber-500/40 text-amber-300",
+      iconClass: "text-amber-400"
+    };
+  }
+
+  const comp = analyzePlanetComposition(item);
+  const earthR = item._parsedEarthR || parsePlanetEarthRadius(item);
+  const isSuperEarthSize = earthR >= 1.25 && earthR < 1.85;
+  const isSubEarthSize = earthR < 0.85;
+  const T = Math.round(comp.tempK || 280);
+
+  if (comp.biome === "jupiter" || comp.biome === "saturn" || comp.biome === "gas_giant") {
+    let classDetailTh = "เมฆไอน้ำ (Class II)";
+    let classDetailEn = "Water Vapor Clouds (Class II)";
+    if (T < 150) {
+      classDetailTh = "เมฆแอมโมเนีย (Class I)";
+      classDetailEn = "Ammonia Clouds (Class I)";
+    } else if (T >= 350 && T < 900) {
+      classDetailTh = "บรรยากาศไร้เมฆ/มีเทน (Class III)";
+      classDetailEn = "Cloudless / Methane (Class III)";
+    } else if (T >= 900 && T < 1400) {
+      classDetailTh = "เมฆโลหะอัลคาไล (Class IV)";
+      classDetailEn = "Alkali Metal Clouds (Class IV)";
+    } else if (T >= 1400) {
+      classDetailTh = "ดาวพฤหัสร้อน เมฆซิลิเกต/เหล็ก (Hot Jupiter • Class V)";
+      classDetailEn = "Hot Jupiter • Silicate/Iron Clouds (Class V)";
+    }
+
+    return {
+      label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
+      title: isEn ? "Gas Giant (Jovian)" : "ดาวเคราะห์แก๊สยักษ์ (Gas Giant)",
+      sub: isEn ? `H/He Envelope • ${classDetailEn}` : `องค์ประกอบหลักไฮโดรเจน-ฮีเลียม • ${classDetailTh}`,
+      icon: "fa-hurricane",
+      badgeClass: "bg-orange-950/45 border-orange-500/40 text-orange-200",
+      iconClass: "text-orange-400"
+    };
+  }
+
+  if (comp.biome === "uranus" || comp.biome === "neptune" || comp.biome === "ice_giant") {
+    const isMiniNep = earthR < 3.8;
+    return {
+      label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
+      title: isEn
+        ? (isMiniNep ? "Mini-Neptune / Sub-Neptune" : "Ice Giant (Neptunian)")
+        : (isMiniNep ? "มินิเนปจูน / ซับเนปจูน (Mini-Neptune)" : "ดาวน้ำแข็งยักษ์ (Ice Giant)"),
+      sub: isEn
+        ? "Thick volatile mantle (H₂O, CH₄, NH₃) & H/He envelope"
+        : "ชั้นบรรยากาศแก๊สหนาแน่นปนน้ำ มีเทน และแอมโมเนีย",
+      icon: "fa-wind",
+      badgeClass: "bg-cyan-950/45 border-cyan-500/40 text-cyan-200",
+      iconClass: "text-cyan-400"
+    };
+  }
+
+  if (comp.biome === "ocean_world") {
+    return {
+      label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
+      title: isEn
+        ? (isSuperEarthSize ? "Super-Earth • Ocean World" : "Ocean / Water World")
+        : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธ • ดาวมหาสมุทร (Ocean World)" : "ดาวเคราะห์มหาสมุทร (Ocean World)"),
+      sub: isEn
+        ? "Rocky core covered by a deep global liquid water ocean"
+        : "แกนหินปกคลุมด้วยมหาสมุทรน้ำเหลวลึกทั่วทั้งดวง",
+      icon: "fa-water",
+      badgeClass: "bg-blue-950/50 border-blue-500/45 text-blue-200",
+      iconClass: "text-blue-400"
+    };
+  }
+
+  if (comp.biome === "earth" || comp.biome === "temperate_rocky") {
+    const isExactEarth = comp.biome === "earth";
+    return {
+      label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
+      title: isEn
+        ? (isExactEarth ? "Terrestrial World (Earth)" : (isSuperEarthSize ? "Temperate Super-Earth (Rocky)" : "Temperate Terrestrial (Rocky)"))
+        : (isExactEarth ? "ดาวเคราะห์หินเขตอบอุ่น (โลก)" : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธเขตอบอุ่น (Super-Earth)" : "ดาวเคราะห์หินเขตอบอุ่น (Terrestrial)")),
+      sub: isEn
+        ? "Silicate-iron rocky crust with surface liquid water & continents"
+        : "เปลือกหินซิลิเกต-เหล็ก มีทวีปและน้ำเหลวบนพื้นผิว",
+      icon: "fa-earth-asia",
+      badgeClass: "bg-emerald-950/45 border-emerald-500/45 text-emerald-200",
+      iconClass: "text-emerald-400"
+    };
+  }
+
+  if (comp.biome === "arid_terran") {
+    return {
+      label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
+      title: isEn
+        ? (isSuperEarthSize ? "Arid Super-Earth (Rocky)" : "Arid Terrestrial World")
+        : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธแห้งแล้ง (Arid Super-Earth)" : "ดาวเคราะห์หินกึ่งแห้งแล้ง (Arid Rocky)"),
+      sub: isEn
+        ? "Warm silicate-iron rocky terrain with sparse surface basins"
+        : "พื้นผิวหินและทะเลทรายอุดมแร่เหล็ก มีแหล่งน้ำขนาดเล็ก",
+      icon: "fa-mountain-sun",
+      badgeClass: "bg-amber-950/45 border-amber-500/40 text-amber-200",
+      iconClass: "text-amber-400"
+    };
+  }
+
+  if (comp.biome === "tundra_world" || comp.biome === "ice_world") {
+    return {
+      label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
+      title: isEn
+        ? (isSuperEarthSize ? "Frozen Super-Earth (Ice/Rocky)" : "Frozen / Icy Terrestrial World")
+        : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธเยือกแข็ง (Frozen Super-Earth)" : "ดาวเคราะห์หินน้ำแข็งเยือกแข็ง (Ice/Rocky)"),
+      sub: isEn
+        ? "Silicate-ice crust dominated by glaciers and frozen volatiles"
+        : "พื้นผิวหินปกคลุมด้วยธารน้ำแข็งหนาแน่นจากอุณหภูมิต่ำ",
+      icon: "fa-snowflake",
+      badgeClass: "bg-sky-950/45 border-sky-500/40 text-sky-200",
+      iconClass: "text-sky-300"
+    };
+  }
+
+  if (comp.biome === "lava") {
+    return {
+      label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
+      title: isEn
+        ? (isSuperEarthSize ? "Lava Super-Earth (Ultra-Hot Rocky)" : "Lava / Molten Rocky World")
+        : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธลาวา (Lava Super-Earth)" : "ดาวเคราะห์หินหลอมเหลว / ดาวลาวา (Lava World)"),
+      sub: isEn
+        ? "Extreme irradiation melting silicate crust into magma oceans"
+        : "ได้รับความร้อนสูงจัดจนเปลือกหินหลอมละลายเป็นทะเลแมกมา",
+      icon: "fa-fire-flame-curved",
+      badgeClass: "bg-rose-950/50 border-rose-500/45 text-rose-200",
+      iconClass: "text-rose-400"
+    };
+  }
+
+  if (comp.biome === "venus") {
+    return {
+      label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
+      title: isEn
+        ? (isSuperEarthSize ? "Hot Greenhouse Super-Earth" : "Hot Greenhouse Rocky World")
+        : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธเรือนกระจกร้อนจัด" : "ดาวเคราะห์หินเรือนกระจกร้อนจัด (Greenhouse Rocky)"),
+      sub: isEn
+        ? "Dense heat-trapping atmosphere over scorching rocky terrain"
+        : "พื้นผิวหินร้อนระอุภายใต้ชั้นบรรยากาศหนาแน่น",
+      icon: "fa-smog",
+      badgeClass: "bg-yellow-950/45 border-yellow-600/40 text-yellow-200",
+      iconClass: "text-yellow-400"
+    };
+  }
+
+  return {
+    label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
+    title: isEn
+      ? (isSuperEarthSize ? "Super-Earth (Rocky World)" : (isSubEarthSize ? "Sub-Earth Rocky World" : "Terrestrial / Rocky Planet"))
+      : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธ (Super-Earth • ดาวเคราะห์หิน)" : (isSubEarthSize ? "ดาวเคราะห์หินขนาดเล็ก (Sub-Earth)" : "ดาวเคราะห์หิน (Rocky / Terrestrial)")),
+    sub: isEn
+      ? "Solid silicate-rock and iron-core planetary body"
+      : "ดาวเคราะห์พื้นแข็งมีองค์ประกอบหลักเป็นหินซิลิเกตและแกนเหล็ก",
+    icon: "fa-circle-dot",
+    badgeClass: "bg-slate-800/80 border-slate-600/50 text-slate-200",
+    iconClass: "text-slate-300"
+  };
+}
+
 function getFeaturedMeta(sys) {
   if (!sys || !sys.name || sys.id === "sol") return null;
   const cleanName = sys.name.trim();
@@ -688,10 +856,8 @@ function hashPlanetSeed(str) {
   return (h >>> 0) / 4294967295;
 }
 
-// Compute Sudarsky / NASA spectral palette for Gas Giants based on Equilibrium Temperature & Chemistry
 function getGasGiantSpectralPalette(tempK, seed) {
   const T = tempK || 220;
-  // Class I (< 150 K): Ammonia clouds (Jupiter / Saturn golden-tan-cream)
   if (T < 150) {
     return {
       primary: new THREE.Color(seed > 0.5 ? 0xd8b480 : 0xc89662),
@@ -700,7 +866,6 @@ function getGasGiantSpectralPalette(tempK, seed) {
       accent: new THREE.Color(0xb85a38)
     };
   }
-  // Class II (150 K - 350 K): Water vapor / H2O clouds in HZ (Bright silvery-white, pale azure & warm cream)
   if (T < 350) {
     return {
       primary: new THREE.Color(0xcfdce6),
@@ -709,7 +874,6 @@ function getGasGiantSpectralPalette(tempK, seed) {
       accent: new THREE.Color(0xd9cdb8)
     };
   }
-  // Class III (350 K - 900 K): Cloudless H2/He + Methane Rayleigh scattering (Deep cobalt / azure blue)
   if (T < 900) {
     return {
       primary: new THREE.Color(0x2d68b8),
@@ -718,7 +882,6 @@ function getGasGiantSpectralPalette(tempK, seed) {
       accent: new THREE.Color(0x4b82c8)
     };
   }
-  // Class IV (900 K - 1400 K): Alkali metal clouds (Na/K absorption -> dark smoky violet-charcoal & warm bronze)
   if (T < 1400) {
     return {
       primary: new THREE.Color(0x4a3f4d),
@@ -727,7 +890,6 @@ function getGasGiantSpectralPalette(tempK, seed) {
       accent: new THREE.Color(0x9e5b3c)
     };
   }
-  // Class V (> 1400 K): Silicate & molten iron clouds (Hot Jupiter -> incandescent grey-silver with glowing amber-red bands)
   return {
     primary: new THREE.Color(0x8e8682),
     secondary: new THREE.Color(0xd6cfc9),
@@ -736,11 +898,9 @@ function getGasGiantSpectralPalette(tempK, seed) {
   };
 }
 
-// Compute Ice Giant palette based on Methane (CH4) abundance & Temperature
 function getIceGiantSpectralPalette(tempK, seed) {
   const T = tempK || 120;
   if (T < 90) {
-    // Cold methane haze (Uranus pale cyan-aquamarine)
     return {
       primary: new THREE.Color(0x7ad1db),
       secondary: new THREE.Color(0xb8eef2),
@@ -749,7 +909,6 @@ function getIceGiantSpectralPalette(tempK, seed) {
     };
   }
   if (T < 260) {
-    // Temperate Mini-Neptune / Hycean atmosphere (Deep azure-teal with bright water/methane streaks)
     return {
       primary: new THREE.Color(seed > 0.45 ? 0x3b7dd8 : 0x3a9db8),
       secondary: new THREE.Color(0x8ac4f2),
@@ -757,7 +916,6 @@ function getIceGiantSpectralPalette(tempK, seed) {
       accent: new THREE.Color(0xd2ecff)
     };
   }
-  // Warm Sub-Neptune (H2O/CO/CH4 photochemical haze -> muted slate-blue / golden-grey)
   return {
     primary: new THREE.Color(0x5b7694),
     secondary: new THREE.Color(0x9eb2c4),
@@ -771,7 +929,6 @@ function analyzePlanetComposition(p) {
   const nameLower = `${p.name || ""} ${p.nameEn || ""}`.toLowerCase();
   const textAll = `${p.desc || ""} ${p.descEn || ""} ${p.funFact || ""} ${p.funFactEn || ""}`.toLowerCase();
 
-  // Exact Solar System matches
   if (idLower === "earth" || /\bearth\b|โลก/.test(nameLower)) {
     return { biome: "earth", tempK: 288, densityGcm3: 5.51, waterRatio: 0.71 };
   }
@@ -801,7 +958,6 @@ function analyzePlanetComposition(p) {
   const earthM = p._parsedEarthM || parsePlanetEarthMass(p);
   const tempK = extractNumberFromField(p.temp, false) || (p.habitable ? 265 : 320);
 
-  // Bulk density in g/cm^3 (Earth = 5.51 g/cm^3)
   let densityGcm3 = null;
   if (earthM && earthR > 0) {
     densityGcm3 = (earthM / Math.pow(earthR, 3)) * 5.51;
@@ -811,17 +967,14 @@ function analyzePlanetComposition(p) {
   const isExplicitIceGiant = /neptune-like|mini-neptune|sub-neptune|ice\s*giant|ดาวเนปจูน/.test(textAll);
   const isExplicitOcean = /ocean\s*world|water\s*world|hycean|ดาวมหาสมุทร/.test(textAll);
 
-  // 1. Gas Giant (H/He Envelope, R >= 6.0 R_Earth or low density massive planet)
   if (isExplicitGas || earthR >= 6.0 || (earthM && earthM >= 55 && earthR >= 4.2)) {
     return { biome: "gas_giant", tempK, densityGcm3: densityGcm3 || 1.1, waterRatio: 0 };
   }
 
-  // 2. Ice Giant / Mini-Neptune (Volatile H2O-CH4-NH3 + H/He envelope, 1.75 <= R < 6.0)
   if (isExplicitIceGiant || earthR >= 1.75 || (densityGcm3 !== null && densityGcm3 < 2.8 && earthR >= 1.55)) {
     return { biome: "ice_giant", tempK, densityGcm3: densityGcm3 || 1.9, waterRatio: 0.3 };
   }
 
-  // 3. Terrestrial / Super-Earth (R < 1.75 R_Earth) — Differentiate by Temperature & Bulk Density
   if (tempK >= 850) {
     return { biome: "lava", tempK, densityGcm3: densityGcm3 || 5.2, waterRatio: 0 };
   }
@@ -829,27 +982,20 @@ function analyzePlanetComposition(p) {
     return { biome: "ice_world", tempK, densityGcm3: densityGcm3 || 3.4, waterRatio: 0.8 };
   }
 
-  // Within liquid-water thermal window (190 K < T < 375 K) or Habitable Zone:
-  // Use bulk density & temperature to determine volatile/water fraction (instead of making every planet look like Earth)
   if (p.habitable || (tempK >= 200 && tempK <= 360)) {
     if (isExplicitOcean || (densityGcm3 !== null && densityGcm3 >= 2.8 && densityGcm3 < 4.3)) {
-      // Lower density rocky/volatile world -> Deep global Ocean World
       return { biome: "ocean_world", tempK, densityGcm3: densityGcm3 || 3.7, waterRatio: 0.92 };
     }
     if (tempK >= 315 || (densityGcm3 !== null && densityGcm3 > 6.2)) {
-      // Warm / Iron-rich high-density Super-Earth -> Arid canyon & desert world with small polar/basin seas
       return { biome: "arid_terran", tempK, densityGcm3: densityGcm3 || 6.4, waterRatio: 0.14 };
     }
     if (tempK >= 200 && tempK < 245) {
-      // Cold Tundra / Frozen-ocean world (like Mars-Earth transition)
       return { biome: "tundra_world", tempK, densityGcm3: densityGcm3 || 4.8, waterRatio: 0.45 };
     }
-    // Temperate Super-Earth (245 K - 315 K): Mixed continents & seas calculated by density/seed
     const waterFrac = densityGcm3 ? Math.max(0.22, Math.min(0.75, (6.2 - densityGcm3) / 2.2)) : 0.48;
     return { biome: "temperate_rocky", tempK, densityGcm3: densityGcm3 || 5.3, waterRatio: waterFrac };
   }
 
-  // Hot dry rocky world (360 K - 850 K)
   if (tempK > 450) {
     return { biome: "venus", tempK, densityGcm3: densityGcm3 || 5.1, waterRatio: 0 };
   }
@@ -906,7 +1052,6 @@ function computePlanetSurfaceRGB(comp, nx, ny, nz, baseCol, seed) {
       b = b * (1 - cAlpha) + 1.00 * cAlpha;
     }
   } else if (biome === "ocean_world") {
-    // Deep pelagic ocean with tiny volcanic archipelago peaks and dense water vapor cloud bands
     const islandVal = n + detail * 0.35 - 0.48;
     const polarIce = lat + n * 0.05 > 0.88;
     if (polarIce) {
@@ -927,7 +1072,6 @@ function computePlanetSurfaceRGB(comp, nx, ny, nz, baseCol, seed) {
       b = b * (1 - cAlpha) + 1.00 * cAlpha;
     }
   } else if (biome === "temperate_rocky") {
-    // Composition-driven Super-Earth: mineral-rich ochre/olive/basalt crust + calculated water fraction
     const seaThreshold = (comp.waterRatio - 0.5) * 0.7;
     const landVal = n + detail * 0.35 - seaThreshold;
     const polarIce = lat + n * 0.06 > 0.82;
@@ -936,7 +1080,6 @@ function computePlanetSurfaceRGB(comp, nx, ny, nz, baseCol, seed) {
       r = 0.90; g = 0.94; b = 0.98;
     } else if (landVal > 0.0) {
       const elev = Math.min(1, landVal * 2.0);
-      // Mineral & iron-silicate tint varied by seed
       const tintShift = (seed - 0.5) * 0.18;
       r = Math.min(1, Math.max(0.15, 0.44 + elev * 0.22 + tintShift));
       g = Math.min(1, Math.max(0.15, 0.42 + elev * 0.16 - tintShift * 0.4));
@@ -948,7 +1091,6 @@ function computePlanetSurfaceRGB(comp, nx, ny, nz, baseCol, seed) {
       b = 0.46 + (1 - depth) * 0.30;
     }
   } else if (biome === "arid_terran") {
-    // Warm iron-oxide desert & canyon super-earth with small basin lakes
     const basinVal = n + detail * 0.35 + 0.34;
     if (basinVal < 0.0) {
       r = 0.09; g = 0.30; b = 0.48;
@@ -960,7 +1102,6 @@ function computePlanetSurfaceRGB(comp, nx, ny, nz, baseCol, seed) {
       b = Math.min(1, 0.31 * shade);
     }
   } else if (biome === "tundra_world") {
-    // Cold HZ world: extensive frost/glacier sheets + dark slate rock + cold polar seas
     const iceCover = lat * 0.85 + n * 0.35 + detail * 0.2;
     if (iceCover > 0.42) {
       r = 0.84; g = 0.90; b = 0.96;
@@ -992,7 +1133,6 @@ function computePlanetSurfaceRGB(comp, nx, ny, nz, baseCol, seed) {
   } else if (biome === "cratered" || biome === "rocky") {
     const ridge = Math.abs(detail);
     const crater = Math.sin(nx * 14.0 + seed * 9) * Math.cos(ny * 14.0 - seed * 7) * Math.sin(nz * 14.0);
-    // Use silicate/iron rocky palette rather than neon UI colors
     const rockBase = new THREE.Color(seed > 0.5 ? 0x7c746c : 0x6b6764);
     const shade = 0.72 + n * 0.28 + (crater > 0.45 ? -0.18 : ridge * 0.15);
     r = Math.min(1, Math.max(0.12, rockBase.r * shade));
@@ -1015,7 +1155,6 @@ function computePlanetSurfaceRGB(comp, nx, ny, nz, baseCol, seed) {
         accent: new THREE.Color(0xc7aa73)
       };
     } else {
-      // Exoplanet Gas Giant: Spectral classification by Temperature & Atmospheric Chemistry (Sudarsky / NASA)
       pal = getGasGiantSpectralPalette(comp.tempK, seed);
     }
 
@@ -1032,7 +1171,6 @@ function computePlanetSurfaceRGB(comp, nx, ny, nz, baseCol, seed) {
     g = cLow.g + (cHigh.g - cLow.g) * mixT;
     b = cLow.b + (cHigh.b - cLow.b) * mixT;
 
-    // Great Red Spot on Jupiter or Hot Spot on Class V Hot Jupiter
     if (biome === "jupiter") {
       const spotDist = Math.hypot((nx - 0.55) * 1.3, (ny + 0.36) * 2.4, (nz - 0.75) * 1.3);
       if (spotDist < 0.24) {
@@ -1209,14 +1347,12 @@ function get2DPlanetSprite(p) {
       const r2 = dx * dx + dy * dy;
       const idx = (y * size + x) * 4;
 
-      // Clamp radius slightly beyond 1.0 so edge pixels never clip or square off
       const clampedR2 = Math.min(1.0, r2);
       const dz = Math.sqrt(Math.max(0, 1.0 - clampedR2));
       const normFactor = r2 > 1.0 ? 1.0 / Math.sqrt(r2) : 1.0;
 
       const [r, g, b] = computePlanetSurfaceRGB(comp, dx * normFactor, dy * normFactor, dz, baseCol, seed);
 
-      // Smooth 3D spherical lighting & anti-aliased edge
       const limb = 0.68 + 0.35 * Math.pow(dz, 0.45);
       let alpha = 255;
       if (r2 > 0.975) {
@@ -2682,7 +2818,6 @@ function render2D() {
       ctx2D.shadowBlur = 0;
     }
 
-    // Clip strictly to a crisp mathematical circle so the planet is 100% round at any zoom
     ctx2D.beginPath();
     ctx2D.arc(sx, sy, sizeScreen, 0, Math.PI * 2);
     ctx2D.clip();
@@ -3140,12 +3275,10 @@ function build3DScene() {
     const planetMesh = new THREE.Mesh(planetGeo, planetMat);
     planetMesh.userData = { data: p, type: "planet" };
 
-    // Axial tilt for realism
     if (comp.biome === "earth") planetMesh.rotation.z = THREE.MathUtils.degToRad(23.4);
     else if (comp.biome === "mars" || comp.biome === "saturn") planetMesh.rotation.z = THREE.MathUtils.degToRad(25.2);
     else if (comp.biome === "uranus") planetMesh.rotation.z = THREE.MathUtils.degToRad(82.0);
 
-    // Separate drifting 3D cloud layer only for Earth & Ocean/Temperate water-bearing worlds
     let cloudMesh = null;
     if (comp.biome === "earth" || comp.biome === "ocean_world" || comp.biome === "temperate_rocky") {
       const cloudGeo = new THREE.SphereGeometry(size * 1.018, 36, 36);
@@ -3467,6 +3600,37 @@ function resetCamera() {
   resetAllViewCameras();
 }
 
+// --- Ensure Planet Classification Box Exists Below Description & Above Mass ---
+function ensurePlanetClassificationBox() {
+  let box = document.getElementById("info-planet-class-box");
+  if (box) return box;
+
+  const descEl = document.getElementById("info-desc");
+  const massEl = document.getElementById("info-mass");
+  if (!descEl || !massEl) return null;
+
+  const massCard = massEl.closest("div");
+  const statsGrid = massCard ? massCard.parentElement : null;
+  if (!statsGrid || !statsGrid.parentElement) return null;
+
+  box = document.createElement("div");
+  box.id = "info-planet-class-box";
+  box.className = "p-2.5 rounded-xl border flex items-center gap-3 bg-slate-900/70 border-slate-700/70 transition-all";
+  box.innerHTML = `
+    <div class="w-8 h-8 rounded-lg bg-slate-950/60 border border-white/10 flex items-center justify-center flex-shrink-0">
+      <i id="info-planet-class-icon" class="fa-solid fa-earth-asia text-sm text-blue-400"></i>
+    </div>
+    <div class="min-w-0 flex-1">
+      <div id="info-planet-class-label" class="text-[10px] uppercase tracking-wider opacity-75">ลักษณะดาวเคราะห์ (Planet Type)</div>
+      <div id="info-planet-class-title" class="text-xs font-semibold truncate">-</div>
+      <div id="info-planet-class-sub" class="text-[10px] opacity-80 leading-snug mt-0.5">-</div>
+    </div>
+  `;
+
+  statsGrid.parentElement.insertBefore(box, statsGrid);
+  return box;
+}
+
 // --- Info Drawer ---
 function showInfoDrawer(item, type) {
   selectedObject = item;
@@ -3479,6 +3643,22 @@ function showInfoDrawer(item, type) {
   document.getElementById("info-type").innerText = type === "star" ? t("typeStar") : t("typePlanet");
   document.getElementById("info-name").innerText = type === "star" ? getDisplayStarName(sys) : getDisplayPlanetName(item);
   document.getElementById("info-desc").innerText = getDisplayDesc(item, sys);
+
+  // Update Planet/Star Classification Box right below description and above Mass
+  const classBox = ensurePlanetClassificationBox();
+  if (classBox) {
+    const info = getPlanetClassificationInfo(item, type);
+    classBox.className = `p-2.5 rounded-xl border flex items-center gap-3 transition-all ${info.badgeClass}`;
+    const iconEl = document.getElementById("info-planet-class-icon");
+    const labelEl = document.getElementById("info-planet-class-label");
+    const titleEl = document.getElementById("info-planet-class-title");
+    const subEl = document.getElementById("info-planet-class-sub");
+    if (iconEl) iconEl.className = `fa-solid ${info.icon} text-sm ${info.iconClass}`;
+    if (labelEl) labelEl.innerText = info.label;
+    if (titleEl) titleEl.innerText = info.title;
+    if (subEl) subEl.innerText = info.sub;
+  }
+
   document.getElementById("info-mass").innerText = item.mass || "-";
   document.getElementById("info-radius").innerText = (type === "star" ? (item.displayRadius || `${(item._parsedSolarR || 1).toFixed(2)} R☉`) : (item.radius || `${(item._parsedEarthR || 1).toFixed(2)} R⊕`)) || "-";
   document.getElementById("info-period").innerText = type === "star" ? "N/A" : `${item.periodDays} ${t("earthDays")}`;
