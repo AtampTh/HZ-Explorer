@@ -3832,3 +3832,29 @@ function setupEventListeners() {
     }
   });
 }
+// --- บังคับผูกปุ่มทั้งหมดอัตโนมัติ ---
+window.addEventListener("load", () => {
+  const bindBtn = (selectors, fn) => {
+    const found = new Set();
+    selectors.forEach(s => {
+      document.querySelectorAll(s).forEach(el => found.add(el.closest("button") || el));
+    });
+    found.forEach(btn => {
+      btn.removeAttribute("onclick");
+      btn.addEventListener("click", fn);
+    });
+  };
+
+  if (typeof toggleOrbits === "function") {
+    bindBtn(["#btn-orbit-toggle", "#btn-orbits", ".fa-circle-notch", ".fa-ring"], toggleOrbits);
+  }
+  if (typeof toggleLabels === "function") {
+    bindBtn(["#btn-label-toggle", "#btn-labels", ".fa-tag", ".fa-tags"], toggleLabels);
+  }
+  if (typeof togglePlayPause === "function") {
+    bindBtn(["#btn-play-pause", "#btn-play", "#btn-pause", "#icon-play-pause", ".fa-pause", ".fa-play"], togglePlayPause);
+  }
+  if (typeof openAddSystemModal === "function") {
+    bindBtn(["#btn-add-system", "#btn-open-add-system", ".fa-circle-plus"], openAddSystemModal);
+  }
+});
