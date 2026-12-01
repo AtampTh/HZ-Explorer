@@ -55,7 +55,12 @@ function getDisplayDistance(item, type, sys) {
   const millionKm = au * 149.598;
   const auText = au < 0.1 ? au.toFixed(4) : (au < 10 ? au.toFixed(2) : au.toFixed(1));
   const kmText = millionKm < 10 ? millionKm.toFixed(2) : (millionKm < 100 ? millionKm.toFixed(1) : Math.round(millionKm).toLocaleString());
-  return `${auText} AU (${kmText} ${t("millionKmUnit")})`;
+  const baseText = `${auText} AU (${kmText} ${t("millionKmUnit")})`;
+  const ecc = item._eccentricity || 0;
+  if (ecc >= 0.005) {
+    return `${baseText} • e = ${ecc.toFixed(3)}`;
+  }
+  return baseText;
 }
 
 function getDisplayRotation(item, type, sys) {
@@ -394,13 +399,13 @@ function startPreloaderSequence() {
     { maxPct: 20, label: "assets & textures", detail: "Computing planetary composition & spectral textures..." },
     { maxPct: 45, label: "NASA exoplanet archive", detail: `Filtering Habitable Zone systems (${totalSystemCount} systems)...` },
     { maxPct: 70, label: "Iconic Systems Bookmark", detail: `Bookmarking ${featuredCount} iconic systems...` },
-    { maxPct: 90, label: "Habitable Zone (HZ)", detail: "Calculating 2D/3D Habitable Zone boundaries..." },
+    { maxPct: 90, label: "Habitable Zone (HZ)", detail: "Calculating elliptical Keplerian orbits & HZ..." },
     { maxPct: 100, label: "Ready", detail: `Launching HZ Explorer (${totalSystemCount} systems)...` }
   ] : [
     { maxPct: 20, label: "assets & textures", detail: "กำลังคำนวณองค์ประกอบทางเคมีและพื้นผิวดาวเคราะห์..." },
     { maxPct: 45, label: "NASA exoplanet archive", detail: `กำลังคัดกรองระบบดาวที่มีดาวเคราะห์ใน HZ (${totalSystemCount} ระบบ)...` },
     { maxPct: 70, label: "Iconic Systems Bookmark", detail: `กำลังปักหมุดระบบดาวเด่น (${featuredCount} ระบบ)...` },
-    { maxPct: 90, label: "Habitable Zone (HZ)", detail: "กำลังคำนวณขอบเขตโซนเอื้อต่อสิ่งมีชีวิต 2D/3D..." },
+    { maxPct: 90, label: "Habitable Zone (HZ)", detail: "กำลังคำนวณวงโคจรวงรีเคปเลอร์และโซนเอื้อต่อสิ่งมีชีวิต..." },
     { maxPct: 100, label: "ระบบทั้งหมดเสร็จสมบูรณ์", detail: `พร้อมเข้าสู่ HZ Explorer (${totalSystemCount} ระบบดาว)...` }
   ];
 
@@ -450,6 +455,56 @@ if (savedCustomSystems) {
     const parsed = JSON.parse(savedCustomSystems);
     systemsData = { ...systemsData, ...parsed };
   } catch(e) { console.error("Error loading saved systems", e); }
+}
+
+// --- NASA Elliptical Orbits Lookup (from orbits_data.js) ---
+const NASA_ORBITS_MAP = (() => {
+  const raw = window.NASA_ORBITS_DATA || {};
+  const normalized = {};
+  Object.keys(raw).forEach(k => {
+    const cleanKey = String(k).trim().toLowerCase();
+    normalized[cleanKey] = raw[k];
+    normalized[cleanKey.replace(/\s+/g, "")] = raw[k];
+  });
+  return normalized;
+})();
+
+function resolvePlanetOrbitalElements(p) {
+  if (!p) return { e: 0, omegaRad: 0, incRad: 0 };
+
+  const candidates = [
+    p.id,
+    p.nameEn,
+    p.name
+  ].filter(Boolean).map(s => String(s).trim().toLowerCase());
+
+  let match = null;
+  for (const cand of candidates) {
+    if (NASA_ORBITS_MAP[cand]) {
+      match = NASA_ORBITS_MAP[cand];
+      break;
+    }
+    const compact = cand.replace(/\s+/g, "");
+    if (NASA_ORBITS_MAP[compact]) {
+      match = NASA_ORBITS_MAP[compact];
+      break;
+    }
+  }
+
+  const rawE = match && match.e !== undefined ? Number(match.e) : Number(p.eccentricity || p.pl_orbeccen || 0);
+  const e = isNaN(rawE) ? 0 : Math.max(0, Math.min(0.92, rawE));
+
+  const rawOmega = match && match.omega !== undefined ? Number(match.omega) : Number(p.omega || p.pl_orblper || 0);
+  const omegaDeg = isNaN(rawOmega) ? 0 : rawOmega;
+
+  const rawInc = match && match.inc !== undefined ? Number(match.inc) : Number(p.inclination || 0);
+  const incDeg = isNaN(rawInc) ? 0 : Math.max(-35, Math.min(35, rawInc));
+
+  return {
+    e,
+    omegaRad: (omegaDeg * Math.PI) / 180,
+    incRad: (incDeg * Math.PI) / 180
+  };
 }
 
 // --- Physics & Orbital Calibration Helpers ---
@@ -762,7 +817,6 @@ function buildRealisticBeltsAndOort(sys) {
   if (!sys) return { belts: [], oortCloud: null };
   const sysName = String(sys.name || "").trim();
 
-  // 1. Our Solar System (100% Confirmed)
   if (sys.id === "sol") {
     return {
       probability: 100,
@@ -796,7 +850,6 @@ function buildRealisticBeltsAndOort(sys) {
     };
   }
 
-  // 2. Confirmed Exoplanet Debris Disk Systems (85% - 98% Probability)
   for (const entry of CONFIRMED_DEBRIS_BELT_SYSTEMS) {
     if (entry.match.test(sysName)) {
       if (entry.probability < 60) return { belts: [], oortCloud: null };
@@ -808,7 +861,6 @@ function buildRealisticBeltsAndOort(sys) {
     }
   }
 
-  // 3. Snow-Line Gap Architecture Check (Only if inner rocky + outer giant gap >= 2.2x => ~68% probability)
   const planets = Array.isArray(sys.planets) ? [...sys.planets] : [];
   if (planets.length >= 2 && !isRedOrCoolDwarfStar(sys)) {
     planets.sort((a, b) => (a._resolvedAU || 0) - (b._resolvedAU || 0));
@@ -843,7 +895,6 @@ function buildRealisticBeltsAndOort(sys) {
     }
   }
 
-  // Probability < 60%: Do not add any belts or Oort cloud
   return { probability: 0, belts: [], oortCloud: null };
 }
 
@@ -883,7 +934,7 @@ function populateSparseBeltParticles(sys) {
 
   const seedBase = hashPlanetSeed(sys.id || sys.name || "belt");
 
-  data.belts.forEach((b, bIdx) => {
+  data.belts.forEach((b) => {
     const particles = [];
     for (let i = 0; i < b.count; i++) {
       const s1 = hashPlanetSeed(`${sys.id}_${b.id}_${i}_a`);
@@ -962,6 +1013,11 @@ function calibrateSystemOrbits(sys) {
       p.radius = `${p._parsedEarthR.toFixed(2)} R⊕`;
     }
 
+    const orbElem = resolvePlanetOrbitalElements(p);
+    p._eccentricity = orbElem.e;
+    p._omegaRad = orbElem.omegaRad;
+    p._incRad = orbElem.incRad;
+
     if (!p._schematicAdjusted) {
       const rEarth = p._parsedEarthR;
       const baseScale = isCoolStar ? 2.4 : 3.6;
@@ -984,7 +1040,7 @@ function calibrateSystemOrbits(sys) {
   const schematicStarR = isCoolStar ? 22 : Math.max(16, Math.min(24, rawStarR));
   sys.star._safeSchematicRadius = schematicStarR;
 
-  const sorted = [...sys.planets].sort((a, b) => a._resolvedAU - b._resolvedAU);
+  const sorted = [...sys.planets].sort((a, b) => (a._resolvedAU || 0) - (b._resolvedAU || 0));
 
   const minAU = Math.max(0.001, sorted[0]._resolvedAU);
   const maxAU = Math.max(minAU * 1.0001, sorted[sorted.length - 1]._resolvedAU);
@@ -995,38 +1051,40 @@ function calibrateSystemOrbits(sys) {
 
   sorted.forEach((p, idx) => {
     const origSize = p._computedSchematicSize || Number(p.size) || 6;
+    const ecc = p._eccentricity || 0;
 
-    let candidateDist;
+    let candidateSemiMajor;
     if (sorted.length === 1) {
-      candidateDist = Math.max(Number(p.dist) || 95, minSafeSchematicDist + 20);
+      candidateSemiMajor = Math.max(Number(p.dist) || 95, minSafeSchematicDist + 20);
     } else if (maxAU > minAU * 1.01) {
       const t = (Math.log10(p._resolvedAU) - Math.log10(minAU)) / (Math.log10(maxAU) - Math.log10(minAU));
-      candidateDist = minSafeSchematicDist + t * (maxTargetSchematicDist - minSafeSchematicDist);
+      candidateSemiMajor = minSafeSchematicDist + t * (maxTargetSchematicDist - minSafeSchematicDist);
     } else {
-      candidateDist = minSafeSchematicDist + idx * 36;
+      candidateSemiMajor = minSafeSchematicDist + idx * 36;
     }
 
     const ringMultiplier = p.hasRing ? 1.85 : 1.05;
-    let maxAllowedSize = (candidateDist - schematicStarR - 10) / ringMultiplier;
-
     let safeSize = Math.min(origSize, isCoolStar ? 5.2 : 10.5);
+    const maxAllowedSize = (candidateSemiMajor * (1 - ecc) - schematicStarR - 10) / ringMultiplier;
     if (maxAllowedSize < safeSize) {
       safeSize = Math.max(2.4, maxAllowedSize);
     }
 
-    const absoluteMinDist = schematicStarR + (safeSize * ringMultiplier) + 12;
-    if (candidateDist < absoluteMinDist) {
-      candidateDist = absoluteMinDist;
+    // Ensure Periapsis r_min = a * (1 - e) never collides with the host star
+    const absoluteMinPeriapsis = schematicStarR + (safeSize * ringMultiplier) + 12;
+    const minSemiMajorFromStar = absoluteMinPeriapsis / Math.max(0.15, 1 - ecc);
+    if (candidateSemiMajor < minSemiMajorFromStar) {
+      candidateSemiMajor = minSemiMajorFromStar;
     }
 
     const minStepFromPrev = prevOuterEdge + (safeSize * ringMultiplier) + 15;
-    if (candidateDist < minStepFromPrev) {
-      candidateDist = minStepFromPrev;
+    if (candidateSemiMajor < minStepFromPrev) {
+      candidateSemiMajor = minStepFromPrev;
     }
 
-    p._safeSchematicDist = candidateDist;
+    p._safeSchematicDist = candidateSemiMajor;
     p._safeSchematicSize = safeSize;
-    prevOuterEdge = candidateDist + (safeSize * ringMultiplier);
+    prevOuterEdge = candidateSemiMajor * (1 + ecc * 0.45) + (safeSize * ringMultiplier);
   });
 
   if (sys.hzMinAU !== undefined && sys.hzMaxAU !== undefined && sorted.length > 0) {
@@ -2110,7 +2168,7 @@ function toggleSystemSidebar(forceState) {
   }
 }
 
-// --- True Astronomical Scale Helpers ---
+// --- True Astronomical Scale & Keplerian Elliptical Orbit Helpers ---
 function getAuScale(sys) {
   return sys._safeRealAuScale || REAL_AU_BASE_PX;
 }
@@ -2138,22 +2196,53 @@ function getPlanetRealRadius(p, sys) {
   return rawR;
 }
 
-function getPlanetDist(sys, p) {
+function getPlanetSemiMajorAxis(sys, p) {
   const starR = getStarBaseRadius(sys);
   const ringMult = p.hasRing ? 2.1 : 1.15;
+  const ecc = p._eccentricity || 0;
 
   if (!isRealisticScale) {
     const baseDist = p._safeSchematicDist !== undefined ? p._safeSchematicDist : Number(p.dist);
     const pSize = getPlanetSchematicSize(p);
-    return Math.max(baseDist, starR + pSize * ringMult + 14);
+    const minPeriapsis = starR + pSize * ringMult + 14;
+    return Math.max(baseDist, minPeriapsis / Math.max(0.15, 1 - ecc));
   }
 
   const au = p._resolvedAU || resolvePlanetAU(sys, p);
   const rawDist = au * getAuScale(sys);
   const pRealR = getPlanetRealRadius(p, sys);
   const minSafeSurfaceDist = starR + (pRealR * ringMult) + Math.max(4, starR * 0.12);
+  const minSemiMajor = minSafeSurfaceDist / Math.max(0.15, 1 - ecc);
 
-  return Math.max(rawDist, minSafeSurfaceDist);
+  return Math.max(rawDist, minSemiMajor);
+}
+
+function getEllipticalRadiusAtAngle(semiMajorA, ecc, omegaRad, theta) {
+  if (!ecc || ecc <= 0.0001) return semiMajorA;
+  const denom = 1 + ecc * Math.cos(theta - omegaRad);
+  return (semiMajorA * (1 - ecc * ecc)) / Math.max(0.05, denom);
+}
+
+function getPlanetDist(sys, p, angleOverride) {
+  const a = getPlanetSemiMajorAxis(sys, p);
+  const theta = angleOverride !== undefined ? angleOverride : (p.angle || 0);
+  return getEllipticalRadiusAtAngle(a, p._eccentricity || 0, p._omegaRad || 0, theta);
+}
+
+function getPlanetPosition3D(sys, p, angleOverride, targetVec) {
+  const theta = angleOverride !== undefined ? angleOverride : (p.angle || 0);
+  const r = getPlanetDist(sys, p, theta);
+  const inc = p._incRad || 0;
+  const x = Math.cos(theta) * r;
+  const zFlat = Math.sin(theta) * r;
+  const y = Math.sin(theta - (p._omegaRad || 0)) * r * Math.sin(inc);
+  const z = zFlat * Math.cos(inc);
+
+  if (targetVec) {
+    targetVec.set(x, y, z);
+    return targetVec;
+  }
+  return new THREE.Vector3(x, y, z);
 }
 
 function getBeltParticleDist(sys, au) {
@@ -2250,8 +2339,7 @@ function zoomCameraToTrackedObject(obj) {
     if (isStar) {
       targetPos = new THREE.Vector3(0, 0, 0);
     } else {
-      const dist = getPlanetDist(sys, obj);
-      targetPos = new THREE.Vector3(Math.cos(obj.angle) * dist, 0, Math.sin(obj.angle) * dist);
+      targetPos = getPlanetPosition3D(sys, obj, obj.angle);
     }
 
     const vFovRad = (camera3D.fov * Math.PI) / 180;
@@ -2982,6 +3070,44 @@ function drawCrispScreenOrbit2D(centerX, centerY, screenRadius, strokeStyle, lin
   ctx2D.restore();
 }
 
+function drawEllipticalOrbit2D(centerX, centerY, semiMajorScreen, ecc, omegaRad, strokeStyle, lineWidthPx) {
+  if (!ecc || ecc <= 0.0005) {
+    drawCrispScreenOrbit2D(centerX, centerY, semiMajorScreen, strokeStyle, lineWidthPx);
+    return;
+  }
+
+  const w = canvas2D.width;
+  const h = canvas2D.height;
+  const maxR = (semiMajorScreen * (1 + ecc));
+  const minR = (semiMajorScreen * (1 - ecc));
+  const diag = Math.hypot(w, h) * 0.72;
+  const distToCenter = Math.hypot(centerX - w * 0.5, centerY - h * 0.5);
+
+  if (maxR < 0.5) return;
+  if (distToCenter - maxR > diag) return;
+  if (minR - distToCenter > diag) return;
+
+  ctx2D.save();
+  ctx2D.strokeStyle = strokeStyle;
+  ctx2D.lineWidth = lineWidthPx;
+  ctx2D.setLineDash([6, 5]);
+  ctx2D.beginPath();
+
+  const steps = maxR > 1800 ? 480 : 240;
+  for (let i = 0; i <= steps; i++) {
+    const theta = (i / steps) * Math.PI * 2;
+    const r = getEllipticalRadiusAtAngle(semiMajorScreen, ecc, omegaRad, theta);
+    const px = centerX + Math.cos(theta) * r;
+    const py = centerY + Math.sin(theta) * r;
+    if (i === 0) ctx2D.moveTo(px, py);
+    else ctx2D.lineTo(px, py);
+  }
+
+  ctx2D.closePath();
+  ctx2D.stroke();
+  ctx2D.restore();
+}
+
 function drawGreenTrackingHighlightScreen2D(sx, sy, screenRadius) {
   const pulse = 0.65 + 0.35 * Math.sin(performance.now() * 0.006);
 
@@ -3063,12 +3189,12 @@ function render2D() {
   // Draw Sparse Asteroid/Debris Belts & Oort Cloud
   draw2DBeltsAndOort(sys, centerX, centerY);
 
-  // Draw Orbit Lines
+  // Draw Elliptical Orbit Lines
   if (showOrbits) {
     const zoomBoost = zoom2D < 1 ? Math.min(0.45, (1 - zoom2D) * 0.48) : 0;
     sys.planets.forEach(p => {
-      const rWorld = isRealisticScale ? getPlanetDist(sys, p) : Math.max(getPlanetDist(sys, p), starRadiusWorld + 24);
-      const rScreen = rWorld * zoom2D;
+      const aWorld = getPlanetSemiMajorAxis(sys, p);
+      const aScreen = aWorld * zoom2D;
       const isTracked = isObjectTracked(p);
       const baseAlpha = isTracked ? 0.75 : (p.habitable ? 0.45 : 0.25);
       const finalAlpha = Math.min(0.9, baseAlpha + zoomBoost);
@@ -3078,7 +3204,7 @@ function render2D() {
           ? `rgba(74, 222, 128, ${finalAlpha})`
           : `rgba(148, 197, 255, ${finalAlpha})`;
       const lineW = isTracked ? 2.1 : (p.habitable ? 1.8 : 1.3);
-      drawCrispScreenOrbit2D(centerX, centerY, rScreen, strokeCol, lineW);
+      drawEllipticalOrbit2D(centerX, centerY, aScreen, p._eccentricity || 0, p._omegaRad || 0, strokeCol, lineW);
     });
   }
 
@@ -3126,9 +3252,9 @@ function render2D() {
     ctx2D.restore();
   }
 
-  // Draw Planets with Full Circular Clip & Composition-Based Surface Textures
+  // Draw Planets along Elliptical Paths
   sys.planets.forEach(p => {
-    const distWorld = isRealisticScale ? getPlanetDist(sys, p) : Math.max(getPlanetDist(sys, p), starRadiusWorld + 24);
+    const distWorld = getPlanetDist(sys, p);
     const distScreen = distWorld * zoom2D;
     const sx = centerX + Math.cos(p.angle) * distScreen;
     const sy = centerY + Math.sin(p.angle) * distScreen;
@@ -3257,7 +3383,7 @@ function select2DAtScreenPos(clientX, clientY) {
   }
 
   for (let p of sys.planets) {
-    const distWorld = isRealisticScale ? getPlanetDist(sys, p) : Math.max(getPlanetDist(sys, p), (isRealisticScale ? baseStarR : Math.min(24, Math.max(16, baseStarR))) + 24);
+    const distWorld = getPlanetDist(sys, p);
     const sx = centerX + Math.cos(p.angle) * distWorld * zoom2D;
     const sy = centerY + Math.sin(p.angle) * distWorld * zoom2D;
     const sizeScreen = isRealisticScale
@@ -3449,7 +3575,13 @@ function syncCameraRelativeOrbitLines3D() {
 
   for (let idx = 0; idx < orbitLines3D.length; idx++) {
     const line = orbitLines3D[idx];
-    const dist = line.userData.orbitDist;
+    const semiMajor = line.userData.semiMajor;
+    const ecc = line.userData.eccentricity || 0;
+    const omega = line.userData.omegaRad || 0;
+    const inc = line.userData.incRad || 0;
+    const cosInc = Math.cos(inc);
+    const sinInc = Math.sin(inc);
+
     const posAttr = line.geometry.getAttribute("position");
     const arr = posAttr.array;
 
@@ -3457,10 +3589,15 @@ function syncCameraRelativeOrbitLines3D() {
 
     for (let i = 0; i <= ORBIT_SEGMENTS_3D; i++) {
       const theta = (i / ORBIT_SEGMENTS_3D) * Math.PI * 2;
+      const r = getEllipticalRadiusAtAngle(semiMajor, ecc, omega, theta);
       const j = i * 3;
-      arr[j] = Math.cos(theta) * dist - cx;
-      arr[j + 1] = -cy;
-      arr[j + 2] = Math.sin(theta) * dist - cz;
+      const wx = Math.cos(theta) * r;
+      const wy = Math.sin(theta - omega) * r * sinInc;
+      const wz = Math.sin(theta) * r * cosInc;
+
+      arr[j] = wx - cx;
+      arr[j + 1] = wy - cy;
+      arr[j + 2] = wz - cz;
     }
     posAttr.needsUpdate = true;
     line.geometry.computeBoundingSphere();
@@ -3652,14 +3789,19 @@ function build3DScene() {
   build3DBeltsAndOort(sys);
 
   sys.planets.forEach(p => {
-    const dist = getPlanetDist(sys, p);
+    const semiMajor = getPlanetSemiMajorAxis(sys, p);
+    const ecc = p._eccentricity || 0;
+    const omega = p._omegaRad || 0;
+    const inc = p._incRad || 0;
+    const periapsisDist = semiMajor * (1 - ecc);
+
     let size = isRealisticScale ? getPlanetRealRadius(p, sys) : getPlanetSchematicSize(p) * 0.48;
 
     if (!isRealisticScale) {
       const ringMult = p.hasRing ? 2.2 : 1.15;
       const ratioCap = isCoolStar ? 0.16 : 0.36;
       const maxByStarRatio = (starR * ratioCap) / (p.hasRing ? 1.35 : 1.0);
-      const maxByOrbit = (dist - starR - 2.0) / ringMult;
+      const maxByOrbit = (periapsisDist - starR - 2.0) / ringMult;
       const cap = Math.min(maxByStarRatio, Math.max(0.5, maxByOrbit));
       if (size > cap) {
         size = Math.max(0.4, cap);
@@ -3670,9 +3812,10 @@ function build3DScene() {
     const positions = new Float32Array((ORBIT_SEGMENTS_3D + 1) * 3);
     for (let i = 0; i <= ORBIT_SEGMENTS_3D; i++) {
       const theta = (i / ORBIT_SEGMENTS_3D) * Math.PI * 2;
-      positions[i * 3] = Math.cos(theta) * dist;
-      positions[i * 3 + 1] = 0;
-      positions[i * 3 + 2] = Math.sin(theta) * dist;
+      const r = getEllipticalRadiusAtAngle(semiMajor, ecc, omega, theta);
+      positions[i * 3] = Math.cos(theta) * r;
+      positions[i * 3 + 1] = Math.sin(theta - omega) * r * Math.sin(inc);
+      positions[i * 3 + 2] = Math.sin(theta) * r * Math.cos(inc);
     }
     orbitGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     const orbitMat = new THREE.LineBasicMaterial({ 
@@ -3682,7 +3825,14 @@ function build3DScene() {
     });
     const orbitLine = new THREE.Line(orbitGeo, orbitMat);
     orbitLine.frustumCulled = false;
-    orbitLine.userData = { habitable: p.habitable, planetId: p.id, orbitDist: dist };
+    orbitLine.userData = {
+      habitable: p.habitable,
+      planetId: p.id,
+      semiMajor: semiMajor,
+      eccentricity: ecc,
+      omegaRad: omega,
+      incRad: inc
+    };
     scene3D.add(orbitLine);
     orbitLines3D.push(orbitLine);
 
@@ -3734,7 +3884,7 @@ function build3DScene() {
     }
 
     scene3D.add(planetMesh);
-    planetMeshes3D.push({ mesh: planetMesh, cloudMesh: cloudMesh, data: p, baseSize: size, orbitDist: dist });
+    planetMeshes3D.push({ mesh: planetMesh, cloudMesh: cloudMesh, data: p, baseSize: size, semiMajor: semiMajor });
 
     if (labelsContainer) {
       const pLabel = document.createElement("div");
@@ -3762,7 +3912,6 @@ function update3DPlanets(dt) {
     starSurfaceUniforms3D.uTime.value += dt * Math.min(2.5, Math.max(0.5, timeSpeed * 0.4));
   }
 
-  // Sync 3D sparse belt particle positions
   for (let bIdx = 0; bIdx < beltPoints3D.length; bIdx++) {
     const { belt, points } = beltPoints3D[bIdx];
     const posAttr = points.geometry.getAttribute("position");
@@ -3783,16 +3932,16 @@ function update3DPlanets(dt) {
 
   planetMeshes3D.forEach(item => {
     const p = item.data;
-    const dist = getPlanetDist(sys, p);
-    item.mesh.position.x = Math.cos(p.angle) * dist;
-    item.mesh.position.z = Math.sin(p.angle) * dist;
+    getPlanetPosition3D(sys, p, p.angle, item.mesh.position);
+    const currentDist = item.mesh.position.length();
+
     if (isPlaying) {
       item.mesh.rotation.y += 0.35 * dt;
       if (item.cloudMesh) item.cloudMesh.rotation.y += 0.14 * dt;
     }
 
     const ringMult = p.hasRing ? 2.1 : 1.05;
-    const maxScale = Math.max(1, (dist - starR - 1.5) / (item.baseSize * ringMult));
+    const maxScale = Math.max(1, (currentDist - starR - 1.5) / (item.baseSize * ringMult));
     const appliedScale = isRealisticScale ? 1 : Math.min(zoomScaleBoost, maxScale);
 
     item.mesh.scale.setScalar(appliedScale);
@@ -3920,7 +4069,7 @@ function handle3DClick(e) {
   select3DAtScreenPos(e.clientX, e.clientY);
 }
 
-// --- Animation Loop ---
+// --- Animation Loop with Kepler's 2nd Law (Equal Areas in Equal Times) ---
 function animate(now) {
   requestAnimationFrame(animate);
 
@@ -3931,8 +4080,16 @@ function animate(now) {
   if (isPlaying) {
     const sys = systemsData[currentSystemId];
     sys.planets.forEach(p => {
-      const angularVel = getPlanetAngularSpeed(sys, p);
-      p.angle += angularVel * timeSpeed * dt;
+      const meanAngularVel = getPlanetAngularSpeed(sys, p);
+      const ecc = p._eccentricity || 0;
+      if (ecc > 0.0005) {
+        const omega = p._omegaRad || 0;
+        const rRatio = (1 - ecc * ecc) / Math.max(0.1, 1 + ecc * Math.cos(p.angle - omega));
+        const keplerSpeedFactor = Math.min(4.5, Math.max(0.2, Math.sqrt(1 - ecc * ecc) / (rRatio * rRatio)));
+        p.angle += meanAngularVel * keplerSpeedFactor * timeSpeed * dt;
+      } else {
+        p.angle += meanAngularVel * timeSpeed * dt;
+      }
     });
 
     if (Array.isArray(sys._belts)) {
