@@ -4316,57 +4316,37 @@ function setupEventListeners() {
 
   bindBtn("btn-mode-2d", () => switchViewMode("2d"));
   bindBtn("btn-mode-3d", () => switchViewMode("3d"));
-  bindBtn("btn-hz-toggle", () => toggleHabitableZone());
-  bindBtn("btn-scale-toggle", () => toggleScaleMode());
-  bindBtn("btn-orbit-toggle", () => toggleOrbits());
-  bindBtn("btn-label-toggle", () => toggleLabels());
-  bindBtn("btn-reset-camera", () => resetCamera());
+  bindBtn("btn-hz-toggle", toggleHabitableZone);
+  bindBtn("btn-scale-toggle", toggleScaleMode);
+  bindBtn("btn-orbit-toggle", toggleOrbits);
+  bindBtn("btn-label-toggle", toggleLabels);
   bindBtn("btn-settings-toggle", () => toggleSettingsPanel());
   bindBtn("btn-close-settings", () => toggleSettingsPanel(false));
-
   bindBtn("btn-lang-th", () => setLanguage("th"));
   bindBtn("btn-lang-en", () => setLanguage("en"));
   bindBtn("btn-bg-stars", () => setStarfieldMode(true));
   bindBtn("btn-bg-black", () => setStarfieldMode(false));
   bindBtn("btn-light-normal", () => setRealisticLighting(false));
   bindBtn("btn-light-realistic", () => setRealisticLighting(true));
-
   bindBtn("btn-toggle-systems", () => toggleSystemSidebar());
   bindBtn("btn-close-sidebar", () => toggleSystemSidebar(false));
-  bindBtn("btn-add-system", () => openAddSystemModal());
-  bindBtn("btn-open-planet-strip", () => togglePlanetStrip(true));
+  bindBtn("btn-open-add-modal", openAddSystemModal);
+  bindBtn("btn-close-add-modal", closeAddSystemModal);
+  bindBtn("btn-cancel-add-modal", closeAddSystemModal);
+  bindBtn("btn-add-planet-row", addPlanetInputRow);
+  bindBtn("btn-close-drawer", closeInfoDrawer);
+  bindBtn("btn-track-drawer", toggleTrackSelected);
+  bindBtn("btn-stop-tracking", stopTracking);
   bindBtn("btn-close-planet-strip", () => togglePlanetStrip(false));
-  bindBtn("btn-open-speed-bar", () => toggleSpeedBar(true));
+  bindBtn("btn-open-planet-strip", () => togglePlanetStrip(true));
   bindBtn("btn-close-speed-bar", () => toggleSpeedBar(false));
-
-  bindBtn("btn-play-pause", () => togglePlayPause());
-  const speedSlider = document.getElementById("speed-slider");
-  if (speedSlider && speedSlider.dataset.bound !== "1") {
-    speedSlider.dataset.bound = "1";
-    speedSlider.style.pointerEvents = "auto";
-    speedSlider.style.touchAction = "pan-x";
-    speedSlider.addEventListener("input", (e) => updateSpeed(e.target.value));
-    speedSlider.addEventListener("change", (e) => updateSpeed(e.target.value));
-  }
-  document.querySelectorAll(".speed-preset-btn").forEach((btn) => {
-    if (btn.dataset.bound === "1") return;
-    btn.dataset.bound = "1";
-    btn.style.pointerEvents = "auto";
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const s = parseFloat(btn.getAttribute("data-speed"));
-      if (!isNaN(s)) setPresetSpeed(s);
-    });
-  });
-
-  bindBtn("btn-track-drawer", () => toggleTrackSelected());
-  bindBtn("btn-close-drawer", () => closeInfoDrawer());
-  bindBtn("btn-stop-tracking", () => stopTracking());
+  bindBtn("btn-open-speed-bar", () => toggleSpeedBar(true));
+  bindBtn("btn-play-pause", togglePlayPause);
+  bindBtn("btn-reset-camera", resetCamera);
 
   const searchInput = document.getElementById("system-search-input");
   const clearSearchBtn = document.getElementById("btn-clear-search");
-  if (searchInput && searchInput.dataset.bound !== "1") {
-    searchInput.dataset.bound = "1";
+  if (searchInput) {
     searchInput.style.pointerEvents = "auto";
     searchInput.addEventListener("input", (e) => {
       systemSearchQuery = e.target.value;
@@ -4374,37 +4354,46 @@ function setupEventListeners() {
       if (typeof renderSystemList === "function") renderSystemList();
     });
   }
-  bindBtn("btn-clear-search", () => {
-    if (searchInput) searchInput.value = "";
-    systemSearchQuery = "";
-    if (clearSearchBtn) clearSearchBtn.classList.add("hidden");
-    if (typeof renderSystemList === "function") renderSystemList();
-  });
-
-  bindBtn("btn-close-modal", () => closeAddSystemModal());
-  bindBtn("modal-btn-cancel", () => closeAddSystemModal());
-  bindBtn("modal-btn-add-planet", () => addPlanetInputRow());
-  const customForm = document.getElementById("custom-system-form");
-  if (customForm && customForm.dataset.bound !== "1") {
-    customForm.dataset.bound = "1";
-    customForm.addEventListener("submit", handleSaveCustomSystem);
+  if (clearSearchBtn) {
+    bindBtn("btn-clear-search", () => {
+      systemSearchQuery = "";
+      if (searchInput) searchInput.value = "";
+      clearSearchBtn.classList.add("hidden");
+      if (typeof renderSystemList === "function") renderSystemList();
+    });
   }
 
-  // บังคับให้แถบเมนู UI อยู่เหนือ Canvas (z-index: 0) เสมอ และกดสัมผัสได้ทุกปุ่ม
+  document.querySelectorAll(".speed-preset-btn").forEach((btn) => {
+    if (btn.dataset.bound === "1") return;
+    btn.dataset.bound = "1";
+    btn.style.pointerEvents = "auto";
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const sp = parseFloat(btn.getAttribute("data-speed"));
+      if (!isNaN(sp)) setPresetSpeed(sp);
+    });
+  });
+
+  const speedSlider = document.getElementById("speed-slider");
+  if (speedSlider && speedSlider.dataset.bound !== "1") {
+    speedSlider.dataset.bound = "1";
+    speedSlider.style.pointerEvents = "auto";
+    speedSlider.addEventListener("input", (e) => updateSpeed(e.target.value));
+  }
+
+  const addSysForm = document.getElementById("add-system-form");
+  if (addSysForm && addSysForm.dataset.bound !== "1") {
+    addSysForm.dataset.bound = "1";
+    addSysForm.addEventListener("submit", handleSaveCustomSystem);
+  }
+
+  // คงค่า fixed สำหรับหน้าต่างลอย และตั้งค่า pointer-events ให้กดได้แน่นอน
   ["planet-selector-strip", "speed-controls-bar", "system-sidebar", "planet-drawer", "settings-panel", "tracking-status-banner", "btn-open-planet-strip", "btn-open-speed-bar"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) {
-      if (getComputedStyle(el).position === "static") el.style.position = "relative";
-      el.style.zIndex = "40";
       el.style.pointerEvents = "auto";
     }
   });
-  const headerEl = document.querySelector("header");
-  if (headerEl) {
-    if (getComputedStyle(headerEl).position === "static") headerEl.style.position = "relative";
-    headerEl.style.zIndex = "40";
-    headerEl.style.pointerEvents = "auto";
-  }
 
   document.addEventListener("pointerdown", (e) => {
     if (!isSettingsOpen) return;
@@ -4412,17 +4401,6 @@ function setupEventListeners() {
     const btn = document.getElementById("btn-settings-toggle");
     if (panel && btn && !panel.contains(e.target) && !btn.contains(e.target)) {
       toggleSettingsPanel(false);
-    }
-  });
-
-  window.addEventListener("keydown", (e) => {
-    if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
-    if (e.code === "Space") { e.preventDefault(); togglePlayPause(); }
-    else if (e.key === "r" || e.key === "R") resetCamera();
-    else if (e.key === "h" || e.key === "H") toggleHabitableZone();
-    else if (e.key === "Escape") {
-      if (isSettingsOpen) toggleSettingsPanel(false);
-      else if (trackedObject) stopTracking();
     }
   });
 }
