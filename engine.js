@@ -190,6 +190,11 @@ function setLanguage(lang) {
     gridBtnLabel.textContent = currentLang === "en" ? "Spacetime Grid" : "ตารางแรงโน้มถ่วง";
   }
 
+  const rulerBtnLabel = document.getElementById("orbit-ruler-btn-label");
+  if (rulerBtnLabel) {
+    rulerBtnLabel.textContent = currentLang === "en" ? "Orbit Ruler" : "ไม้บรรทัดวงโคจร";
+  }
+
   const searchInput = document.getElementById("system-search-input");
   if (searchInput) {
     searchInput.placeholder = currentLang === "en" ? "Search system..." : "ค้นหาชื่อระบบ...";
@@ -1129,19 +1134,27 @@ function calibrateSystemOrbits(sys) {
 
 const filteredSystemsData = {};
 Object.entries(systemsData).forEach(([id, sys]) => {
-  calibrateSystemOrbits(sys);
-  const hasPlanetInHZ = sys.isCustom || (Array.isArray(sys.planets) && sys.planets.some(p => {
-    if (p.habitable) return true;
-    if (sys.hzMinAU && sys.hzMaxAU && p._resolvedAU) {
-      return p._resolvedAU >= sys.hzMinAU && p._resolvedAU <= sys.hzMaxAU;
+  try {
+    calibrateSystemOrbits(sys);
+    const hasPlanetInHZ = sys.isCustom || (Array.isArray(sys.planets) && sys.planets.some(p => {
+      if (p.habitable) return true;
+      if (sys.hzMinAU && sys.hzMaxAU && p._resolvedAU) {
+        return p._resolvedAU >= sys.hzMinAU && p._resolvedAU <= sys.hzMaxAU;
+      }
+      return false;
+    }));
+    if (hasPlanetInHZ) {
+      sys._featured = getFeaturedMeta(sys);
+      filteredSystemsData[id] = sys;
     }
-    return false;
-  }));
-  if (hasPlanetInHZ) {
-    sys._featured = getFeaturedMeta(sys);
-    filteredSystemsData[id] = sys;
+  } catch (err) {
+    console.warn("Skipped invalid system:", id, err);
   }
 });
+if (!filteredSystemsData["sol"]) {
+  calibrateSystemOrbits(fallbackSolSystem);
+  filteredSystemsData["sol"] = fallbackSolSystem;
+}
 systemsData = filteredSystemsData;
 
 // --- State Variables ---
@@ -4371,12 +4384,12 @@ function handleCreateCustomSystem(e) {
     const pColor = row.querySelector(".inp-p-color")?.value || "#38bdf8";
     const pAU = Math.max(0.005, parseFloat(row.querySelector(".inp-p-au")?.value) || 1.0);
     const pRad = Math.max(0.1, parseFloat(row.querySelector(".inp-p-rad")?.value) || 1.0);
-    const pHz = Boolean(row.querySelector(".inp-p-hz")?.checked);
-    const periodDays = Math.round(Math.pow(pAU, 1.5) * 365.25);
+    const pHz = !!row.querySelector(".inp-p-hz")?.checked;
+    const periodDays = Math.round(Math.pow(pAU, 1.5) * 365.25 * 10) / 10;
 
     if (pHz) {
-      if (pAU < minHzAU) minHzAU = pAU * 0.85;
-      if (pAU > maxHzAU) maxHzAU = pAU * 1.15;
+      if (pAU < minHzAU) minHzAU = pAU;
+      if (pAU > maxHzAU) maxHzAU = pAU;
     }
 
     planets.push({
@@ -4385,33 +4398,30 @@ function handleCreateCustomSystem(e) {
       nameEn: pName,
       realDistAU: pAU,
       realRadiusEarth: pRad,
-      periodDays: Math.max(1, periodDays),
+      periodDays: periodDays,
       color: pColor,
       habitable: pHz,
-      temp: pHz ? "285 K" : (pAU < 0.5 ? "620 K" : "130 K"),
-      desc: `ดาวเคราะห์ในระบบ ${sysName} โคจรที่ระยะ ${pAU} AU`,
-      descEn: `Custom planet in ${sysName} orbiting at ${pAU} AU.`
+      angle: Math.random() * Math.PI * 2
     });
   });
 
   if (planets.length === 0) return;
-  if (!isFinite(minHzAU)) {
-    minHzAU = 0.8;
-    maxHzAU = 1.5;
-  }
+
+  const hzMinAU = isFinite(minHzAU) ? Math.max(0.01, minHzAU * 0.85) : 0.75;
+  const hzMaxAU = isFinite(maxHzAU) ? maxHzAU * 1.15 : 1.5;
 
   const newId = `custom_${Date.now()}`;
-  const newSystem = {
+  const newSys = {
     id: newId,
     name: sysName,
     discoveryYear: sysYear || "2026",
     type: "Custom System",
     isCustom: true,
-    hzMinAU: parseFloat(minHzAU.toFixed(3)),
-    hzMaxAU: parseFloat(maxHzAU.toFixed(3)),
+    hzMinAU: parseFloat(hzMinAU.toFixed(3)),
+    hzMaxAU: parseFloat(hzMaxAU.toFixed(3)),
     star: {
       name: starName,
-      radius: 20,
+      radius: 22,
       realRadiusSolar: 1.0,
       color: starColor,
       mass: "1.0 M☉",
@@ -4421,8 +4431,8 @@ function handleCreateCustomSystem(e) {
     planets
   };
 
-  calibrateSystemOrbits(newSystem);
-  systemsData[newId] = newSystem;
+  calibrateSystemOrbits(newSys);
+  systemsData[newId] = newSys;
 
   const customOnly = {};
   Object.keys(systemsData).forEach(k => {
@@ -4430,68 +4440,95 @@ function handleCreateCustomSystem(e) {
   });
   localStorage.setItem("custom_stellar_systems", JSON.stringify(customOnly));
 
-  if (typeof renderPrefixFilterChips === "function") renderPrefixFilterChips();
   closeAddSystemModal();
-  const form = document.getElementById("custom-system-form");
+  const form = document.getElementById("form-add-system");
   if (form) form.reset();
   const container = document.getElementById("planet-rows-container");
   if (container) container.innerHTML = "";
 
+  if (typeof renderPrefixFilterChips === "function") renderPrefixFilterChips();
+  if (typeof renderSystemList === "function") renderSystemList();
   selectSystem(newId);
 }
 
-// --- Bind All UI Button Events ---
+// --- Event Listeners Setup ---
 function setupEventListeners() {
-  const on = (id, event, handler) => {
+  const bind = (id, eventName, handler) => {
     const el = document.getElementById(id);
-    if (el) el.addEventListener(event, handler);
+    if (el) el.addEventListener(eventName, handler);
   };
 
-  // Top Bar Controls
-  on("btn-toggle-systems", "click", () => toggleSystemSidebar());
-  on("btn-close-sidebar", "click", () => toggleSystemSidebar(false));
-  on("btn-mode-2d", "click", () => switchViewMode("2d"));
-  on("btn-mode-3d", "click", () => switchViewMode("3d"));
-  on("btn-hz-toggle", "click", toggleHabitableZone);
-  on("btn-scale-toggle", "click", toggleScaleMode);
-  on("btn-orbit-toggle", "click", toggleOrbits);
-  on("btn-label-toggle", "click", toggleLabels);
-  on("btn-reset-camera", "click", resetCamera);
-  on("btn-settings-toggle", "click", () => toggleSettingsPanel());
-  on("btn-close-settings", "click", () => toggleSettingsPanel(false));
+  bind("btn-mode-2d", "click", () => switchViewMode("2d"));
+  bind("btn-mode-3d", "click", () => switchViewMode("3d"));
+  bind("btn-hz-toggle", "click", toggleHabitableZone);
+  bind("btn-play-pause", "click", togglePlayPause);
 
-  // Settings Panel Buttons
-  on("btn-lang-th", "click", () => setLanguage("th"));
-  on("btn-lang-en", "click", () => setLanguage("en"));
-  on("btn-bg-stars", "click", () => setStarfieldMode(true));
-  on("btn-bg-black", "click", () => setStarfieldMode(false));
-  on("btn-light-normal", "click", () => setRealisticLighting(false));
-  on("btn-light-realistic", "click", () => setRealisticLighting(true));
-
-  // Info Drawer & Tracking Controls
-  on("btn-close-drawer", "click", closeInfoDrawer);
-  on("btn-track-drawer", "click", toggleTrackSelected);
-  on("btn-stop-tracking", "click", stopTracking);
-
-  // Bottom Speed & Playback Controls
-  on("btn-play-pause", "click", togglePlayPause);
-  on("speed-slider", "input", (e) => updateSpeed(e.target.value));
+  const speedSlider = document.getElementById("speed-slider");
+  if (speedSlider) {
+    speedSlider.addEventListener("input", e => updateSpeed(e.target.value));
+  }
   document.querySelectorAll(".speed-preset-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const spd = parseFloat(btn.getAttribute("data-speed"));
-      if (!isNaN(spd)) setPresetSpeed(spd);
-    });
+    btn.addEventListener("click", () => setPresetSpeed(parseFloat(btn.getAttribute("data-speed"))));
   });
 
-  // Add Custom System Modal
-  on("btn-add-system", "click", openAddSystemModal);
-  on("btn-close-modal", "click", closeAddSystemModal);
-  on("modal-btn-cancel", "click", closeAddSystemModal);
-  on("modal-btn-add-planet", "click", addPlanetFormRow);
-  on("custom-system-form", "submit", handleCreateCustomSystem);
+  bind("btn-scale-toggle", "click", toggleScaleMode);
+  bind("btn-orbit-toggle", "click", toggleOrbits);
+  bind("btn-label-toggle", "click", toggleLabels);
+  bind("btn-reset-camera", "click", resetCamera);
 
-  // Close settings popover when clicking outside
-  document.addEventListener("click", (e) => {
+  bind("btn-settings-toggle", "click", () => toggleSettingsPanel());
+  bind("btn-close-settings", "click", () => toggleSettingsPanel(false));
+  bind("btn-lang-th", "click", () => setLanguage("th"));
+  bind("btn-lang-en", "click", () => setLanguage("en"));
+  bind("btn-bg-stars", "click", () => setStarfieldMode(true));
+  bind("btn-bg-black", "click", () => setStarfieldMode(false));
+  bind("btn-light-normal", "click", () => setRealisticLighting(false));
+  bind("btn-light-realistic", "click", () => setRealisticLighting(true));
+
+  bind("btn-toggle-systems", "click", () => toggleSystemSidebar());
+  bind("btn-close-sidebar", "click", () => toggleSystemSidebar(false));
+
+  // Search Input & Clear Button
+  const searchInput = document.getElementById("system-search-input");
+  const clearSearchBtn = document.getElementById("btn-clear-search");
+  if (searchInput) {
+    searchInput.addEventListener("input", e => {
+      systemSearchQuery = e.target.value || "";
+      if (clearSearchBtn) {
+        clearSearchBtn.classList.toggle("hidden", systemSearchQuery.trim().length === 0);
+      }
+      if (typeof renderSystemList === "function") renderSystemList();
+    });
+  }
+  if (clearSearchBtn) {
+    clearSearchBtn.addEventListener("click", () => {
+      systemSearchQuery = "";
+      if (searchInput) {
+        searchInput.value = "";
+        searchInput.focus();
+      }
+      clearSearchBtn.classList.add("hidden");
+      if (typeof renderSystemList === "function") renderSystemList();
+    });
+  }
+
+  // Bottom Dock & Tracking Controls
+  bind("btn-close-planet-strip", "click", () => toggleUnifiedBottomDock(false));
+  bind("btn-open-planet-strip", "click", () => toggleUnifiedBottomDock(true));
+  bind("btn-close-speed-bar", "click", () => toggleUnifiedBottomDock(false));
+  bind("btn-open-speed-bar", "click", () => toggleUnifiedBottomDock(true));
+  bind("btn-stop-tracking", "click", stopTracking);
+  bind("btn-track-drawer", "click", toggleTrackSelected);
+  bind("btn-close-drawer", "click", closeInfoDrawer);
+
+  // Add Custom System Modal
+  bind("btn-open-add-system", "click", openAddSystemModal);
+  bind("btn-close-add-modal", "click", closeAddSystemModal);
+  bind("btn-cancel-add-modal", "click", closeAddSystemModal);
+  bind("btn-add-planet-row", "click", addPlanetFormRow);
+  bind("form-add-system", "submit", handleCreateCustomSystem);
+
+  document.addEventListener("click", e => {
     if (!isSettingsOpen) return;
     const panel = document.getElementById("settings-panel");
     const btn = document.getElementById("btn-settings-toggle");
