@@ -110,146 +110,6 @@ function getDisplayRotation(item, type, sys) {
   return `${t("estimatedRotationPrefix")} 18–36 ${t("hoursUnit")}`;
 }
 
-function getPlanetClassificationInfo(item, type) {
-  const isEn = currentLang === "en";
-  if (type === "star") {
-    const starSpec = item.type || item.st_spectype || (isEn ? "Main Sequence Star" : "ดาวฤกษ์ในแถบลำดับหลัก");
-    return {
-      label: isEn ? "Stellar Classification" : "ชนิดของดาวฤกษ์ (Stellar Type)",
-      title: starSpec,
-      sub: isEn ? "Host star radiative & spectral class" : "ประเภทสเปกตรัมและคุณสมบัติของดาวฤกษ์ศูนย์กลาง",
-      icon: "fa-sun",
-      badgeClass: "bg-amber-950/45 border-amber-500/40 text-amber-300",
-      iconClass: "text-amber-400"
-    };
-  }
-
-  const comp = analyzePlanetComposition(item);
-  const earthR = item._parsedEarthR || parsePlanetEarthRadius(item);
-  const isSuperEarthSize = earthR >= 1.25 && earthR < 1.85;
-  const isSubEarthSize = earthR < 0.85;
-  const T = Math.round(comp.tempK || 280);
-  const moonCount = Array.isArray(item._moons) ? item._moons.length : 0;
-  const moonSuffix = moonCount > 0 ? (isEn ? ` • ${moonCount} Moon(s)` : ` • ดาวบริวาร ${moonCount} ดวง`) : "";
-
-  if (comp.biome === "jupiter" || comp.biome === "saturn" || comp.biome === "gas_giant") {
-    let classDetailTh = "เมฆไอน้ำ (Class II)";
-    let classDetailEn = "Water Vapor Clouds (Class II)";
-    if (T < 150) { classDetailTh = "เมฆแอมโมเนีย (Class I)"; classDetailEn = "Ammonia Clouds (Class I)"; }
-    else if (T >= 350 && T < 900) { classDetailTh = "บรรยากาศไร้เมฆ/มีเทน (Class III)"; classDetailEn = "Cloudless / Methane (Class III)"; }
-    else if (T >= 900 && T < 1400) { classDetailTh = "เมฆโลหะอัลคาไล (Class IV)"; classDetailEn = "Alkali Metal Clouds (Class IV)"; }
-    else if (T >= 1400) { classDetailTh = "ดาวพฤหัสร้อน เมฆซิลิเกต/เหล็ก (Hot Jupiter • Class V)"; classDetailEn = "Hot Jupiter • Silicate/Iron Clouds (Class V)"; }
-
-    return {
-      label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: (isEn ? "Gas Giant (Jovian)" : "ดาวเคราะห์แก๊สยักษ์ (Gas Giant)") + moonSuffix,
-      sub: isEn ? `H/He Envelope • ${classDetailEn}` : `องค์ประกอบหลักไฮโดรเจน-ฮีเลียม • ${classDetailTh}`,
-      icon: "fa-hurricane",
-      badgeClass: "bg-orange-950/45 border-orange-500/40 text-orange-200",
-      iconClass: "text-orange-400"
-    };
-  }
-
-  if (comp.biome === "uranus" || comp.biome === "neptune" || comp.biome === "ice_giant") {
-    const isMiniNep = earthR < 3.8;
-    return {
-      label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: (isEn ? (isMiniNep ? "Mini-Neptune / Sub-Neptune" : "Ice Giant (Neptunian)") : (isMiniNep ? "มินิเนปจูน / ซับเนปจูน (Mini-Neptune)" : "ดาวน้ำแข็งยักษ์ (Ice Giant)")) + moonSuffix,
-      sub: isEn ? "Thick volatile mantle (H₂O, CH₄, NH₃) & H/He envelope" : "ชั้นบรรยากาศแก๊สหนาแน่นปนน้ำ มีเทน และแอมโมเนีย",
-      icon: "fa-wind",
-      badgeClass: "bg-cyan-950/45 border-cyan-500/40 text-cyan-200",
-      iconClass: "text-cyan-400"
-    };
-  }
-
-  if (comp.biome === "ocean_world") {
-    return {
-      label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: (isEn ? (isSuperEarthSize ? "Super-Earth • Ocean World" : "Ocean / Water World") : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธ • ดาวมหาสมุทร (Ocean World)" : "ดาวเคราะห์มหาสมุทร (Ocean World)")) + moonSuffix,
-      sub: isEn ? "Rocky core covered by a deep global liquid water ocean" : "แกนหินปกคลุมด้วยมหาสมุทรน้ำเหลวลึกทั่วทั้งดวง",
-      icon: "fa-water",
-      badgeClass: "bg-blue-950/50 border-blue-500/45 text-blue-200",
-      iconClass: "text-blue-400"
-    };
-  }
-
-  if (comp.biome === "earth" || comp.biome === "temperate_rocky") {
-    const isExactEarth = comp.biome === "earth";
-    return {
-      label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: (isEn ? (isExactEarth ? "Terrestrial World (Earth)" : (isSuperEarthSize ? "Temperate Super-Earth (Rocky)" : "Temperate Terrestrial (Rocky)")) : (isExactEarth ? "ดาวเคราะห์หินเขตอบอุ่น (โลก)" : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธเขตอบอุ่น (Super-Earth)" : "ดาวเคราะห์หินเขตอบอุ่น (Terrestrial)"))) + moonSuffix,
-      sub: isEn ? "Silicate-iron rocky crust with surface liquid water & continents" : "เปลือกหินซิลิเกต-เหล็ก มีทวีปและน้ำเหลวบนพื้นผิว",
-      icon: "fa-earth-asia",
-      badgeClass: "bg-emerald-950/45 border-emerald-500/45 text-emerald-200",
-      iconClass: "text-emerald-400"
-    };
-  }
-
-  if (comp.biome === "arid_terran" || comp.biome === "mars") {
-    return {
-      label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: (isEn ? (isSuperEarthSize ? "Arid Super-Earth (Rocky)" : "Arid / Desert Rocky World") : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธแห้งแล้ง (Arid Super-Earth)" : "ดาวเคราะห์หินแห้งแล้ง (Arid / Desert Rocky)")) + moonSuffix,
-      sub: isEn ? "Iron-rich rocky desert terrain with thin atmosphere" : "พื้นผิวหินและทะเลทรายอุดมแร่เหล็ก บรรยากาศเบาบาง",
-      icon: "fa-mountain-sun",
-      badgeClass: "bg-amber-950/45 border-amber-500/40 text-amber-200",
-      iconClass: "text-amber-400"
-    };
-  }
-
-  if (comp.biome === "tundra_world" || comp.biome === "ice_world") {
-    return {
-      label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: (isEn ? (isSuperEarthSize ? "Frozen Super-Earth (Ice/Rocky)" : "Frozen / Icy Terrestrial World") : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธเยือกแข็ง (Frozen Super-Earth)" : "ดาวเคราะห์หินน้ำแข็งเยือกแข็ง (Ice/Rocky)")) + moonSuffix,
-      sub: isEn ? "Silicate-ice crust dominated by glaciers and frozen volatiles" : "พื้นผิวหินปกคลุมด้วยธารน้ำแข็งหนาแน่นจากอุณหภูมิต่ำ",
-      icon: "fa-snowflake",
-      badgeClass: "bg-sky-950/45 border-sky-500/40 text-sky-200",
-      iconClass: "text-sky-300"
-    };
-  }
-
-  if (comp.biome === "lava") {
-    return {
-      label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: (isEn ? (isSuperEarthSize ? "Lava Super-Earth (Ultra-Hot Rocky)" : "Lava / Molten Rocky World") : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธลาวา (Lava Super-Earth)" : "ดาวเคราะห์หินหลอมเหลว / ดาวลาวา (Lava World)")) + moonSuffix,
-      sub: isEn ? "Extreme irradiation melting silicate crust into magma oceans" : "ได้รับความร้อนสูงจัดจนเปลือกหินหลอมละลายเป็นทะเลแมกมา",
-      icon: "fa-fire-flame-curved",
-      badgeClass: "bg-rose-950/50 border-rose-500/45 text-rose-200",
-      iconClass: "text-rose-400"
-    };
-  }
-
-  if (comp.biome === "venus") {
-    return {
-      label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: (isEn ? (isSuperEarthSize ? "Hot Greenhouse Super-Earth" : "Hot Greenhouse Rocky World") : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธเรือนกระจกร้อนจัด" : "ดาวเคราะห์หินเรือนกระจกร้อนจัด (Greenhouse Rocky)")) + moonSuffix,
-      sub: isEn ? "Dense heat-trapping atmosphere over scorching rocky terrain" : "พื้นผิวหินร้อนระอุภายใต้ชั้นบรรยากาศหนาแน่น",
-      icon: "fa-smog",
-      badgeClass: "bg-yellow-950/45 border-yellow-600/40 text-yellow-200",
-      iconClass: "text-yellow-400"
-    };
-  }
-
-  if (comp.biome === "cratered") {
-    return {
-      label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-      title: (isEn ? (isSuperEarthSize ? "Barren Cratered Super-Earth" : (isSubEarthSize ? "Barren Sub-Earth (Mercury-like)" : "Barren Cratered Rocky World")) : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธหินแห้งแล้ง (Barren Super-Earth)" : (isSubEarthSize ? "ดาวเคราะห์หินขนาดเล็กไร้บรรยากาศ (Sub-Earth)" : "ดาวเคราะห์หินแห้งแล้งมีหลุมอุกกาบาต"))) + moonSuffix,
-      sub: isEn ? "Airless silicate-iron rocky surface exposed to stellar radiation" : "พื้นผิวหินแห้งแล้งไร้ชั้นบรรยากาศและแหล่งน้ำ (คล้ายดาวพุธ)",
-      icon: "fa-circle-dot",
-      badgeClass: "bg-stone-800/80 border-stone-600/50 text-stone-200",
-      iconClass: "text-stone-300"
-    };
-  }
-
-  return {
-    label: isEn ? "Planet Classification" : "ลักษณะดาวเคราะห์ (Planet Type)",
-    title: (isEn ? (isSuperEarthSize ? "Super-Earth (Rocky World)" : (isSubEarthSize ? "Sub-Earth Rocky World" : "Terrestrial / Rocky Planet")) : (isSuperEarthSize ? "ซุปเปอร์เอิร์ธ (Super-Earth • ดาวเคราะห์หิน)" : (isSubEarthSize ? "ดาวเคราะห์หินขนาดเล็ก (Sub-Earth)" : "ดาวเคราะห์หิน (Rocky / Terrestrial)"))) + moonSuffix,
-    sub: isEn ? "Solid silicate-rock and iron-core planetary body" : "ดาวเคราะห์พื้นแข็งมีองค์ประกอบหลักเป็นหินซิลิเกตและแกนเหล็ก",
-    icon: "fa-circle-dot",
-    badgeClass: "bg-slate-800/80 border-slate-600/50 text-slate-200",
-    iconClass: "text-slate-300"
-  };
-}
-
 function getFeaturedMeta(sys) {
   if (!sys || !sys.name || sys.id === "sol") return null;
   const cleanName = sys.name.trim();
@@ -2098,7 +1958,7 @@ function toggleGravityGrid() {
   }
 }
 
-// --- 2D Warped Spacetime Grid Renderer (Smooth Elastic Subdivisions) ---
+// --- 2D Warped Spacetime Grid Renderer ---
 function draw2DGravityGrid(sys, centerX, centerY, starRadiusScreen) {
   if (!showGravityGrid || !sys) return;
 
@@ -2144,7 +2004,6 @@ function draw2DGravityGrid(sys, centerX, centerY, starRadiusScreen) {
       const d2 = vx * vx + vy * vy;
       const dist = Math.sqrt(d2);
       if (dist < 0.001) continue;
-      // Smooth asymptotic pull so lines curve seamlessly without kinks
       const smoothDenom = Math.sqrt(d2 + src.coreR * src.coreR);
       const pull = Math.min(dist * 0.65, src.strength / smoothDenom);
       dxTotal += (vx / dist) * pull;
@@ -2158,7 +2017,6 @@ function draw2DGravityGrid(sys, centerX, centerY, starRadiusScreen) {
   const endX = w + margin;
   const startY = centerY + Math.floor((-margin - centerY) / gridStep) * gridStep;
   const endY = h + margin;
-  // Fine subdivisions so warped 2D curves are completely smooth
   const subStep = Math.max(6, gridStep / 8);
 
   ctx2D.save();
@@ -2192,7 +2050,7 @@ function draw2DGravityGrid(sys, centerX, centerY, starRadiusScreen) {
   ctx2D.restore();
 }
 
-// --- 3D Warped Spacetime Gravity Well Mesh Builder & Updater (Graded Smooth Quad Grid) ---
+// --- 3D Warped Spacetime Gravity Well Mesh Builder & Updater ---
 const GRAVITY_GRID_SEGMENTS = 160;
 
 function build3DGravityGrid(sys) {
@@ -2214,11 +2072,9 @@ function build3DGravityGrid(sys) {
   const extent = Math.min(85000, Math.max(260, maxDist * 1.45));
   const segs = GRAVITY_GRID_SEGMENTS;
 
-  // Non-linear graded coordinates: concentrates quad cells near the gravity well
-  // so that stretched rectangular cells curve smoothly without sharp polygonal edges.
   const coords = new Float32Array(segs + 1);
   for (let i = 0; i <= segs; i++) {
-    const u = (i / segs) * 2 - 1; // [-1, 1]
+    const u = (i / segs) * 2 - 1;
     const sign = u < 0 ? -1 : 1;
     const absU = Math.abs(u);
     const curvedU = sign * (0.32 * absU + 0.68 * Math.pow(absU, 2.6));
@@ -2236,7 +2092,6 @@ function build3DGravityGrid(sys) {
 
   let vIdx = 0;
 
-  // X-lines
   for (let iz = 0; iz <= segs; iz++) {
     const z = coords[iz];
     for (let ix = 0; ix <= segs; ix++) {
@@ -2249,14 +2104,11 @@ function build3DGravityGrid(sys) {
       colors[vIdx * 3] = 0.14;
       colors[vIdx * 3 + 1] = 0.65;
       colors[vIdx * 3 + 2] = 0.95;
-      if (ix < segs) {
-        indices.push(vIdx, vIdx + 1);
-      }
+      if (ix < segs) indices.push(vIdx, vIdx + 1);
       vIdx++;
     }
   }
 
-  // Z-lines
   for (let ix = 0; ix <= segs; ix++) {
     const x = coords[ix];
     for (let iz = 0; iz <= segs; iz++) {
@@ -2269,9 +2121,7 @@ function build3DGravityGrid(sys) {
       colors[vIdx * 3] = 0.14;
       colors[vIdx * 3 + 1] = 0.65;
       colors[vIdx * 3 + 2] = 0.95;
-      if (iz < segs) {
-        indices.push(vIdx, vIdx + 1);
-      }
+      if (iz < segs) indices.push(vIdx, vIdx + 1);
       vIdx++;
     }
   }
@@ -2350,7 +2200,6 @@ function update3DGravityGrid() {
 
     const r2Star = x * x + z * z;
     const normR2 = r2Star / starSigma2;
-    // Continuous C-infinity bell-curve + rational funnel for smooth fabric stretch
     let y = -starDepth * (0.62 * Math.exp(-normR2 * 0.55) + 0.38 / Math.pow(1.0 + normR2 * 0.45, 1.35));
 
     for (let j = 0; j < planetWells.length; j++) {
@@ -4360,52 +4209,65 @@ function resetCamera() {
   resetAllViewCameras();
 }
 
-// --- Info Drawer ---
+// --- Info Drawer (Matches #planet-drawer in index.html) ---
 function showInfoDrawer(item, type) {
   selectedObject = item;
   const sys = systemsData[currentSystemId];
   const feat = sys ? sys._featured : null;
 
-  const drawer = document.getElementById("info-drawer");
-  const title = document.getElementById("info-title");
-  const badge = document.getElementById("info-badge");
-  const desc = document.getElementById("info-desc");
-  const mass = document.getElementById("info-mass");
-  const radius = document.getElementById("info-radius");
-  const period = document.getElementById("info-period");
-  const temp = document.getElementById("info-temp");
+  const drawer = document.getElementById("planet-drawer");
+  const titleEl = document.getElementById("info-name");
+  const typeEl = document.getElementById("info-type");
+  const colorBadge = document.getElementById("info-color-badge");
+  const descEl = document.getElementById("info-desc");
+  const massEl = document.getElementById("info-mass");
+  const radiusEl = document.getElementById("info-radius");
+  const periodEl = document.getElementById("info-period");
+  const tempEl = document.getElementById("info-temp");
   const distanceEl = document.getElementById("info-distance");
   const rotationEl = document.getElementById("info-rotation");
-  const funFact = document.getElementById("info-funfact");
+  const funFactEl = document.getElementById("info-funfact");
+  const hzBadge = document.getElementById("info-hz-badge");
   const featBox = document.getElementById("info-featured-box");
   const featTag = document.getElementById("info-featured-tag");
   const featNote = document.getElementById("info-featured-note");
 
   if (!drawer) return;
 
-  if (title) title.innerText = type === "star" ? getDisplayStarName(sys) : getDisplayPlanetName(item);
-  if (desc) desc.innerText = getDisplayDesc(item, sys);
-  if (mass) mass.innerText = item.mass || "-";
-  if (radius) radius.innerText = type === "star" ? (item.displayRadius || "-") : (item.radius || "-");
-  if (period) period.innerText = type === "star" ? "-" : (item.period || (item.periodDays ? `${item.periodDays} ${t("daysUnit")}` : "-"));
-  if (temp) temp.innerText = item.temp || "-";
+  if (titleEl) titleEl.innerText = type === "star" ? getDisplayStarName(sys) : getDisplayPlanetName(item);
+  if (colorBadge) {
+    colorBadge.style.backgroundColor = item.color || "#3b82f6";
+    colorBadge.style.boxShadow = `0 0 8px ${item.color || "#3b82f6"}`;
+  }
+  if (descEl) descEl.innerText = getDisplayDesc(item, sys);
+  if (massEl) massEl.innerText = item.mass || "-";
+  if (radiusEl) radiusEl.innerText = type === "star" ? (item.displayRadius || "-") : (item.radius || "-");
+  if (periodEl) periodEl.innerText = type === "star" ? "-" : (item.period || (item.periodDays ? `${item.periodDays} ${t("daysUnit")}` : "-"));
+  if (tempEl) tempEl.innerText = item.temp || "-";
   if (distanceEl) distanceEl.innerText = getDisplayDistance(item, type, sys);
   if (rotationEl) rotationEl.innerText = getDisplayRotation(item, type, sys);
-  if (funFact) funFact.innerText = getDisplayFunFact(item, sys);
+  if (funFactEl) funFactEl.innerText = getDisplayFunFact(item, sys);
 
-  const classBox = document.getElementById("info-planet-class-box");
-  const classLabel = document.getElementById("info-planet-class-label");
-  const classTitle = document.getElementById("info-planet-class-title");
-  const classSub = document.getElementById("info-planet-class-sub");
-  const classIcon = document.getElementById("info-planet-class-icon");
+  if (typeEl) {
+    if (type === "star") {
+      typeEl.className = "text-[10px] text-amber-400 font-semibold uppercase tracking-widest";
+      typeEl.innerText = t("hostStarBadge");
+    } else if (item.habitable) {
+      typeEl.className = "text-[10px] text-emerald-400 font-semibold uppercase tracking-widest";
+      typeEl.innerText = t("habitableBadge");
+    } else {
+      typeEl.className = "text-[10px] text-blue-400 font-semibold uppercase tracking-widest";
+      typeEl.innerText = t("nonHabitableBadge");
+    }
+  }
 
-  if (classBox && classTitle) {
-    const classInfo = getPlanetClassificationInfo(item, type);
-    classBox.className = `mb-4 p-2.5 rounded-xl border flex items-center gap-2.5 ${classInfo.badgeClass}`;
-    if (classLabel) classLabel.innerText = classInfo.label;
-    classTitle.innerText = classInfo.title;
-    if (classSub) classSub.innerText = classInfo.sub;
-    if (classIcon) classIcon.className = `fa-solid ${classInfo.icon} text-base flex-shrink-0 ${classInfo.iconClass}`;
+  if (hzBadge) {
+    if (type !== "star" && item.habitable) {
+      hzBadge.className = "p-2.5 rounded-lg bg-emerald-950/50 border border-emerald-500/40 text-emerald-300 text-[11px] flex items-center gap-2";
+      hzBadge.innerHTML = `<i class="fa-solid fa-leaf text-emerald-400"></i><span>${currentLang === "en" ? "Located inside the Habitable Zone (liquid water possible)" : "อยู่ในเขตเอื้อต่อสิ่งมีชีวิต (Habitable Zone)"}</span>`;
+    } else {
+      hzBadge.className = "hidden";
+    }
   }
 
   if (featBox && featTag && featNote) {
@@ -4418,42 +4280,218 @@ function showInfoDrawer(item, type) {
     }
   }
 
-  if (badge) {
-    if (type === "star") {
-      badge.className = "inline-block px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full mb-1 bg-amber-500/20 text-amber-400 border border-amber-500/30";
-      badge.innerText = t("hostStarBadge");
-    } else if (item.habitable) {
-      badge.className = "inline-block px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full mb-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30";
-      badge.innerText = t("habitableBadge");
-    } else {
-      badge.className = "inline-block px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full mb-1 bg-slate-700 text-slate-300 border border-slate-600";
-      badge.innerText = t("nonHabitableBadge");
-    }
-  }
-
-  drawer.classList.remove("hidden");
+  drawer.classList.remove("translate-x-full", "opacity-0", "pointer-events-none");
+  drawer.classList.add("translate-x-0", "opacity-100", "pointer-events-auto");
   updateTrackingUI();
 }
 
 function closeInfoDrawer() {
   selectedObject = null;
-  const drawer = document.getElementById("info-drawer");
-  if (drawer) drawer.classList.add("hidden");
+  const drawer = document.getElementById("planet-drawer");
+  if (drawer) {
+    drawer.classList.add("translate-x-full", "opacity-0", "pointer-events-none");
+    drawer.classList.remove("translate-x-0", "opacity-100", "pointer-events-auto");
+  }
   updateTrackingUI();
 }
 
-function setupEventListeners() {
-  window.addEventListener("keydown", e => {
-    if (e.code === "Space" && document.activeElement.tagName !== "INPUT") {
-      e.preventDefault();
-      togglePlayPause();
-    } else if (e.code === "Escape") {
-      if (isSettingsOpen) toggleSettingsPanel(false);
-      else if (trackedObject) stopTracking();
+// --- Custom System Modal Helpers ---
+function addPlanetFormRow() {
+  const container = document.getElementById("planet-rows-container");
+  if (!container) return;
+
+  const row = document.createElement("div");
+  row.className = "planet-form-row p-2.5 bg-slate-900/80 rounded-xl border border-slate-800 space-y-2";
+  row.innerHTML = `
+    <div class="flex items-center justify-between gap-2">
+      <input type="text" class="inp-p-name flex-1 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white text-xs" placeholder="${currentLang === "en" ? "Planet name (e.g. Kepler-186f)" : "ชื่อดาวเคราะห์ (เช่น Kepler-186f)"}" required>
+      <input type="color" class="inp-p-color" value="#38bdf8" title="เลือกสีดาว">
+      <button type="button" class="btn-remove-planet-row text-slate-400 hover:text-rose-400 px-1.5 py-1 rounded transition-all">
+        <i class="fa-solid fa-trash text-xs"></i>
+      </button>
+    </div>
+    <div class="grid grid-cols-3 gap-2">
+      <div>
+        <label class="block text-[10px] text-slate-400 mb-0.5">${currentLang === "en" ? "Distance (AU)" : "ระยะห่าง (AU)"}</label>
+        <input type="number" step="0.001" min="0.005" value="1.0" class="inp-p-au w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-white text-xs" required>
+      </div>
+      <div>
+        <label class="block text-[10px] text-slate-400 mb-0.5">${currentLang === "en" ? "Radius (R⊕)" : "รัศมี (เท่าโลก)"}</label>
+        <input type="number" step="0.1" min="0.1" value="1.1" class="inp-p-rad w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-white text-xs" required>
+      </div>
+      <div class="flex flex-col justify-end">
+        <label class="inline-flex items-center gap-1.5 text-[11px] text-emerald-300 cursor-pointer py-1">
+          <input type="checkbox" class="inp-p-hz accent-emerald-500" checked>
+          <span>Habitable</span>
+        </label>
+      </div>
+    </div>
+  `;
+
+  const removeBtn = row.querySelector(".btn-remove-planet-row");
+  if (removeBtn) {
+    removeBtn.addEventListener("click", () => {
+      if (container.children.length > 1) row.remove();
+    });
+  }
+  container.appendChild(row);
+}
+
+function openAddSystemModal() {
+  const modal = document.getElementById("add-system-modal");
+  const container = document.getElementById("planet-rows-container");
+  if (!modal) return;
+  if (container && container.children.length === 0) {
+    addPlanetFormRow();
+  }
+  modal.classList.remove("hidden");
+}
+
+function closeAddSystemModal() {
+  const modal = document.getElementById("add-system-modal");
+  if (modal) modal.classList.add("hidden");
+}
+
+function handleCreateCustomSystem(e) {
+  e.preventDefault();
+  const sysName = (document.getElementById("inp-sys-name")?.value || "").trim();
+  const sysYear = (document.getElementById("inp-sys-year")?.value || "2026").trim();
+  const starName = (document.getElementById("inp-star-name")?.value || "").trim();
+  const starColor = document.getElementById("inp-star-color")?.value || "#ffaa00";
+
+  if (!sysName || !starName) return;
+
+  const rows = document.querySelectorAll(".planet-form-row");
+  const planets = [];
+  let minHzAU = Infinity;
+  let maxHzAU = -Infinity;
+
+  rows.forEach((row, idx) => {
+    const pName = (row.querySelector(".inp-p-name")?.value || `Planet ${idx + 1}`).trim();
+    const pColor = row.querySelector(".inp-p-color")?.value || "#38bdf8";
+    const pAU = Math.max(0.005, parseFloat(row.querySelector(".inp-p-au")?.value) || 1.0);
+    const pRad = Math.max(0.1, parseFloat(row.querySelector(".inp-p-rad")?.value) || 1.0);
+    const pHz = Boolean(row.querySelector(".inp-p-hz")?.checked);
+    const periodDays = Math.round(Math.pow(pAU, 1.5) * 365.25);
+
+    if (pHz) {
+      if (pAU < minHzAU) minHzAU = pAU * 0.85;
+      if (pAU > maxHzAU) maxHzAU = pAU * 1.15;
     }
+
+    planets.push({
+      id: `custom_p_${Date.now()}_${idx}`,
+      name: pName,
+      nameEn: pName,
+      realDistAU: pAU,
+      realRadiusEarth: pRad,
+      periodDays: Math.max(1, periodDays),
+      color: pColor,
+      habitable: pHz,
+      temp: pHz ? "285 K" : (pAU < 0.5 ? "620 K" : "130 K"),
+      desc: `ดาวเคราะห์ในระบบ ${sysName} โคจรที่ระยะ ${pAU} AU`,
+      descEn: `Custom planet in ${sysName} orbiting at ${pAU} AU.`
+    });
   });
 
-  document.addEventListener("click", e => {
+  if (planets.length === 0) return;
+  if (!isFinite(minHzAU)) {
+    minHzAU = 0.8;
+    maxHzAU = 1.5;
+  }
+
+  const newId = `custom_${Date.now()}`;
+  const newSystem = {
+    id: newId,
+    name: sysName,
+    discoveryYear: sysYear || "2026",
+    type: "Custom System",
+    isCustom: true,
+    hzMinAU: parseFloat(minHzAU.toFixed(3)),
+    hzMaxAU: parseFloat(maxHzAU.toFixed(3)),
+    star: {
+      name: starName,
+      radius: 20,
+      realRadiusSolar: 1.0,
+      color: starColor,
+      mass: "1.0 M☉",
+      displayRadius: "1.00 R☉",
+      temp: "5,500 K"
+    },
+    planets
+  };
+
+  calibrateSystemOrbits(newSystem);
+  systemsData[newId] = newSystem;
+
+  const customOnly = {};
+  Object.keys(systemsData).forEach(k => {
+    if (systemsData[k].isCustom) customOnly[k] = systemsData[k];
+  });
+  localStorage.setItem("custom_stellar_systems", JSON.stringify(customOnly));
+
+  if (typeof renderPrefixFilterChips === "function") renderPrefixFilterChips();
+  closeAddSystemModal();
+  const form = document.getElementById("custom-system-form");
+  if (form) form.reset();
+  const container = document.getElementById("planet-rows-container");
+  if (container) container.innerHTML = "";
+
+  selectSystem(newId);
+}
+
+// --- Bind All UI Button Events ---
+function setupEventListeners() {
+  const on = (id, event, handler) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener(event, handler);
+  };
+
+  // Top Bar Controls
+  on("btn-toggle-systems", "click", () => toggleSystemSidebar());
+  on("btn-close-sidebar", "click", () => toggleSystemSidebar(false));
+  on("btn-mode-2d", "click", () => switchViewMode("2d"));
+  on("btn-mode-3d", "click", () => switchViewMode("3d"));
+  on("btn-hz-toggle", "click", toggleHabitableZone);
+  on("btn-scale-toggle", "click", toggleScaleMode);
+  on("btn-orbit-toggle", "click", toggleOrbits);
+  on("btn-label-toggle", "click", toggleLabels);
+  on("btn-reset-camera", "click", resetCamera);
+  on("btn-settings-toggle", "click", () => toggleSettingsPanel());
+  on("btn-close-settings", "click", () => toggleSettingsPanel(false));
+
+  // Settings Panel Buttons
+  on("btn-lang-th", "click", () => setLanguage("th"));
+  on("btn-lang-en", "click", () => setLanguage("en"));
+  on("btn-bg-stars", "click", () => setStarfieldMode(true));
+  on("btn-bg-black", "click", () => setStarfieldMode(false));
+  on("btn-light-normal", "click", () => setRealisticLighting(false));
+  on("btn-light-realistic", "click", () => setRealisticLighting(true));
+
+  // Info Drawer & Tracking Controls
+  on("btn-close-drawer", "click", closeInfoDrawer);
+  on("btn-track-drawer", "click", toggleTrackSelected);
+  on("btn-stop-tracking", "click", stopTracking);
+
+  // Bottom Speed & Playback Controls
+  on("btn-play-pause", "click", togglePlayPause);
+  on("speed-slider", "input", (e) => updateSpeed(e.target.value));
+  document.querySelectorAll(".speed-preset-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const spd = parseFloat(btn.getAttribute("data-speed"));
+      if (!isNaN(spd)) setPresetSpeed(spd);
+    });
+  });
+
+  // Add Custom System Modal
+  on("btn-add-system", "click", openAddSystemModal);
+  on("btn-close-modal", "click", closeAddSystemModal);
+  on("modal-btn-cancel", "click", closeAddSystemModal);
+  on("modal-btn-add-planet", "click", addPlanetFormRow);
+  on("custom-system-form", "submit", handleCreateCustomSystem);
+
+  // Close settings popover when clicking outside
+  document.addEventListener("click", (e) => {
     if (!isSettingsOpen) return;
     const panel = document.getElementById("settings-panel");
     const btn = document.getElementById("btn-settings-toggle");
