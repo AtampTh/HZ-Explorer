@@ -42,6 +42,40 @@ function getActiveFilterCount() {
   return count;
 }
 
+function getSystemHZStatus(sys) {
+  if (!sys || !Array.isArray(sys.planets)) return { hasPermanent: false, hasPartial: false };
+  const hzMin = parseFloat(sys.hzMinAU ?? sys.hzInner ?? sys.star?.hzInner ?? 0);
+  const hzMax = parseFloat(sys.hzMaxAU ?? sys.hzOuter ?? sys.star?.hzOuter ?? 0);
+  if (!hzMin || !hzMax || hzMax <= hzMin) return { hasPermanent: false, hasPartial: false };
+
+  let hasPermanent = false;
+  let hasPartial = false;
+
+  sys.planets.forEach(p => {
+    const a = parseFloat(p._resolvedAU || p.realDistAU || (typeof resolvePlanetAU === "function" ? resolvePlanetAU(sys, p) : 0));
+    const e = parseFloat(p._realEccentricity ?? p._eccentricity ?? p.eccentricity ?? 0);
+    if (!a || a <= 0) return;
+
+    const perihelion = a * (1 - e);
+    const aphelion = a * (1 + e);
+
+    const isAlwaysInside = perihelion >= hzMin && aphelion <= hzMax;
+    const isPartiallyInside = !isAlwaysInside && (aphelion >= hzMin && perihelion <= hzMax);
+
+    if (isAlwaysInside || (p.habitable && e < 0.05 && a >= hzMin && a <= hzMax)) {
+      p._hzStatus = "permanent";
+      hasPermanent = true;
+    } else if (isPartiallyInside || p.habitable) {
+      p._hzStatus = "partial";
+      hasPartial = true;
+    } else {
+      p._hzStatus = "none";
+    }
+  });
+
+  return { hasPermanent, hasPartial };
+}
+
 function systemMatchesAdvancedFilters(sys) {
   if (!sys) return false;
   if (advancedFilters.featuredOnly && !sys._featured) return false;
@@ -427,6 +461,7 @@ function renderSystemList() {
     const isSelected = key === currentSystemId;
     const isSol = key === "sol";
     const feat = sys._featured;
+    const hzStatus = getSystemHZStatus(sys);
 
     let cardStyleClass;
     if (isSol) {
@@ -447,21 +482,29 @@ function renderSystemList() {
       selectSystem(key);
       if (window.innerWidth < 768) toggleSystemSidebar(false);
     };
-    
+
+    const metaInfo = sys.discoveryYear || sys.distance || sys.star?.desc || "";
     const subText = isSol
       ? `${t("ourSolarTag")} • ${sys.planets.length} ${t("planetUnit")}`
       : feat
         ? `${getFeaturedTag(feat)} • ${sys.planets.length} ${t("planetShortUnit")}`
-        : `${sys.planets.length} ${t("planetUnit")} • ${sys.discoveryYear}`;
+        : `${sys.planets.length} ${t("planetUnit")}${metaInfo ? ` • ${metaInfo}` : ""}`;
+
+    const hzTagHtml = hzStatus.hasPermanent
+      ? `<span class="px-1.5 py-0.2 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[9px] font-semibold flex-shrink-0">${currentLang === "en" ? "Always in HZ" : "อยู่ใน HZ ตลอด"}</span>`
+      : hzStatus.hasPartial
+        ? `<span class="px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[9px] font-semibold flex-shrink-0">${currentLang === "en" ? "Partial HZ" : "บางช่วง"}</span>`
+        : "";
 
     row.innerHTML = `
       <div class="flex items-center gap-2.5 min-w-0 flex-1">
         <div class="w-3 h-3 rounded-full flex-shrink-0" style="background-color: ${sys.star.color}; box-shadow: 0 0 6px ${sys.star.color}"></div>
         <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-1.5 flex-wrap">
             <span class="text-xs truncate">${getDisplaySystemName(sys)}</span>
             ${isSol ? `<span class="px-1.5 py-0.2 rounded bg-purple-500/25 border border-purple-400/50 text-purple-200 text-[9px] font-semibold flex-shrink-0"><i class="fa-solid fa-earth-americas text-[8px] mr-0.5"></i>${t("solarTagShort")}</span>` : ''}
             ${feat ? `<span class="px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[9px] font-semibold flex-shrink-0"><i class="fa-solid fa-star text-[8px] mr-0.5"></i>${t("featuredTagShort")}</span>` : ''}
+            ${hzTagHtml}
           </div>
           <div class="text-[10px] ${feat ? 'text-amber-200/75' : (isSol ? 'text-purple-200/80' : 'opacity-60')} truncate">
             ${subText}
