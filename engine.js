@@ -1747,62 +1747,78 @@ function toggleGravityGrid() {
       ? "px-2 md:px-2.5 py-1.5 md:py-2 text-xs rounded-lg bg-cyan-600/35 text-cyan-300 hover:bg-cyan-600/45 transition-all border border-cyan-400/70 shadow-[0_0_12px_rgba(34,211,238,0.28)] flex items-center gap-1.5"
       : "px-2 md:px-2.5 py-1.5 md:py-2 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all border border-slate-700 flex items-center gap-1.5";
   }
-  if (gravityGrid3D) { gravityGrid3D.visible = showGravityGrid; if (showGravityGrid) update3DGravityGrid(); }
+  if (gravityGrid3D) {
+    gravityGrid3D.visible = showGravityGrid;
+    if (showGravityGrid) update3DGravityGrid();
+  } else if (showGravityGrid && scene3D && systemsData[currentSystemId]) {
+    build3DGravityGrid(systemsData[currentSystemId]);
+  }
 }
 
-// --- 2D Warped Spacetime Grid Renderer (No Star Cutting / No Spikes) ---
+// --- 2D Warped Spacetime Grid Renderer (Smooth Non-Folding Plummer Pull, No Star Clip/Attach) ---
 function draw2DGravityGrid(sys, centerX, centerY, starRadiusScreen) {
   if (!showGravityGrid || !sys) return;
-  const w = canvas2D.width, h = canvas2D.height, starSolarM = sys.star._parsedSolarM || parseStarSolarMass(sys);
-  const starMaskR = Math.max(18, starRadiusScreen * 1.06);
+  const w = canvas2D.width, h = canvas2D.height;
+  const starSolarM = sys.star._parsedSolarM || parseStarSolarMass(sys);
+  const starMaskR = Math.max(14, starRadiusScreen * 1.15);
+
+  const starWellR = Math.max(54, starRadiusScreen * 3.0);
+  const starWellA = Math.min(0.40, 0.24 + Math.pow(Math.min(starSolarM, 8), 0.3) * 0.10);
   const sources = [{
     x: centerX,
     y: centerY,
-    strength: (900 + Math.min(1800, Math.pow(starSolarM, 0.45) * 1200)) * Math.max(0.35, Math.min(1.6, Math.sqrt(zoom2D))),
-    coreR: Math.max(58, starRadiusScreen * 2.6)
+    A: starWellA,
+    r2: starWellR * starWellR
   }];
 
   if (Array.isArray(sys.planets)) {
     for (let i = 0; i < sys.planets.length; i++) {
-      const p = sys.planets[i], distScreen = getPlanetDist(sys, p) * zoom2D;
-      const sx = centerX + Math.cos(p.angle) * distScreen, sy = centerY + Math.sin(p.angle) * distScreen;
-      if (sx < -250 || sx > w + 250 || sy < -250 || sy > h + 250) continue;
-      const earthM = p._parsedEarthM || parsePlanetEarthMass(p) || Math.pow(p._parsedEarthR || 1, 2.2);
-      const pSizeScreen = isRealisticScale ? Math.max(getPlanetRealRadius(p, sys) * zoom2D, 2.2) : Math.max(getPlanetSchematicSize(p) * zoom2D, 2.4);
-      sources.push({
-        x: sx,
-        y: sy,
-        strength: (110 + Math.min(680, Math.pow(earthM, 0.35) * 90)) * Math.max(0.45, Math.min(1.5, Math.sqrt(zoom2D))),
-        coreR: Math.max(24, pSizeScreen * 3.0)
-      });
+      const p = sys.planets[i];
+      const distScreen = getPlanetDist(sys, p) * zoom2D;
+      const sx = centerX + Math.cos(p.angle) * distScreen;
+      const sy = centerY + Math.sin(p.angle) * distScreen;
+      if (sx < -320 || sx > w + 320 || sy < -320 || sy > h + 320) continue;
+      const earthM = Math.max(0.05, p._parsedEarthM || parsePlanetEarthMass(p) || Math.pow(p._parsedEarthR || 1, 2.2));
+      const pSizeScreen = isRealisticScale
+        ? Math.max(getPlanetRealRadius(p, sys) * zoom2D, 2.2)
+        : Math.max(getPlanetSchematicSize(p) * zoom2D, 2.4);
+      const pWellR = Math.max(20, Math.min(72, pSizeScreen * 3.8 + Math.pow(Math.min(earthM, 600), 0.25) * 6));
+      const pWellA = Math.min(0.18, 0.05 + Math.pow(Math.min(earthM, 600), 0.22) * 0.038);
+      sources.push({ x: sx, y: sy, A: pWellA, r2: pWellR * pWellR });
     }
   }
 
-  const rawStep = 56 * zoom2D, exp = Math.floor(Math.log2(Math.max(0.0001, rawStep / 48)));
-  const gridStep = Math.max(28, Math.min(96, rawStep / Math.pow(2, exp)));
+  const rawStep = 56 * zoom2D;
+  const exp = Math.floor(Math.log2(Math.max(0.0001, rawStep / 36)));
+  const gridStep = Math.max(36, Math.min(72, rawStep / Math.pow(2, exp)));
 
   const warpPoint = (gx, gy) => {
     let dxTotal = 0, dyTotal = 0;
     for (let s = 0; s < sources.length; s++) {
-      const src = sources[s], vx = src.x - gx, vy = src.y - gy, d2 = vx * vx + vy * vy, dist = Math.sqrt(d2);
-      if (dist < 0.001) continue;
-      // Softened Plummer-like pull that decays to 0 inside the star core so lines never cross/spike
-      const coreFade = s === 0 ? Math.min(1, Math.max(0, (dist - starMaskR * 0.5) / Math.max(1, starMaskR * 1.4))) : 1;
-      const denom = Math.sqrt(d2 + src.coreR * src.coreR);
-      const pull = Math.min(dist * 0.32, (src.strength / (denom * denom)) * src.coreR * coreFade);
-      dxTotal += (vx / dist) * pull;
-      dyTotal += (vy / dist) * pull;
+      const src = sources[s];
+      const vx = src.x - gx, vy = src.y - gy;
+      const d2 = vx * vx + vy * vy;
+      const dist = Math.sqrt(d2);
+      const starFade = s === 0 ? Math.min(1, Math.max(0, (dist - starMaskR * 0.85) / Math.max(1, starMaskR * 1.4))) : 1;
+      const factor = ((src.A * src.r2) / (d2 + src.r2)) * starFade;
+      dxTotal += vx * factor;
+      dyTotal += vy * factor;
     }
     return [gx + dxTotal, gy + dyTotal];
   };
 
-  const margin = gridStep * 2.5;
-  const startX = centerX + Math.floor((-margin - centerX) / gridStep) * gridStep, endX = w + margin;
-  const startY = centerY + Math.floor((-margin - centerY) / gridStep) * gridStep, endY = h + margin;
-  const subStep = Math.max(8, gridStep / 6);
+  const margin = gridStep * 3;
+  const startX = centerX + Math.floor((-margin - centerX) / gridStep) * gridStep;
+  const endX = w + margin;
+  const startY = centerY + Math.floor((-margin - centerY) / gridStep) * gridStep;
+  const endY = h + margin;
+  const subStep = Math.max(4, gridStep / 12);
 
   ctx2D.save();
-  ctx2D.lineWidth = 1.05; ctx2D.lineJoin = "round"; ctx2D.lineCap = "round"; ctx2D.strokeStyle = "rgba(56, 189, 248, 0.28)";
+  ctx2D.lineWidth = 1.05;
+  ctx2D.lineJoin = "round";
+  ctx2D.lineCap = "round";
+  ctx2D.strokeStyle = "rgba(56, 189, 248, 0.30)";
 
   for (let gx = startX; gx <= endX; gx += gridStep) {
     let penDown = false;
@@ -1827,101 +1843,379 @@ function draw2DGravityGrid(sys, centerX, centerY, starRadiusScreen) {
   ctx2D.restore();
 }
 
-// --- 3D Warped Spacetime Gravity Well Mesh Builder & Updater (No Star Cutting / No Spikes) ---
-const GRAVITY_GRID_SEGMENTS = 160;
+// --- 3D GPU-Accelerated Curved Spacetime Gravity Well (Clean Star Clearance, Zero Attachment/Spikes) ---
+const GRAVITY_GRID_SEGMENTS = 220;
+const GRAVITY_MAX_PLANETS = 24;
 
 function build3DGravityGrid(sys) {
   if (!scene3D) return;
-  if (gravityGrid3D) { gravityGrid3D.geometry?.dispose(); gravityGrid3D.material?.dispose(); scene3D.remove(gravityGrid3D); gravityGrid3D = null; }
+  if (gravityGrid3D) {
+    gravityGrid3D.geometry?.dispose();
+    gravityGrid3D.material?.dispose();
+    scene3D.remove(gravityGrid3D);
+    gravityGrid3D = null;
+  }
+
   let maxDist = 280;
-  sys?.planets?.forEach(p => { const a = getPlanetSemiMajorAxis(sys, p); if (a > maxDist) maxDist = a; });
-  const extent = Math.min(85000, Math.max(260, maxDist * 1.45)), segs = GRAVITY_GRID_SEGMENTS;
-  const coords = new Float32Array(segs + 1);
-  // Smooth spacing (less extreme than 2.6 so outer/inner transitions never fold into spikes)
+  sys?.planets?.forEach(p => {
+    const a = getPlanetSemiMajorAxis(sys, p);
+    if (a > maxDist) maxDist = a;
+  });
+  const extent = isRealisticScale
+    ? Math.min(85000, Math.max(400, maxDist * 1.55))
+    : Math.min(85000, Math.max(360, maxDist * 1.68));
+
+  const segs = GRAVITY_GRID_SEGMENTS;
+  const row = segs + 1;
+  const coords = new Float32Array(row);
   for (let i = 0; i <= segs; i++) {
-    const u = (i / segs) * 2 - 1, absU = Math.abs(u);
-    coords[i] = (u < 0 ? -1 : 1) * (0.42 * absU + 0.58 * Math.pow(absU, 1.65)) * extent;
+    const u = (i / segs) * 2.0 - 1.0;
+    const absU = Math.abs(u);
+    const sign = u < 0 ? -1.0 : 1.0;
+    if (isRealisticScale) {
+      coords[i] = sign * (0.002 * absU + 0.05 * Math.pow(absU, 2.5) + 0.948 * Math.pow(absU, 4.5)) * extent;
+    } else {
+      coords[i] = sign * (0.28 * absU + 0.72 * Math.pow(absU, 1.9)) * extent;
+    }
   }
-  const totalVerts = (segs + 1) * 2 * (segs + 1);
-  const baseXZ = new Float32Array(totalVerts * 2), positions = new Float32Array(totalVerts * 3), colors = new Float32Array(totalVerts * 3), indices = [];
-  let vIdx = 0;
-  for (let iz = 0; iz <= segs; iz++) for (let ix = 0; ix <= segs; ix++) {
-    baseXZ[vIdx * 2] = coords[ix]; baseXZ[vIdx * 2 + 1] = coords[iz]; positions[vIdx * 3] = coords[ix]; positions[vIdx * 3 + 2] = coords[iz];
-    colors[vIdx * 3] = 0.14; colors[vIdx * 3 + 1] = 0.65; colors[vIdx * 3 + 2] = 0.95;
-    if (ix < segs) indices.push(vIdx, vIdx + 1); vIdx++;
+
+  const positions = new Float32Array(row * row * 3);
+  let ptr = 0;
+  for (let iz = 0; iz <= segs; iz++) {
+    const z = coords[iz];
+    for (let ix = 0; ix <= segs; ix++) {
+      positions[ptr++] = coords[ix];
+      positions[ptr++] = 0.0;
+      positions[ptr++] = z;
+    }
   }
-  for (let ix = 0; ix <= segs; ix++) for (let iz = 0; iz <= segs; iz++) {
-    baseXZ[vIdx * 2] = coords[ix]; baseXZ[vIdx * 2 + 1] = coords[iz]; positions[vIdx * 3] = coords[ix]; positions[vIdx * 3 + 2] = coords[iz];
-    colors[vIdx * 3] = 0.14; colors[vIdx * 3 + 1] = 0.65; colors[vIdx * 3 + 2] = 0.95;
-    if (iz < segs) indices.push(vIdx, vIdx + 1); vIdx++;
+
+  const indices = new Uint16Array(segs * segs * 6);
+  let idxPtr = 0;
+  for (let iz = 0; iz < segs; iz++) {
+    for (let ix = 0; ix < segs; ix++) {
+      const a = iz * row + ix;
+      const b = a + 1;
+      const c = a + row;
+      const d = c + 1;
+      indices[idxPtr++] = a;
+      indices[idxPtr++] = c;
+      indices[idxPtr++] = b;
+      indices[idxPtr++] = b;
+      indices[idxPtr++] = c;
+      indices[idxPtr++] = d;
+    }
   }
+
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  geo.setIndex(indices);
-  gravityGrid3D = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.48, depthWrite: false }));
-  gravityGrid3D.renderOrder = -2; gravityGrid3D.frustumCulled = false; gravityGrid3D.visible = showGravityGrid;
-  gravityGrid3D.userData = { baseXZ, extent, totalVerts };
+  geo.setIndex(new THREE.BufferAttribute(indices, 1));
+
+  const planetUniforms = [];
+  for (let i = 0; i < GRAVITY_MAX_PLANETS; i++) {
+    planetUniforms.push(new THREE.Vector4(0, 0, 0, 0));
+  }
+
+  const hasDerivatives = !!(
+    renderer3D &&
+    (renderer3D.capabilities?.isWebGL2 || renderer3D.extensions?.get("OES_standard_derivatives"))
+  );
+
+  const uniforms = {
+    uExtent: { value: extent },
+    uBaseOffset: { value: 26.0 },
+    uStarDepth1: { value: 24.0 },
+    uStarInvS1Sq: { value: 1.0 / (125.0 * 125.0) },
+    uStarDepth2: { value: 26.0 },
+    uStarInvS2Sq: { value: 1.0 / (52.0 * 52.0) },
+    uTotalStarD: { value: 50.0 },
+    uStarRadius: { value: 15.4 },
+    uPlanetCount: { value: 0 },
+    uPlanets: { value: planetUniforms },
+    uGridStep: { value: extent / 16.0 },
+    uAdaptiveMode: { value: isRealisticScale ? 1.0 : 0.0 },
+    uCamDist: { value: 780.0 },
+    uTime: { value: 0.0 }
+  };
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    defines: hasDerivatives ? { HAS_DERIVATIVES: 1 } : {},
+    extensions: { derivatives: true },
+    transparent: true,
+    depthWrite: true,
+    depthTest: true,
+    side: THREE.DoubleSide,
+    vertexShader: `
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+
+      #define MAX_WELLS 24
+      uniform float uBaseOffset;
+      uniform float uStarDepth1;
+      uniform float uStarInvS1Sq;
+      uniform float uStarDepth2;
+      uniform float uStarInvS2Sq;
+      uniform float uTotalStarD;
+      uniform float uStarRadius;
+      uniform int uPlanetCount;
+      uniform vec4 uPlanets[MAX_WELLS];
+
+      varying vec2 vWorldXZ;
+      varying float vWellDepthNorm;
+      varying float vPlanetGlow;
+      varying vec3 vViewNormal;
+      varying vec3 vViewPos;
+      varying float vStarGapMask;
+
+      void main() {
+        float x = position.x;
+        float z = position.z;
+        float r2 = x * x + z * z;
+        float r = sqrt(r2);
+
+        // Smooth C-infinity dual well (strictly monotonic downward, zero upward pull into star)
+        float k1 = 1.0 + r2 * uStarInvS1Sq;
+        float invSqrtK1 = inversesqrt(k1);
+        float yStar1 = -uStarDepth1 * invSqrtK1;
+        float dk1 = uStarDepth1 * uStarInvS1Sq * invSqrtK1 / k1;
+
+        float k2 = 1.0 + r2 * uStarInvS2Sq;
+        float invK2 = 1.0 / k2;
+        float yStar2 = -uStarDepth2 * invK2;
+        float dk2 = 2.0 * uStarDepth2 * uStarInvS2Sq * invK2 * invK2;
+
+        float y = -uBaseOffset + yStar1 + yStar2;
+        float dydx = (dk1 + dk2) * x;
+        float dydz = (dk1 + dk2) * z;
+
+        float pSum = 0.0;
+        for (int i = 0; i < MAX_WELLS; i++) {
+          if (i >= uPlanetCount) break;
+          vec4 pw = uPlanets[i];
+          float dx = x - pw.x;
+          float dz = z - pw.y;
+          float d2 = dx * dx + dz * dz;
+          float kp = 1.0 + d2 * pw.w;
+          float invKp = 1.0 / kp;
+          float pDrop = pw.z * invKp;
+          y -= pDrop;
+          float dkp = 2.0 * pw.z * pw.w * invKp * invKp;
+          dydx += dkp * dx;
+          dydz += dkp * dz;
+          pSum += pDrop;
+        }
+
+        // Clean physical clearance gap directly beneath star bottom so the grid never clips or touches the star
+        float minFloorY = -uStarRadius * 1.48;
+        if (y > minFloorY) {
+          float tGap = clamp((r - uStarRadius * 0.45) / max(0.001, uStarRadius * 0.90), 0.0, 1.0);
+          y = mix(minFloorY, min(y, minFloorY), tGap);
+        }
+
+        vec3 displaced = vec3(x, y, z);
+        vec3 wNorm = normalize(vec3(-dydx, 1.0, -dydz));
+
+        vWorldXZ = vec2(x, z);
+        vWellDepthNorm = clamp((-y - uBaseOffset) / max(0.001, uTotalStarD), 0.0, 1.35);
+        vPlanetGlow = clamp(pSum / max(0.001, uTotalStarD * 0.28), 0.0, 1.0);
+        vStarGapMask = smoothstep(uStarRadius * 0.92, uStarRadius * 1.55, r);
+        vViewNormal = normalize(normalMatrix * wNorm);
+
+        vec4 mvPosition = modelViewMatrix * vec4(displaced, 1.0);
+        vViewPos = -mvPosition.xyz;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <logdepthbuf_vertex>
+      }
+    `,
+    fragmentShader: `
+      #include <common>
+      #include <logdepthbuf_pars_fragment>
+
+      uniform float uExtent;
+      uniform float uGridStep;
+      uniform float uStarRadius;
+      uniform float uAdaptiveMode;
+      uniform float uCamDist;
+      uniform float uTime;
+
+      varying vec2 vWorldXZ;
+      varying float vWellDepthNorm;
+      varying float vPlanetGlow;
+      varying vec3 vViewNormal;
+      varying vec3 vViewPos;
+      varying float vStarGapMask;
+
+      vec2 safeFw2(vec2 c) {
+      #ifdef HAS_DERIVATIVES
+        return max(fwidth(c), vec2(0.0001));
+      #else
+        return vec2(0.015);
+      #endif
+      }
+
+      float safeFw1(float c) {
+      #ifdef HAS_DERIVATIVES
+        return max(fwidth(c), 0.0001);
+      #else
+        return 0.015;
+      #endif
+      }
+
+      float computeGridAlpha(vec2 worldXZ, float stepSize, float widthPx) {
+        vec2 coord = worldXZ / max(0.0001, stepSize);
+        vec2 fw = safeFw2(coord);
+        vec2 grid = abs(fract(coord - 0.5) - 0.5) / fw;
+        float d = min(grid.x, grid.y);
+        float line = 1.0 - smoothstep(max(0.0, widthPx - 0.65), widthPx + 0.65, d);
+        float maxFw = max(fw.x, fw.y);
+        float moireFade = 1.0 - smoothstep(0.16, 0.50, maxFw);
+        return line * moireFade;
+      }
+
+      void main() {
+        float r = length(vWorldXZ);
+        float edgeFade = 1.0 - smoothstep(uExtent * 0.56, uExtent * 0.96, r);
+        if (edgeFade <= 0.004) discard;
+
+        float starCutout = mix(0.06, 1.0, vStarGapMask);
+        float wellN = clamp(vWellDepthNorm, 0.0, 1.0);
+        float majorGrid = 0.0;
+        float minorGrid = 0.0;
+
+        if (uAdaptiveMode > 0.5) {
+          float targetStep = max(uStarRadius * 0.8, uCamDist * 0.14);
+          float logS = log2(targetStep);
+          float lvl0 = floor(logS);
+          float blend = fract(logS);
+          float s0 = exp2(lvl0);
+          float s1 = s0 * 2.0;
+          majorGrid = mix(
+            computeGridAlpha(vWorldXZ, s0, 1.25),
+            computeGridAlpha(vWorldXZ, s1, 1.25),
+            blend
+          );
+          minorGrid = computeGridAlpha(vWorldXZ, s0 * 0.5, 0.90) * (1.0 - blend) * 0.35;
+        } else {
+          majorGrid = computeGridAlpha(vWorldXZ, uGridStep, 1.20);
+          float subFade = 1.0 - smoothstep(uExtent * 0.95, uExtent * 2.2, uCamDist);
+          minorGrid = computeGridAlpha(vWorldXZ, uGridStep * 0.5, 0.85) * 0.24 * subFade;
+        }
+
+        float cCoord = vWellDepthNorm * 6.5;
+        float cFw = safeFw1(cCoord);
+        float cDist = abs(fract(cCoord - 0.5) - 0.5) / cFw;
+        float cMoire = 1.0 - smoothstep(0.16, 0.48, cFw);
+        float contour = (1.0 - smoothstep(0.15, 1.15, cDist)) * cMoire * smoothstep(0.08, 0.22, vWellDepthNorm) * 0.22;
+
+        float lineStrength = clamp(majorGrid + minorGrid + contour, 0.0, 1.0);
+
+        vec3 nView = normalize(vViewNormal);
+        vec3 vDir = normalize(vViewPos);
+        if (!gl_FrontFacing) nView = -nView;
+        float ndotv = clamp(abs(dot(nView, vDir)), 0.0, 1.0);
+        float fresnel = pow(max(0.0001, 1.0 - ndotv), 2.2);
+
+        float bowlGlow = exp(-r * r / max(1.0, uStarRadius * uStarRadius * 4.5)) * 0.32;
+
+        float backFactor = gl_FrontFacing ? 1.0 : 0.48;
+        float fillAlpha = (mix(0.05, 0.54, smoothstep(0.02, 0.80, wellN)) + fresnel * 0.14 * wellN + bowlGlow * 0.22) * backFactor * starCutout;
+
+        vec3 fillColor = mix(vec3(0.01, 0.04, 0.11), vec3(0.02, 0.16, 0.32), wellN);
+        fillColor += vec3(0.06, 0.38, 0.58) * (fresnel * 0.45 * wellN + bowlGlow * 0.65);
+
+        vec3 lineColor = mix(vec3(0.08, 0.58, 0.92), vec3(0.42, 0.95, 1.0), clamp(wellN * 0.85 + 0.15, 0.0, 1.0));
+        lineColor = mix(lineColor, vec3(0.58, 1.0, 0.98), vPlanetGlow * 0.55);
+        lineColor += vec3(0.10, 0.25, 0.30) * contour * (0.65 + 0.35 * sin(uTime * 1.4 - vWellDepthNorm * 8.0));
+
+        float lineAlpha = lineStrength * mix(0.32, 0.88, clamp(wellN * 0.78 + vPlanetGlow * 0.5 + 0.22, 0.0, 1.0));
+        lineAlpha *= (gl_FrontFacing ? 1.0 : 0.62) * starCutout;
+
+        float finalAlpha = max(fillAlpha, lineAlpha) * edgeFade;
+        vec3 finalColor = mix(fillColor, lineColor, clamp(lineAlpha / max(0.001, max(fillAlpha, lineAlpha)), 0.0, 1.0));
+
+        gl_FragColor = vec4(finalColor, clamp(finalAlpha, 0.0, 0.95));
+        #include <logdepthbuf_fragment>
+      }
+    `
+  });
+
+  gravityGrid3D = new THREE.Mesh(geo, mat);
+  gravityGrid3D.renderOrder = -2;
+  gravityGrid3D.frustumCulled = false;
+  gravityGrid3D.visible = showGravityGrid;
+  gravityGrid3D.userData = { extent, planetUniforms };
   scene3D.add(gravityGrid3D);
+
   if (showGravityGrid) update3DGravityGrid();
 }
 
 function update3DGravityGrid() {
-  if (!gravityGrid3D || !showGravityGrid) return;
+  if (!gravityGrid3D || !showGravityGrid || !gravityGrid3D.material?.uniforms) return;
   const sys = systemsData[currentSystemId];
   if (!sys) return;
-  const { baseXZ, extent, totalVerts } = gravityGrid3D.userData;
-  const posAttr = gravityGrid3D.geometry.getAttribute("position"), colAttr = gravityGrid3D.geometry.getAttribute("color");
-  const posArr = posAttr.array, colArr = colAttr.array;
+
+  const u = gravityGrid3D.material.uniforms;
   const starR = starMesh3D ? (starMesh3D.userData.baseRadius || 15) : 15;
-  const starSolarM = sys.star._parsedSolarM || parseStarSolarMass(sys);
+  const starSolarM = Math.max(0.05, sys.star._parsedSolarM || parseStarSolarMass(sys));
+  const massScale = Math.min(1.65, Math.pow(starSolarM, 0.32));
 
-  // Broad, smooth gravity well (never a narrow spike)
-  const starDepth = isRealisticScale
-    ? Math.max(starR * 1.6, Math.min(extent * 0.045, starR * 4.0))
-    : Math.max(26, Math.min(46, 28 + Math.pow(starSolarM, 0.35) * 9));
-  const starSigma = isRealisticScale
-    ? Math.max(starR * 14.0, extent * 0.16)
-    : Math.max(105, starR * 5.2);
-  const starSigma2 = starSigma * starSigma;
-  const starClipR2 = Math.pow(starR * 0.96, 2);
-
-  const planetWells = planetMeshes3D.map(pm => {
-    const earthM = pm.data._parsedEarthM || parsePlanetEarthMass(pm.data) || Math.pow(pm.data._parsedEarthR || 1, 2.2);
-    const pRadius = pm.currentWorldRadius || pm.baseSize || 3;
-    const pSigma = isRealisticScale ? Math.max(pRadius * 12.0, extent * 0.045) : Math.max(36, pRadius * 6.5);
-    return {
-      x: pm.mesh.position.x,
-      z: pm.mesh.position.z,
-      depth: isRealisticScale ? Math.max(pRadius * 1.2, starDepth * 0.12) : Math.max(5, Math.min(16, 5 + Math.pow(earthM, 0.28) * 2.0)),
-      invSigma2: 1.0 / (pSigma * pSigma)
-    };
-  });
-
-  for (let i = 0; i < totalVerts; i++) {
-    const x = baseXZ[i * 2], z = baseXZ[i * 2 + 1];
-    const r2 = x * x + z * z;
-    const normR2 = r2 / starSigma2;
-
-    // Smooth softened well; if inside the star sphere, lift slightly below star center so it never cuts/pierces
-    let y = -starDepth / (1.0 + normR2 * 1.15);
-    for (let j = 0; j < planetWells.length; j++) {
-      const pw = planetWells[j], scaled = ((x - pw.x) ** 2 + (z - pw.z) ** 2) * pw.invSigma2;
-      if (scaled < 10.0) y -= pw.depth / (1.0 + scaled * 1.35);
-    }
-    if (r2 < starClipR2) {
-      const tMask = Math.sqrt(r2 / starClipR2);
-      y = -starR * 0.45 * (1.0 - tMask) + y * tMask;
-    }
-
-    posArr[i * 3 + 1] = y;
-    const edgeFade = Math.max(0.04, 1.0 - Math.pow(Math.max(Math.abs(x), Math.abs(z)) / extent, 2.4));
-    const wellGlow = Math.min(1.0, Math.abs(y) / Math.max(1, starDepth));
-    colArr[i * 3] = (0.10 + wellGlow * 0.30) * edgeFade;
-    colArr[i * 3 + 1] = (0.60 + wellGlow * 0.36) * edgeFade;
-    colArr[i * 3 + 2] = (0.94 + wellGlow * 0.06) * edgeFade;
+  let maxPlanetClearance = 0;
+  for (let i = 0; i < planetMeshes3D.length; i++) {
+    const pm = planetMeshes3D[i];
+    const pR = pm.currentWorldRadius || pm.baseSize || 2.5;
+    const clear = pm.data?.hasRing ? Math.max(pR * 1.55, pR * 0.85) : pR * 1.65;
+    if (clear > maxPlanetClearance) maxPlanetClearance = clear;
   }
-  posAttr.needsUpdate = true; colAttr.needsUpdate = true;
+
+  let baseOffset, d1, s1, d2, s2;
+  if (isRealisticScale) {
+    baseOffset = Math.max(starR * 1.65, maxPlanetClearance * 1.35);
+    d1 = starR * 3.0 * Math.max(0.65, massScale);
+    s1 = starR * 18.0;
+    d2 = starR * 2.2 * Math.max(0.65, massScale);
+    s2 = starR * 4.2;
+  } else {
+    baseOffset = Math.max(starR * 1.75, maxPlanetClearance * 1.2);
+    d1 = 22.0 * massScale;
+    s1 = Math.max(125.0, starR * 7.5);
+    d2 = 26.0 * massScale;
+    s2 = Math.max(52.0, starR * 3.1);
+  }
+
+  const starDepthTotal = Math.max(0.001, d1 + d2);
+
+  u.uBaseOffset.value = baseOffset;
+  u.uStarDepth1.value = d1;
+  u.uStarInvS1Sq.value = 1.0 / (s1 * s1);
+  u.uStarDepth2.value = d2;
+  u.uStarInvS2Sq.value = 1.0 / (s2 * s2);
+  u.uTotalStarD.value = starDepthTotal;
+  u.uStarRadius.value = starR;
+  u.uAdaptiveMode.value = isRealisticScale ? 1.0 : 0.0;
+  u.uTime.value = performance.now() * 0.001;
+
+  if (camera3D && controls3D) {
+    u.uCamDist.value = Math.max(starR * 1.5, camera3D.position.distanceTo(controls3D.target));
+  }
+
+  const pUniforms = u.uPlanets.value;
+  const count = Math.min(GRAVITY_MAX_PLANETS, planetMeshes3D.length);
+  for (let i = 0; i < count; i++) {
+    const pm = planetMeshes3D[i];
+    const px = pm.pivot ? pm.pivot.position.x : pm.mesh.position.x;
+    const pz = pm.pivot ? pm.pivot.position.z : pm.mesh.position.z;
+    const pRadius = pm.currentWorldRadius || pm.baseSize || 3;
+    const earthM = Math.max(0.05, pm.data._parsedEarthM || parsePlanetEarthMass(pm.data) || Math.pow(pm.data._parsedEarthR || 1, 2.2));
+    const pDepth = isRealisticScale
+      ? Math.max(pRadius * 2.2, Math.min(starDepthTotal * 0.25, pRadius * 1.8 + Math.pow(earthM, 0.22) * starR * 0.06))
+      : Math.max(3.0, Math.min(13.5, 2.4 + Math.pow(earthM, 0.28) * 1.75));
+    const pSigma = isRealisticScale
+      ? Math.max(pRadius * 14.0, starR * 2.0)
+      : Math.max(24.0, Math.min(58.0, pRadius * 6.5));
+    pUniforms[i].set(px, pz, pDepth, 1.0 / (pSigma * pSigma));
+  }
+  u.uPlanetCount.value = count;
 }
 
 // --- UI Toggles (Unified Bottom Dock) ---
@@ -2581,7 +2875,8 @@ function init3D() {
   const starGeo = new THREE.BufferGeometry(), starPos = [];
   for (let i = 0; i < 6000; i++) starPos.push((Math.random() - 0.5) * 180000, (Math.random() - 0.5) * 180000, (Math.random() - 0.5) * 180000);
   starGeo.setAttribute("position", new THREE.Float32BufferAttribute(starPos, 3));
-  starGroup3D = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.5, transparent: true, opacity: 0.85, sizeAttenuation: false }));
+  starGroup3D = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.5, transparent: true, opacity: 0.85, sizeAttenuation: false, depthWrite: false }));
+  starGroup3D.renderOrder = -10;
   starGroup3D.visible = showStarfield; scene3D.add(starGroup3D);
 
   raycaster3D = new THREE.Raycaster(); mouse3D = new THREE.Vector2();
@@ -2673,7 +2968,7 @@ function build3DScene() {
       const theta = (i / 180) * Math.PI * 2, r = getEllipticalRadiusAtAngle(semiMajor, ecc, omega, theta);
       orbitPts.push(new THREE.Vector3(Math.cos(theta) * r, Math.sin(theta - omega) * r * Math.sin(inc), Math.sin(theta) * r * Math.cos(inc)));
     }
-    const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(orbitPts), new THREE.LineBasicMaterial({ color: p.habitable ? 0x4ade80 : 0x93c5fd, transparent: true, opacity: showOrbits ? (p.habitable ? 0.55 : 0.32) : 0 }));
+    const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(orbitPts), new THREE.LineBasicMaterial({ color: p.habitable ? 0x4ade80 : 0x93c5fd, transparent: true, opacity: showOrbits ? (p.habitable ? 0.55 : 0.32) : 0, depthWrite: false }));
     line.userData = { planetId: p.id, habitable: !!p.habitable };
     scene3D.add(line); orbitLines3D.push(line);
 
@@ -2811,8 +3106,8 @@ function render3D(delta) {
     controls3D.target.add(deltaMove); camera3D.position.add(deltaMove); lastTrackedPos3D.copy(targetPos);
   }
 
-  update3DGravityGrid();
   controls3D.update();
+  update3DGravityGrid();
   renderer3D.render(scene3D, camera3D);
 }
 
