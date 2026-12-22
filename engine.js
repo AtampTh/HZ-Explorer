@@ -3015,19 +3015,28 @@ function animate(now) {
 
 // --- Controls & UI Event Listeners (Synced with index.html IDs) ---
 function switchViewMode(mode) {
-  viewMode = mode;
+  viewMode = mode === "3d" ? "3d" : "2d";
   const btn2d = document.getElementById("btn-mode-2d"), btn3d = document.getElementById("btn-mode-3d");
   const c2d = document.getElementById("canvas-container-2d"), c3d = document.getElementById("canvas-container-3d");
-  if (mode === "2d") {
+  if (viewMode === "2d") {
     if (btn2d) btn2d.className = "px-2.5 md:px-3 py-1 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md";
     if (btn3d) btn3d.className = "px-2.5 md:px-3 py-1 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
-    c2d?.classList.remove("hidden"); c3d?.classList.add("hidden"); resize2DCanvas();
+    c2d?.classList.remove("hidden"); c3d?.classList.add("hidden");
+    resize2DCanvas();
+    render2D();
   } else {
     if (btn3d) btn3d.className = "px-2.5 md:px-3 py-1 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md";
     if (btn2d) btn2d.className = "px-2.5 md:px-3 py-1 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
     c3d?.classList.remove("hidden"); c2d?.classList.add("hidden");
-    if (renderer3D && camera3D) { camera3D.aspect = window.innerWidth / window.innerHeight; camera3D.updateProjectionMatrix(); renderer3D.setSize(window.innerWidth, window.innerHeight); }
+    if (renderer3D && camera3D) {
+      camera3D.aspect = window.innerWidth / window.innerHeight;
+      camera3D.updateProjectionMatrix();
+      renderer3D.setSize(window.innerWidth, window.innerHeight);
+    }
+    if (hzMesh3D) hzMesh3D.visible = showHabitableZone;
+    render3D(0);
   }
+  syncToolbarStates();
   updateScaleBar();
 }
 
@@ -3046,14 +3055,21 @@ function toggleHabitableZone() {
   showHabitableZone = !showHabitableZone;
   if (hzMesh3D) hzMesh3D.visible = showHabitableZone;
   syncToolbarStates();
+  if (viewMode === "2d") render2D();
+  else render3D(0);
 }
 
 function toggleScaleMode() {
   isRealisticScale = !isRealisticScale;
+  const sys = systemsData[currentSystemId];
+  if (sys) calibrateSystemOrbits(sys);
   syncToolbarStates();
   build3DScene();
   resetAllViewCameras();
   if (trackedObject) zoomCameraToTrackedObject(trackedObject);
+  if (viewMode === "2d") render2D();
+  else render3D(0);
+  updateScaleBar();
 }
 
 function toggleOrbits() {
@@ -3148,71 +3164,67 @@ function addPlanetRow(name = "", dist = "1.0", size = "6", color = "#3498db", ha
       </div>
       <div>
         <label class="text-[10px] text-slate-400 block mb-0.5">${currentLang === "en" ? "Radius (R⊕)" : "รัศมี (R⊕)"}</label>
-        <input type="number" step="0.1" min="0.2" class="p-size w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-white" value="${size}" required>
+        <input type="number" step="0.1" min="0.2" max="30" class="p-size w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-white" value="${size}" required>
       </div>
       <div>
         <label class="text-[10px] text-slate-400 block mb-0.5">${currentLang === "en" ? "Color" : "สี"}</label>
-        <input type="color" class="p-color w-full h-7 rounded cursor-pointer bg-transparent" value="${color}">
+        <input type="color" class="p-color w-full h-[30px] bg-slate-950 border border-slate-700 rounded-lg cursor-pointer" value="${color}">
       </div>
     </div>
-    <label class="flex items-center gap-2 text-[11px] text-emerald-300 cursor-pointer pt-0.5">
-      <input type="checkbox" class="p-hz accent-emerald-500" ${habitable ? "checked" : ""}>
-      <span>${currentLang === "en" ? "Habitable Zone (HZ)" : "อยู่ในโซนเอื้อต่อสิ่งมีชีวิต (HZ)"}</span>
+    <label class="flex items-center gap-2 text-xs text-emerald-300 cursor-pointer">
+      <input type="checkbox" class="p-habitable rounded border-slate-600 bg-slate-950 text-emerald-500" ${habitable ? "checked" : ""}>
+      <span>${currentLang === "en" ? "In Habitable Zone" : "อยู่ในโซนเอื้อต่อสิ่งมีชีวิต"}</span>
     </label>
   `;
-  row.querySelector(".btn-remove-planet")?.addEventListener("click", () => row.remove());
+  row.querySelector(".btn-remove-planet").onclick = () => row.remove();
   container.appendChild(row);
 }
 
-function handleCustomSystemSubmit(e) {
+function handleAddSystemSubmit(e) {
   e.preventDefault();
-  const sysName = (document.getElementById("inp-sys-name")?.value || "").trim();
-  if (!sysName) return;
-  const year = (document.getElementById("inp-sys-year")?.value || "2026").trim();
-  const starName = (document.getElementById("inp-star-name")?.value || `${sysName} Star`).trim();
-  const starColor = document.getElementById("inp-star-color")?.value || "#ffaa00";
+  const name = (document.getElementById("sys-name")?.value || document.getElementById("new-sys-name")?.value || "").trim();
+  if (!name) return;
+  const year = (document.getElementById("sys-year")?.value || document.getElementById("new-sys-year")?.value || "2026").trim();
+  const starName = (document.getElementById("star-name")?.value || document.getElementById("new-star-name")?.value || `${name} A`).trim();
+  const starColor = document.getElementById("star-color")?.value || document.getElementById("new-star-color")?.value || "#fdb813";
 
-  const rows = Array.from(document.querySelectorAll("#planet-rows-container .planet-row"));
-  const planets = rows.map((row, idx) => {
-    const pName = (row.querySelector(".p-name")?.value || `Planet ${idx + 1}`).trim();
-    const au = Math.max(0.01, parseFloat(row.querySelector(".p-dist")?.value) || (1 + idx * 0.6));
-    const rEarth = Math.max(0.2, parseFloat(row.querySelector(".p-size")?.value) || 1.0);
-    const pColor = row.querySelector(".p-color")?.value || "#3b82f6";
-    const hab = Boolean(row.querySelector(".p-hz")?.checked);
-    return {
+  const planets = [];
+  document.querySelectorAll("#planet-rows-container .planet-row, #custom-planets-container .planet-row").forEach((row, idx) => {
+    const pName = row.querySelector(".p-name")?.value?.trim() || `${name} ${String.fromCharCode(98 + idx)}`;
+    const au = Math.max(0.01, parseFloat(row.querySelector(".p-dist")?.value) || (0.5 + idx * 0.6));
+    const earthR = Math.max(0.2, parseFloat(row.querySelector(".p-size")?.value) || 1.2);
+    const pColor = row.querySelector(".p-color")?.value || "#3498db";
+    const habitable = !!row.querySelector(".p-habitable")?.checked;
+    planets.push({
       id: `custom_p_${Date.now()}_${idx}`,
       name: pName,
       nameEn: pName,
       realDistAU: au,
-      realRadiusEarth: rEarth,
+      realRadiusEarth: earthR,
+      radius: `${earthR.toFixed(2)} R⊕`,
       periodDays: Math.round(365.25 * Math.pow(au, 1.5)),
       color: pColor,
-      habitable: hab,
-      desc: `Custom exoplanet in ${sysName} at ${au} AU.`
-    };
+      habitable,
+      angle: (idx * Math.PI * 0.7) % (Math.PI * 2),
+      desc: habitable ? `ดาวเคราะห์ในโซนเอื้อต่อสิ่งมีชีวิต โคจรห่าง ${au} AU` : `ดาวเคราะห์โคจรห่าง ${au} AU`,
+      descEn: habitable ? `Habitable Zone planet orbiting at ${au} AU.` : `Planet orbiting at ${au} AU.`
+    });
   });
 
   if (planets.length === 0) {
-    planets.push({
-      id: `custom_p_${Date.now()}_0`,
-      name: `${sysName} b`,
-      nameEn: `${sysName} b`,
-      realDistAU: 1.0,
-      realRadiusEarth: 1.0,
-      periodDays: 365.25,
-      color: "#34d399",
-      habitable: true
-    });
+    planets.push({ id: `custom_p_${Date.now()}`, name: `${name} b`, nameEn: `${name} b`, realDistAU: 1.0, realRadiusEarth: 1.2, radius: "1.20 R⊕", periodDays: 365, color: "#34d399", habitable: true, angle: 0 });
   }
 
   const sysId = `custom_${Date.now()}`;
   const newSys = {
     id: sysId,
-    name: sysName,
+    name,
     discoveryYear: year,
     type: "Custom System",
     isCustom: true,
-    star: { name: starName, radius: 20, realRadiusSolar: 1.0, color: starColor, mass: "1.0 M☉", displayRadius: "1.00 R☉", temp: "5,500 K" },
+    hzMinAU: 0.85,
+    hzMaxAU: 1.55,
+    star: { name: starName, radius: 20, realRadiusSolar: 1.0, color: starColor, mass: "1.0 M☉", displayRadius: "1.00 R☉", temp: "5,600 K" },
     planets
   };
 
@@ -3228,92 +3240,60 @@ function handleCustomSystemSubmit(e) {
   selectSystem(sysId);
 }
 
+function bindOnce(el, eventName, handler) {
+  if (!el) return;
+  const key = `bound_${eventName}`;
+  if (el.dataset[key]) return;
+  el.dataset[key] = "1";
+  el.addEventListener(eventName, handler);
+}
+
 function setupEventListeners() {
-  const on = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
-
-  // Top bar & panels
-  on("btn-toggle-systems", "click", () => toggleSystemSidebar());
-  on("btn-close-sidebar", "click", () => toggleSystemSidebar(false));
-  on("btn-mode-2d", "click", () => switchViewMode("2d"));
-  on("btn-mode-3d", "click", () => switchViewMode("3d"));
-  on("btn-hz-toggle", "click", toggleHabitableZone);
-  on("btn-scale-toggle", "click", toggleScaleMode);
-  on("btn-orbit-toggle", "click", toggleOrbits);
-  on("btn-label-toggle", "click", toggleLabels);
-  on("btn-reset-camera", "click", resetAllViewCameras);
-
-  // Settings panel
-  on("btn-settings-toggle", "click", e => { e.stopPropagation(); toggleSettingsPanel(); });
-  on("btn-close-settings", "click", () => toggleSettingsPanel(false));
-  on("btn-lang-th", "click", () => setLanguage("th"));
-  on("btn-lang-en", "click", () => setLanguage("en"));
-  on("btn-bg-stars", "click", () => setStarfieldMode(true));
-  on("btn-bg-black", "click", () => setStarfieldMode(false));
-  on("btn-light-normal", "click", () => setRealisticLighting(false));
-  on("btn-light-realistic", "click", () => setRealisticLighting(true));
-
-  // Drawer & tracking
-  on("btn-close-drawer", "click", closeInfoDrawer);
-  on("btn-track-drawer", "click", toggleTrackSelected);
-  on("btn-stop-tracking", "click", stopTracking);
-
-  // Bottom dock & speed
-  on("btn-play-pause", "click", togglePlayPause);
-  on("speed-slider", "input", e => updateSpeed(e.target.value));
+  bindOnce(document.getElementById("btn-mode-2d"), "click", () => switchViewMode("2d"));
+  bindOnce(document.getElementById("btn-mode-3d"), "click", () => switchViewMode("3d"));
+  bindOnce(document.getElementById("btn-play-pause"), "click", togglePlayPause);
+  bindOnce(document.getElementById("speed-slider"), "input", e => updateSpeed(e.target.value));
   document.querySelectorAll(".speed-preset-btn").forEach(btn => {
-    btn.addEventListener("click", () => setPresetSpeed(parseFloat(btn.getAttribute("data-speed")) || 1));
-  });
-  on("btn-close-planet-strip", "click", () => toggleUnifiedBottomDock(false));
-  on("btn-close-speed-bar", "click", () => toggleUnifiedBottomDock(false));
-  on("btn-open-planet-strip", "click", () => toggleUnifiedBottomDock(true));
-  on("btn-open-speed-bar", "click", () => toggleUnifiedBottomDock(true));
-
-  // Search clear
-  const searchInput = document.getElementById("system-search-input");
-  const clearSearchBtn = document.getElementById("btn-clear-search");
-  if (searchInput) {
-    searchInput.addEventListener("input", () => {
-      systemSearchQuery = searchInput.value.trim().toLowerCase();
-      clearSearchBtn?.classList.toggle("hidden", !systemSearchQuery);
-      if (typeof renderSystemList === "function") renderSystemList();
-    });
-  }
-  if (clearSearchBtn && searchInput) {
-    clearSearchBtn.addEventListener("click", () => {
-      searchInput.value = "";
-      systemSearchQuery = "";
-      clearSearchBtn.classList.add("hidden");
-      if (typeof renderSystemList === "function") renderSystemList();
-    });
-  }
-
-  // Custom system modal
-  on("btn-add-system", "click", openAddSystemModal);
-  on("btn-close-modal", "click", closeAddSystemModal);
-  on("modal-btn-cancel", "click", closeAddSystemModal);
-  on("modal-btn-add-planet", "click", () => addPlanetRow());
-  on("custom-system-form", "submit", handleCustomSystemSubmit);
-
-  // Close settings on outside click
-  document.addEventListener("click", e => {
-    if (!isSettingsOpen) return;
-    const panel = document.getElementById("settings-panel");
-    const btn = document.getElementById("btn-settings-toggle");
-    if (panel && !panel.contains(e.target) && btn && !btn.contains(e.target)) {
-      toggleSettingsPanel(false);
-    }
+    bindOnce(btn, "click", () => setPresetSpeed(parseFloat(btn.getAttribute("data-speed"))));
   });
 
-  // Keyboard shortcuts
-  window.addEventListener("keydown", e => {
-    if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
-    if (e.code === "Space") { e.preventDefault(); togglePlayPause(); }
-    else if (e.key === "r" || e.key === "R") resetAllViewCameras();
-    else if (e.key === "h" || e.key === "H") toggleHabitableZone();
-    else if (e.key === "Escape") {
-      toggleSettingsPanel(false);
-      closeAddSystemModal();
-      closeInfoDrawer();
-    }
+  bindOnce(document.getElementById("btn-hz-toggle"), "click", toggleHabitableZone);
+  bindOnce(document.getElementById("btn-scale-toggle"), "click", toggleScaleMode);
+  bindOnce(document.getElementById("btn-orbit-toggle"), "click", toggleOrbits);
+  bindOnce(document.getElementById("btn-label-toggle"), "click", toggleLabels);
+  bindOnce(document.getElementById("btn-reset-camera"), "click", () => {
+    resetAllViewCameras();
+    if (trackedObject) zoomCameraToTrackedObject(trackedObject);
   });
+
+  bindOnce(document.getElementById("btn-toggle-systems"), "click", () => toggleSystemSidebar());
+  bindOnce(document.getElementById("btn-close-sidebar"), "click", () => toggleSystemSidebar(false));
+  bindOnce(document.getElementById("btn-settings-toggle"), "click", () => toggleSettingsPanel());
+  bindOnce(document.getElementById("btn-close-settings"), "click", () => toggleSettingsPanel(false));
+
+  bindOnce(document.getElementById("btn-lang-th"), "click", () => setLanguage("th"));
+  bindOnce(document.getElementById("btn-lang-en"), "click", () => setLanguage("en"));
+  bindOnce(document.getElementById("btn-bg-stars"), "click", () => setStarfieldMode(true));
+  bindOnce(document.getElementById("btn-bg-black"), "click", () => setStarfieldMode(false));
+  bindOnce(document.getElementById("btn-light-normal"), "click", () => setRealisticLighting(false));
+  bindOnce(document.getElementById("btn-light-realistic"), "click", () => setRealisticLighting(true));
+
+  bindOnce(document.getElementById("btn-close-drawer"), "click", closeInfoDrawer);
+  bindOnce(document.getElementById("btn-track-drawer"), "click", toggleTrackSelected);
+  bindOnce(document.getElementById("btn-stop-tracking"), "click", stopTracking);
+
+  bindOnce(document.getElementById("btn-toggle-planet-strip"), "click", () => toggleUnifiedBottomDock(false));
+  bindOnce(document.getElementById("btn-open-planet-strip"), "click", () => toggleUnifiedBottomDock(true));
+  bindOnce(document.getElementById("btn-open-speed-bar"), "click", () => toggleUnifiedBottomDock(true));
+
+  bindOnce(document.getElementById("system-search-input"), "input", e => {
+    systemSearchQuery = e.target.value || "";
+    if (typeof renderSystemList === "function") renderSystemList();
+  });
+
+  bindOnce(document.getElementById("btn-add-system"), "click", openAddSystemModal);
+  bindOnce(document.getElementById("btn-close-modal"), "click", closeAddSystemModal);
+  bindOnce(document.getElementById("modal-btn-cancel"), "click", closeAddSystemModal);
+  bindOnce(document.getElementById("modal-btn-add-planet"), "click", () => addPlanetRow());
+  bindOnce(document.getElementById("add-system-form"), "submit", handleAddSystemSubmit);
 }
