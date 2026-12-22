@@ -1667,7 +1667,6 @@ function createSolarSurfaceMaterial3D(starColorHex, isSolSystem) {
         float fl1 = n(p * 34.0 + w * 11.0 + t * 0.12) * 0.62 + n(p * 80.0 + w * 18.0 - t * 0.25) * 0.38;
         float clus = smoothstep(0.34, 0.62, mid * 0.6 + big * 0.4 + (lic - 0.5) * act * 0.35);
 
-        // White-orange photosphere palette (prevents deep orange-red shift)
         vec3 c = mix(vec3(0.84, 0.46, 0.14), vec3(1.0, 0.76, 0.36), smoothstep(0.32, 0.62, big * 0.55 + mid * 0.45)) * (1.0 + (fine - 0.47) * 0.75);
         float fx = fl1 + (clus - 0.5) * 0.22;
         c = mix(c, mix(vec3(1.0, 0.86, 0.56), vec3(1.0, 0.99, 0.92), smoothstep(0.56, 0.78, fx)), smoothstep(0.46, 0.64, fx) * (0.45 + 0.55 * clus));
@@ -1679,7 +1678,6 @@ function createSolarSurfaceMaterial3D(starColorHex, isSolSystem) {
         for (int i = 0; i < 5; i++) { if (sp[i].w > 0.0) { float d = distance(p, sp[i].xyz) + (n(p * 30.0) - 0.5) * 0.04; c = mix(c, vec3(0.68, 0.34, 0.10), 1.0 - smoothstep(sp[i].w * 0.7, sp[i].w, d)); c = mix(c, vec3(0.35, 0.16, 0.05), 1.0 - smoothstep(sp[i].w * 0.3, sp[i].w * 0.45, d)); } }
         for (int i = 0; i < 4; i++) { if (fl[i].w > 0.0) { float d = distance(p, fl[i].xyz) + (fbm(p * 18.0 + t) - 0.5) * 0.22; c += vec3(1.25, 1.22, 1.12) * fl[i].w * (1.0 - smoothstep(0.0, 0.17, d)); } }
 
-        // Soft warm-white limb brightening instead of dark orange-red rim
         float rim = pow(1.0 - max(dot(nv, normalize(-vp)), 0.0), 2.8);
         c += vec3(1.0, 0.78, 0.44) * rim * (0.25 + 0.45 * mid);
 
@@ -1755,7 +1753,7 @@ function toggleGravityGrid() {
   }
 }
 
-// --- 2D Warped Spacetime Grid Renderer (Smooth Non-Folding Plummer Pull, No Star Clip/Attach) ---
+// --- 2D Warped Spacetime Grid Renderer (Thin Orbit-Like Lines, Coplanar Planets) ---
 function draw2DGravityGrid(sys, centerX, centerY, starRadiusScreen) {
   if (!showGravityGrid || !sys) return;
   const w = canvas2D.width, h = canvas2D.height;
@@ -1763,13 +1761,8 @@ function draw2DGravityGrid(sys, centerX, centerY, starRadiusScreen) {
   const starMaskR = Math.max(14, starRadiusScreen * 1.15);
 
   const starWellR = Math.max(54, starRadiusScreen * 3.0);
-  const starWellA = Math.min(0.40, 0.24 + Math.pow(Math.min(starSolarM, 8), 0.3) * 0.10);
-  const sources = [{
-    x: centerX,
-    y: centerY,
-    A: starWellA,
-    r2: starWellR * starWellR
-  }];
+  const starWellA = Math.min(0.36, 0.20 + Math.pow(Math.min(starSolarM, 8), 0.3) * 0.08);
+  const sources = [{ x: centerX, y: centerY, A: starWellA, r2: starWellR * starWellR }];
 
   if (Array.isArray(sys.planets)) {
     for (let i = 0; i < sys.planets.length; i++) {
@@ -1782,15 +1775,15 @@ function draw2DGravityGrid(sys, centerX, centerY, starRadiusScreen) {
       const pSizeScreen = isRealisticScale
         ? Math.max(getPlanetRealRadius(p, sys) * zoom2D, 2.2)
         : Math.max(getPlanetSchematicSize(p) * zoom2D, 2.4);
-      const pWellR = Math.max(20, Math.min(72, pSizeScreen * 3.8 + Math.pow(Math.min(earthM, 600), 0.25) * 6));
-      const pWellA = Math.min(0.18, 0.05 + Math.pow(Math.min(earthM, 600), 0.22) * 0.038);
+      const pWellR = Math.max(20, Math.min(72, pSizeScreen * 3.6 + Math.pow(Math.min(earthM, 600), 0.25) * 5));
+      const pWellA = Math.min(0.15, 0.04 + Math.pow(Math.min(earthM, 600), 0.22) * 0.032);
       sources.push({ x: sx, y: sy, A: pWellA, r2: pWellR * pWellR });
     }
   }
 
   const rawStep = 56 * zoom2D;
   const exp = Math.floor(Math.log2(Math.max(0.0001, rawStep / 36)));
-  const gridStep = Math.max(36, Math.min(72, rawStep / Math.pow(2, exp)));
+  const gridStep = Math.max(38, Math.min(74, rawStep / Math.pow(2, exp)));
 
   const warpPoint = (gx, gy) => {
     let dxTotal = 0, dyTotal = 0;
@@ -1812,13 +1805,13 @@ function draw2DGravityGrid(sys, centerX, centerY, starRadiusScreen) {
   const endX = w + margin;
   const startY = centerY + Math.floor((-margin - centerY) / gridStep) * gridStep;
   const endY = h + margin;
-  const subStep = Math.max(4, gridStep / 12);
+  const subStep = Math.max(5, gridStep / 10);
 
   ctx2D.save();
-  ctx2D.lineWidth = 1.05;
+  ctx2D.lineWidth = 0.85;
   ctx2D.lineJoin = "round";
   ctx2D.lineCap = "round";
-  ctx2D.strokeStyle = "rgba(56, 189, 248, 0.30)";
+  ctx2D.strokeStyle = "rgba(148, 197, 255, 0.22)";
 
   for (let gx = startX; gx <= endX; gx += gridStep) {
     let penDown = false;
@@ -1843,8 +1836,8 @@ function draw2DGravityGrid(sys, centerX, centerY, starRadiusScreen) {
   ctx2D.restore();
 }
 
-// --- 3D GPU-Accelerated Curved Spacetime Gravity Well (Clean Star Clearance, Zero Attachment/Spikes) ---
-const GRAVITY_GRID_SEGMENTS = 220;
+// --- 3D Thin Wireframe Gravity Well Grid (No Cuts, Thin Orbit-Like Lines, Planets Stay Coplanar at y=0) ---
+const GRAVITY_GRID_SEGMENTS = 140;
 const GRAVITY_MAX_PLANETS = 24;
 
 function build3DGravityGrid(sys) {
@@ -1862,8 +1855,8 @@ function build3DGravityGrid(sys) {
     if (a > maxDist) maxDist = a;
   });
   const extent = isRealisticScale
-    ? Math.min(85000, Math.max(400, maxDist * 1.55))
-    : Math.min(85000, Math.max(360, maxDist * 1.68));
+    ? Math.min(85000, Math.max(400, maxDist * 1.5))
+    : Math.min(85000, Math.max(360, maxDist * 1.62));
 
   const segs = GRAVITY_GRID_SEGMENTS;
   const row = segs + 1;
@@ -1879,73 +1872,48 @@ function build3DGravityGrid(sys) {
     }
   }
 
-  const positions = new Float32Array(row * row * 3);
-  let ptr = 0;
+  // Build pure LineSegments grid (no triangles, no plane fill, no cutting edges)
+  const positions = [];
   for (let iz = 0; iz <= segs; iz++) {
     const z = coords[iz];
-    for (let ix = 0; ix <= segs; ix++) {
-      positions[ptr++] = coords[ix];
-      positions[ptr++] = 0.0;
-      positions[ptr++] = z;
+    for (let ix = 0; ix < segs; ix++) {
+      positions.push(coords[ix], 0, z, coords[ix + 1], 0, z);
     }
   }
-
-  const indices = new Uint16Array(segs * segs * 6);
-  let idxPtr = 0;
-  for (let iz = 0; iz < segs; iz++) {
-    for (let ix = 0; ix < segs; ix++) {
-      const a = iz * row + ix;
-      const b = a + 1;
-      const c = a + row;
-      const d = c + 1;
-      indices[idxPtr++] = a;
-      indices[idxPtr++] = c;
-      indices[idxPtr++] = b;
-      indices[idxPtr++] = b;
-      indices[idxPtr++] = c;
-      indices[idxPtr++] = d;
+  for (let ix = 0; ix <= segs; ix++) {
+    const x = coords[ix];
+    for (let iz = 0; iz < segs; iz++) {
+      positions.push(x, 0, coords[iz], x, 0, coords[iz + 1]);
     }
   }
 
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  geo.setIndex(new THREE.BufferAttribute(indices, 1));
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
 
   const planetUniforms = [];
   for (let i = 0; i < GRAVITY_MAX_PLANETS; i++) {
     planetUniforms.push(new THREE.Vector4(0, 0, 0, 0));
   }
 
-  const hasDerivatives = !!(
-    renderer3D &&
-    (renderer3D.capabilities?.isWebGL2 || renderer3D.extensions?.get("OES_standard_derivatives"))
-  );
-
   const uniforms = {
     uExtent: { value: extent },
-    uBaseOffset: { value: 26.0 },
-    uStarDepth1: { value: 24.0 },
-    uStarInvS1Sq: { value: 1.0 / (125.0 * 125.0) },
-    uStarDepth2: { value: 26.0 },
-    uStarInvS2Sq: { value: 1.0 / (52.0 * 52.0) },
-    uTotalStarD: { value: 50.0 },
+    uBaseOffset: { value: 36.0 },
+    uStarDepth1: { value: 22.0 },
+    uStarInvS1Sq: { value: 1.0 / (135.0 * 135.0) },
+    uStarDepth2: { value: 24.0 },
+    uStarInvS2Sq: { value: 1.0 / (60.0 * 60.0) },
+    uTotalStarD: { value: 46.0 },
     uStarRadius: { value: 15.4 },
     uPlanetCount: { value: 0 },
-    uPlanets: { value: planetUniforms },
-    uGridStep: { value: extent / 16.0 },
-    uAdaptiveMode: { value: isRealisticScale ? 1.0 : 0.0 },
-    uCamDist: { value: 780.0 },
-    uTime: { value: 0.0 }
+    uPlanets: { value: planetUniforms }
   };
 
   const mat = new THREE.ShaderMaterial({
     uniforms,
-    defines: hasDerivatives ? { HAS_DERIVATIVES: 1 } : {},
-    extensions: { derivatives: true },
     transparent: true,
-    depthWrite: true,
+    depthWrite: false,
     depthTest: true,
-    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
     vertexShader: `
       #include <common>
       #include <logdepthbuf_pars_vertex>
@@ -1964,9 +1932,6 @@ function build3DGravityGrid(sys) {
       varying vec2 vWorldXZ;
       varying float vWellDepthNorm;
       varying float vPlanetGlow;
-      varying vec3 vViewNormal;
-      varying vec3 vViewPos;
-      varying float vStarGapMask;
 
       void main() {
         float x = position.x;
@@ -1974,20 +1939,13 @@ function build3DGravityGrid(sys) {
         float r2 = x * x + z * z;
         float r = sqrt(r2);
 
-        // Smooth C-infinity dual well (strictly monotonic downward, zero upward pull into star)
         float k1 = 1.0 + r2 * uStarInvS1Sq;
-        float invSqrtK1 = inversesqrt(k1);
-        float yStar1 = -uStarDepth1 * invSqrtK1;
-        float dk1 = uStarDepth1 * uStarInvS1Sq * invSqrtK1 / k1;
+        float yStar1 = -uStarDepth1 * inversesqrt(k1);
 
         float k2 = 1.0 + r2 * uStarInvS2Sq;
-        float invK2 = 1.0 / k2;
-        float yStar2 = -uStarDepth2 * invK2;
-        float dk2 = 2.0 * uStarDepth2 * uStarInvS2Sq * invK2 * invK2;
+        float yStar2 = -uStarDepth2 / k2;
 
         float y = -uBaseOffset + yStar1 + yStar2;
-        float dydx = (dk1 + dk2) * x;
-        float dydz = (dk1 + dk2) * z;
 
         float pSum = 0.0;
         for (int i = 0; i < MAX_WELLS; i++) {
@@ -1996,34 +1954,20 @@ function build3DGravityGrid(sys) {
           float dx = x - pw.x;
           float dz = z - pw.y;
           float d2 = dx * dx + dz * dz;
-          float kp = 1.0 + d2 * pw.w;
-          float invKp = 1.0 / kp;
-          float pDrop = pw.z * invKp;
+          float pDrop = pw.z / (1.0 + d2 * pw.w);
           y -= pDrop;
-          float dkp = 2.0 * pw.z * pw.w * invKp * invKp;
-          dydx += dkp * dx;
-          dydz += dkp * dz;
           pSum += pDrop;
         }
 
-        // Clean physical clearance gap directly beneath star bottom so the grid never clips or touches the star
-        float minFloorY = -uStarRadius * 1.48;
-        if (y > minFloorY) {
-          float tGap = clamp((r - uStarRadius * 0.45) / max(0.001, uStarRadius * 0.90), 0.0, 1.0);
-          y = mix(minFloorY, min(y, minFloorY), tGap);
-        }
-
-        vec3 displaced = vec3(x, y, z);
-        vec3 wNorm = normalize(vec3(-dydx, 1.0, -dydz));
+        // Smooth clearance below the star so lines never clip into the star
+        float minFloorY = -uStarRadius * 1.85;
+        if (y > minFloorY) y = minFloorY;
 
         vWorldXZ = vec2(x, z);
-        vWellDepthNorm = clamp((-y - uBaseOffset) / max(0.001, uTotalStarD), 0.0, 1.35);
-        vPlanetGlow = clamp(pSum / max(0.001, uTotalStarD * 0.28), 0.0, 1.0);
-        vStarGapMask = smoothstep(uStarRadius * 0.92, uStarRadius * 1.55, r);
-        vViewNormal = normalize(normalMatrix * wNorm);
+        vWellDepthNorm = clamp((-y - uBaseOffset) / max(0.001, uTotalStarD), 0.0, 1.25);
+        vPlanetGlow = clamp(pSum / max(0.001, uTotalStarD * 0.25), 0.0, 1.0);
 
-        vec4 mvPosition = modelViewMatrix * vec4(displaced, 1.0);
-        vViewPos = -mvPosition.xyz;
+        vec4 mvPosition = modelViewMatrix * vec4(x, y, z, 1.0);
         gl_Position = projectionMatrix * mvPosition;
         #include <logdepthbuf_vertex>
       }
@@ -2033,114 +1977,27 @@ function build3DGravityGrid(sys) {
       #include <logdepthbuf_pars_fragment>
 
       uniform float uExtent;
-      uniform float uGridStep;
       uniform float uStarRadius;
-      uniform float uAdaptiveMode;
-      uniform float uCamDist;
-      uniform float uTime;
 
       varying vec2 vWorldXZ;
       varying float vWellDepthNorm;
       varying float vPlanetGlow;
-      varying vec3 vViewNormal;
-      varying vec3 vViewPos;
-      varying float vStarGapMask;
-
-      vec2 safeFw2(vec2 c) {
-      #ifdef HAS_DERIVATIVES
-        return max(fwidth(c), vec2(0.0001));
-      #else
-        return vec2(0.015);
-      #endif
-      }
-
-      float safeFw1(float c) {
-      #ifdef HAS_DERIVATIVES
-        return max(fwidth(c), 0.0001);
-      #else
-        return 0.015;
-      #endif
-      }
-
-      float computeGridAlpha(vec2 worldXZ, float stepSize, float widthPx) {
-        vec2 coord = worldXZ / max(0.0001, stepSize);
-        vec2 fw = safeFw2(coord);
-        vec2 grid = abs(fract(coord - 0.5) - 0.5) / fw;
-        float d = min(grid.x, grid.y);
-        float line = 1.0 - smoothstep(max(0.0, widthPx - 0.65), widthPx + 0.65, d);
-        float maxFw = max(fw.x, fw.y);
-        float moireFade = 1.0 - smoothstep(0.16, 0.50, maxFw);
-        return line * moireFade;
-      }
 
       void main() {
         float r = length(vWorldXZ);
-        float edgeFade = 1.0 - smoothstep(uExtent * 0.56, uExtent * 0.96, r);
-        if (edgeFade <= 0.004) discard;
+        float edgeFade = 1.0 - smoothstep(uExtent * 0.45, uExtent * 0.92, r);
+        float centerFade = smoothstep(uStarRadius * 0.85, uStarRadius * 1.75, r);
+        float alpha = edgeFade * mix(0.08, 1.0, centerFade) * (0.20 + 0.22 * clamp(vWellDepthNorm, 0.0, 1.0) + 0.16 * vPlanetGlow);
+        if (alpha <= 0.005) discard;
 
-        float starCutout = mix(0.06, 1.0, vStarGapMask);
-        float wellN = clamp(vWellDepthNorm, 0.0, 1.0);
-        float majorGrid = 0.0;
-        float minorGrid = 0.0;
-
-        if (uAdaptiveMode > 0.5) {
-          float targetStep = max(uStarRadius * 0.8, uCamDist * 0.14);
-          float logS = log2(targetStep);
-          float lvl0 = floor(logS);
-          float blend = fract(logS);
-          float s0 = exp2(lvl0);
-          float s1 = s0 * 2.0;
-          majorGrid = mix(
-            computeGridAlpha(vWorldXZ, s0, 1.25),
-            computeGridAlpha(vWorldXZ, s1, 1.25),
-            blend
-          );
-          minorGrid = computeGridAlpha(vWorldXZ, s0 * 0.5, 0.90) * (1.0 - blend) * 0.35;
-        } else {
-          majorGrid = computeGridAlpha(vWorldXZ, uGridStep, 1.20);
-          float subFade = 1.0 - smoothstep(uExtent * 0.95, uExtent * 2.2, uCamDist);
-          minorGrid = computeGridAlpha(vWorldXZ, uGridStep * 0.5, 0.85) * 0.24 * subFade;
-        }
-
-        float cCoord = vWellDepthNorm * 6.5;
-        float cFw = safeFw1(cCoord);
-        float cDist = abs(fract(cCoord - 0.5) - 0.5) / cFw;
-        float cMoire = 1.0 - smoothstep(0.16, 0.48, cFw);
-        float contour = (1.0 - smoothstep(0.15, 1.15, cDist)) * cMoire * smoothstep(0.08, 0.22, vWellDepthNorm) * 0.22;
-
-        float lineStrength = clamp(majorGrid + minorGrid + contour, 0.0, 1.0);
-
-        vec3 nView = normalize(vViewNormal);
-        vec3 vDir = normalize(vViewPos);
-        if (!gl_FrontFacing) nView = -nView;
-        float ndotv = clamp(abs(dot(nView, vDir)), 0.0, 1.0);
-        float fresnel = pow(max(0.0001, 1.0 - ndotv), 2.2);
-
-        float bowlGlow = exp(-r * r / max(1.0, uStarRadius * uStarRadius * 4.5)) * 0.32;
-
-        float backFactor = gl_FrontFacing ? 1.0 : 0.48;
-        float fillAlpha = (mix(0.05, 0.54, smoothstep(0.02, 0.80, wellN)) + fresnel * 0.14 * wellN + bowlGlow * 0.22) * backFactor * starCutout;
-
-        vec3 fillColor = mix(vec3(0.01, 0.04, 0.11), vec3(0.02, 0.16, 0.32), wellN);
-        fillColor += vec3(0.06, 0.38, 0.58) * (fresnel * 0.45 * wellN + bowlGlow * 0.65);
-
-        vec3 lineColor = mix(vec3(0.08, 0.58, 0.92), vec3(0.42, 0.95, 1.0), clamp(wellN * 0.85 + 0.15, 0.0, 1.0));
-        lineColor = mix(lineColor, vec3(0.58, 1.0, 0.98), vPlanetGlow * 0.55);
-        lineColor += vec3(0.10, 0.25, 0.30) * contour * (0.65 + 0.35 * sin(uTime * 1.4 - vWellDepthNorm * 8.0));
-
-        float lineAlpha = lineStrength * mix(0.32, 0.88, clamp(wellN * 0.78 + vPlanetGlow * 0.5 + 0.22, 0.0, 1.0));
-        lineAlpha *= (gl_FrontFacing ? 1.0 : 0.62) * starCutout;
-
-        float finalAlpha = max(fillAlpha, lineAlpha) * edgeFade;
-        vec3 finalColor = mix(fillColor, lineColor, clamp(lineAlpha / max(0.001, max(fillAlpha, lineAlpha)), 0.0, 1.0));
-
-        gl_FragColor = vec4(finalColor, clamp(finalAlpha, 0.0, 0.95));
+        vec3 col = mix(vec3(0.36, 0.65, 0.95), vec3(0.55, 0.88, 1.0), clamp(vWellDepthNorm * 0.7 + vPlanetGlow * 0.5, 0.0, 1.0));
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.45));
         #include <logdepthbuf_fragment>
       }
     `
   });
 
-  gravityGrid3D = new THREE.Mesh(geo, mat);
+  gravityGrid3D = new THREE.LineSegments(geo, mat);
   gravityGrid3D.renderOrder = -2;
   gravityGrid3D.frustumCulled = false;
   gravityGrid3D.visible = showGravityGrid;
@@ -2158,33 +2015,24 @@ function update3DGravityGrid() {
   const u = gravityGrid3D.material.uniforms;
   const starR = starMesh3D ? (starMesh3D.userData.baseRadius || 15) : 15;
   const starSolarM = Math.max(0.05, sys.star._parsedSolarM || parseStarSolarMass(sys));
-  const massScale = Math.min(1.65, Math.pow(starSolarM, 0.32));
-
-  let maxPlanetClearance = 0;
-  for (let i = 0; i < planetMeshes3D.length; i++) {
-    const pm = planetMeshes3D[i];
-    const pR = pm.currentWorldRadius || pm.baseSize || 2.5;
-    const clear = pm.data?.hasRing ? Math.max(pR * 1.55, pR * 0.85) : pR * 1.65;
-    if (clear > maxPlanetClearance) maxPlanetClearance = clear;
-  }
+  const massScale = Math.min(1.6, Math.pow(starSolarM, 0.3));
 
   let baseOffset, d1, s1, d2, s2;
   if (isRealisticScale) {
-    baseOffset = Math.max(starR * 1.65, maxPlanetClearance * 1.35);
-    d1 = starR * 3.0 * Math.max(0.65, massScale);
+    baseOffset = Math.max(starR * 2.2, 18.0);
+    d1 = starR * 2.6 * Math.max(0.65, massScale);
     s1 = starR * 18.0;
-    d2 = starR * 2.2 * Math.max(0.65, massScale);
-    s2 = starR * 4.2;
+    d2 = starR * 2.0 * Math.max(0.65, massScale);
+    s2 = starR * 4.5;
   } else {
-    baseOffset = Math.max(starR * 1.75, maxPlanetClearance * 1.2);
+    baseOffset = Math.max(starR * 2.2, 42.0);
     d1 = 22.0 * massScale;
-    s1 = Math.max(125.0, starR * 7.5);
-    d2 = 26.0 * massScale;
-    s2 = Math.max(52.0, starR * 3.1);
+    s1 = Math.max(135.0, starR * 8.0);
+    d2 = 24.0 * massScale;
+    s2 = Math.max(60.0, starR * 3.5);
   }
 
   const starDepthTotal = Math.max(0.001, d1 + d2);
-
   u.uBaseOffset.value = baseOffset;
   u.uStarDepth1.value = d1;
   u.uStarInvS1Sq.value = 1.0 / (s1 * s1);
@@ -2192,12 +2040,6 @@ function update3DGravityGrid() {
   u.uStarInvS2Sq.value = 1.0 / (s2 * s2);
   u.uTotalStarD.value = starDepthTotal;
   u.uStarRadius.value = starR;
-  u.uAdaptiveMode.value = isRealisticScale ? 1.0 : 0.0;
-  u.uTime.value = performance.now() * 0.001;
-
-  if (camera3D && controls3D) {
-    u.uCamDist.value = Math.max(starR * 1.5, camera3D.position.distanceTo(controls3D.target));
-  }
 
   const pUniforms = u.uPlanets.value;
   const count = Math.min(GRAVITY_MAX_PLANETS, planetMeshes3D.length);
@@ -2208,11 +2050,11 @@ function update3DGravityGrid() {
     const pRadius = pm.currentWorldRadius || pm.baseSize || 3;
     const earthM = Math.max(0.05, pm.data._parsedEarthM || parsePlanetEarthMass(pm.data) || Math.pow(pm.data._parsedEarthR || 1, 2.2));
     const pDepth = isRealisticScale
-      ? Math.max(pRadius * 2.2, Math.min(starDepthTotal * 0.25, pRadius * 1.8 + Math.pow(earthM, 0.22) * starR * 0.06))
-      : Math.max(3.0, Math.min(13.5, 2.4 + Math.pow(earthM, 0.28) * 1.75));
+      ? Math.max(pRadius * 1.8, Math.min(starDepthTotal * 0.22, pRadius * 1.5 + Math.pow(earthM, 0.2) * starR * 0.05))
+      : Math.max(2.5, Math.min(11.0, 2.0 + Math.pow(earthM, 0.26) * 1.5));
     const pSigma = isRealisticScale
       ? Math.max(pRadius * 14.0, starR * 2.0)
-      : Math.max(24.0, Math.min(58.0, pRadius * 6.5));
+      : Math.max(26.0, Math.min(60.0, pRadius * 6.5));
     pUniforms[i].set(px, pz, pDepth, 1.0 / (pSigma * pSigma));
   }
   u.uPlanetCount.value = count;
@@ -2864,6 +2706,14 @@ function init3D() {
   renderer3D.setClearColor(showStarfield ? 0x010206 : 0x000000, 1);
   container.insertBefore(renderer3D.domElement, container.firstChild);
 
+  const labelsContainer = document.getElementById("labels-container-3d");
+  if (labelsContainer) {
+    labelsContainer.style.position = "fixed";
+    labelsContainer.style.inset = "0";
+    labelsContainer.style.overflow = "hidden";
+    labelsContainer.style.pointerEvents = "none";
+  }
+
   controls3D = new THREE.OrbitControls(camera3D, renderer3D.domElement);
   controls3D.enableDamping = true; controls3D.dampingFactor = 0.05; controls3D.minDistance = 0.002; controls3D.maxDistance = 120000;
   controls3D.addEventListener("start", () => { if (trackedObject && controls3D.target.distanceTo(lastTrackedPos3D) > 0.25) stopTracking(); });
@@ -2927,6 +2777,9 @@ function build3DScene() {
   if (labelsContainer) {
     starLabel3D = document.createElement("div");
     starLabel3D.className = "label-3d font-bold text-amber-300";
+    starLabel3D.style.position = "absolute";
+    starLabel3D.style.pointerEvents = "auto";
+    starLabel3D.style.display = "none";
     const sName = getDisplayStarName(sys);
     starLabel3D.textContent = sys._featured ? `★ ${sName}` : sName;
     starLabel3D.onclick = () => showInfoDrawer(sys.star, "star");
@@ -3006,7 +2859,16 @@ function build3DScene() {
 
     scene3D.add(pivot);
     let labelEl = null;
-    if (labelsContainer) { labelEl = document.createElement("div"); labelEl.className = "label-3d"; labelEl.textContent = getDisplayPlanetName(p); labelEl.onclick = () => showInfoDrawer(p, "planet"); labelsContainer.appendChild(labelEl); }
+    if (labelsContainer) {
+      labelEl = document.createElement("div");
+      labelEl.className = "label-3d";
+      labelEl.style.position = "absolute";
+      labelEl.style.pointerEvents = "auto";
+      labelEl.style.display = "none";
+      labelEl.textContent = getDisplayPlanetName(p);
+      labelEl.onclick = () => showInfoDrawer(p, "planet");
+      labelsContainer.appendChild(labelEl);
+    }
     planetMeshes3D.push({ data: p, pivot, mesh, ringMesh, cloudMesh, moons: moonEntries, baseSize: pRadius3D, currentWorldRadius: pRadius3D, labelEl });
   });
 
@@ -3028,6 +2890,10 @@ function handle3DClick(e) { select3DAtScreenPos(e.clientX, e.clientY); }
 function handle3DTouchEnd(e) { if (e.changedTouches?.length === 1) select3DAtScreenPos(e.changedTouches[0].clientX, e.changedTouches[0].clientY); }
 
 const _tmpMatrix3D = new THREE.Matrix4(), _tmpPos3D = new THREE.Vector3(), _tmpQuat3D = new THREE.Quaternion(), _tmpScale3D = new THREE.Vector3(), _tmpEuler3D = new THREE.Euler();
+
+function isProjectedLabelVisible(proj) {
+  return proj.z > -1 && proj.z < 1 && proj.x >= -0.96 && proj.x <= 0.96 && proj.y >= -0.92 && proj.y <= 0.92;
+}
 
 function render3D(delta) {
   if (viewMode !== "3d" || !renderer3D || !scene3D || !camera3D) return;
@@ -3069,11 +2935,18 @@ function render3D(delta) {
     }
 
     if (item.labelEl) {
-      item.labelEl.style.display = showLabels ? "block" : "none";
-      if (showLabels) {
+      if (!showLabels) {
+        item.labelEl.style.display = "none";
+      } else {
         const proj = tempPos.clone().project(camera3D);
-        if (proj.z < 1) { item.labelEl.style.left = `${(proj.x * 0.5 + 0.5) * window.innerWidth}px`; item.labelEl.style.top = `${(-proj.y * 0.5 + 0.5) * window.innerHeight + 16}px`; item.labelEl.className = isObjectTracked(p) ? "label-3d font-bold text-emerald-400" : "label-3d"; }
-        else item.labelEl.style.display = "none";
+        if (isProjectedLabelVisible(proj)) {
+          item.labelEl.style.display = "block";
+          item.labelEl.style.left = `${(proj.x * 0.5 + 0.5) * window.innerWidth}px`;
+          item.labelEl.style.top = `${(-proj.y * 0.5 + 0.5) * window.innerHeight + 16}px`;
+          item.labelEl.className = isObjectTracked(p) ? "label-3d font-bold text-emerald-400" : "label-3d";
+        } else {
+          item.labelEl.style.display = "none";
+        }
       }
     }
   });
@@ -3092,11 +2965,17 @@ function render3D(delta) {
   });
 
   if (starLabel3D) {
-    starLabel3D.style.display = showLabels ? "block" : "none";
-    if (showLabels) {
+    if (!showLabels) {
+      starLabel3D.style.display = "none";
+    } else {
       const proj = new THREE.Vector3(0, 0, 0).project(camera3D);
-      if (proj.z < 1) { starLabel3D.style.left = `${(proj.x * 0.5 + 0.5) * window.innerWidth}px`; starLabel3D.style.top = `${(-proj.y * 0.5 + 0.5) * window.innerHeight + 22}px`; }
-      else starLabel3D.style.display = "none";
+      if (isProjectedLabelVisible(proj)) {
+        starLabel3D.style.display = "block";
+        starLabel3D.style.left = `${(proj.x * 0.5 + 0.5) * window.innerWidth}px`;
+        starLabel3D.style.top = `${(-proj.y * 0.5 + 0.5) * window.innerHeight + 22}px`;
+      } else {
+        starLabel3D.style.display = "none";
+      }
     }
   }
 
@@ -3222,140 +3101,57 @@ function showInfoDrawer(item, type) {
     } else { hzBadge.className = "hidden"; hzBadge.innerHTML = ""; }
   }
 
-  drawer.classList.remove("translate-x-full", "opacity-0", "pointer-events-none");
   updateTrackingUI();
+  drawer.classList.remove("translate-x-full");
 }
 
 function closeInfoDrawer() {
   selectedObject = null;
-  document.getElementById("planet-drawer")?.classList.add("translate-x-full", "opacity-0", "pointer-events-none");
+  document.getElementById("planet-drawer")?.classList.add("translate-x-full");
   updateOrbitHighlight3D();
   renderPlanetSelectorStrip();
 }
 
-function openAddSystemModal() {
-  const modal = document.getElementById("add-system-modal"), container = document.getElementById("planet-rows-container");
-  if (!modal) return;
-  if (container && container.children.length === 0) addPlanetRowToModal();
-  modal.classList.remove("hidden");
-}
+function openAddSystemModal() { document.getElementById("modal-add-system")?.classList.remove("hidden"); }
+function closeAddSystemModal() { document.getElementById("modal-add-system")?.classList.add("hidden"); }
 
-function closeAddSystemModal() { document.getElementById("add-system-modal")?.classList.add("hidden"); }
-
-function addPlanetRowToModal() {
-  const container = document.getElementById("planet-rows-container");
+function addPlanetRow(name = "", dist = "1.0", size = "6", color = "#3498db", habitable = false) {
+  const container = document.getElementById("custom-planets-container");
   if (!container) return;
   const row = document.createElement("div");
-  row.className = "p-3 bg-slate-900/70 rounded-xl border border-slate-800 space-y-2 planet-row";
-  row.innerHTML = `
-    <div class="grid grid-cols-2 gap-2">
-      <input type="text" placeholder="${t("planetNamePlaceholder")}" class="p-name bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white text-xs" required>
-      <div class="flex items-center gap-2">
-        <input type="color" value="#3b82f6" class="p-color">
-        <button type="button" class="btn-remove-planet ml-auto text-rose-400 hover:text-rose-300 text-xs px-2 py-1"><i class="fa-solid fa-trash"></i></button>
-      </div>
-    </div>
-    <div class="grid grid-cols-3 gap-2">
-      <input type="number" step="0.001" min="0.001" placeholder="Dist (AU)" class="p-dist bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-white text-xs" required>
-      <input type="number" step="0.01" min="0.1" placeholder="Radius (R⊕)" class="p-radius bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-white text-xs" value="1.0">
-      <input type="number" step="0.1" min="0.1" placeholder="Period (days)" class="p-period bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-white text-xs" value="365">
-    </div>
-    <label class="inline-flex items-center gap-1.5 text-[11px] text-emerald-300 cursor-pointer">
-      <input type="checkbox" class="p-habitable accent-emerald-500"> <span>Habitable Zone</span>
-    </label>`;
-  row.querySelector(".btn-remove-planet")?.addEventListener("click", () => row.remove());
+  row.className = "grid grid-cols-12 gap-2 items-center bg-slate-800/60 p-2 rounded-lg border border-slate-700/60 planet-row";
+  row.innerHTML = `<input type="text" placeholder="${t("planetNamePlaceholder")}" value="${name}" class="col-span-4 px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-xs text-white p-name" required><input type="number" step="0.01" placeholder="AU" value="${dist}" class="col-span-2 px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-xs text-white p-dist" required><input type="number" step="0.1" placeholder="R⊕" value="${size}" class="col-span-2 px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-xs text-white p-size" required><input type="color" value="${color}" class="col-span-1 h-7 w-full rounded bg-slate-900 border border-slate-700 p-color cursor-pointer"><label class="col-span-2 flex items-center gap-1 text-[11px] text-emerald-300 cursor-pointer"><input type="checkbox" class="p-hab rounded accent-emerald-500" ${habitable ? "checked" : ""}> HZ</label><button type="button" onclick="this.parentElement.remove()" class="col-span-1 text-red-400 hover:text-red-300 text-xs text-center"><i class="fa-solid fa-trash"></i></button>`;
   container.appendChild(row);
 }
 
-function handleCustomSystemSubmit(e) {
-  e.preventDefault();
-  const sysName = document.getElementById("inp-sys-name")?.value.trim();
-  const starName = document.getElementById("inp-star-name")?.value.trim();
-  if (!sysName || !starName) return;
-
-  const id = `custom_${Date.now()}`;
-  const planets = Array.from(document.querySelectorAll("#planet-rows-container .planet-row")).map((row, idx) => {
-    const au = Math.max(0.001, parseFloat(row.querySelector(".p-dist")?.value) || (0.5 + idx * 0.5));
-    const rEarth = Math.max(0.1, parseFloat(row.querySelector(".p-radius")?.value) || 1.0);
-    const periodDays = Math.max(0.1, parseFloat(row.querySelector(".p-period")?.value) || 365);
-    return {
-      id: `${id}_p${idx}`, name: row.querySelector(".p-name")?.value.trim() || `Planet ${idx + 1}`,
-      realDistAU: au, dist: Math.round(au * 135), realRadiusEarth: rEarth, radius: `${rEarth} R⊕`,
-      size: Math.max(3, Math.min(12, 3 + rEarth * 1.1)), periodDays, period: `${periodDays} ${t("daysUnit")}`,
-      color: row.querySelector(".p-color")?.value || "#3b82f6", habitable: Boolean(row.querySelector(".p-habitable")?.checked),
-      angle: Math.random() * Math.PI * 2
-    };
-  });
-
-  const newSys = {
-    id, name: sysName, discoveryYear: document.getElementById("inp-sys-year")?.value.trim() || "2026",
-    type: "Custom System", isCustom: true,
-    star: { name: starName, radius: 22, realRadiusSolar: 1.0, displayRadius: "1.00 R☉", color: document.getElementById("inp-star-color")?.value || "#ffd27d", mass: "1.0 M☉", temp: "5,778 K" },
-    planets
-  };
-
-  calibrateSystemOrbits(newSys);
-  systemsData[id] = newSys;
-  const customOnly = {};
-  Object.keys(systemsData).forEach(k => { if (systemsData[k].isCustom) customOnly[k] = systemsData[k]; });
-  localStorage.setItem("custom_stellar_systems", JSON.stringify(customOnly));
-
-  closeAddSystemModal();
-  document.getElementById("add-system-form")?.reset();
-  const rows = document.getElementById("planet-rows-container");
-  if (rows) rows.innerHTML = "";
-  if (typeof renderPrefixFilterChips === "function") renderPrefixFilterChips();
-  selectSystem(id);
-}
-
 function setupEventListeners() {
-  const on = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
-  on("btn-mode-2d", "click", () => switchViewMode("2d"));
-  on("btn-mode-3d", "click", () => switchViewMode("3d"));
-  on("btn-toggle-systems", "click", () => toggleSystemSidebar());
-  on("btn-close-sidebar", "click", () => toggleSystemSidebar(false));
-  on("btn-settings-toggle", "click", () => toggleSettingsPanel());
-  on("btn-close-settings", "click", () => toggleSettingsPanel(false));
-  on("btn-lang-th", "click", () => setLanguage("th"));
-  on("btn-lang-en", "click", () => setLanguage("en"));
-  on("btn-bg-stars", "click", () => setStarfieldMode(true));
-  on("btn-bg-black", "click", () => setStarfieldMode(false));
-  on("btn-light-normal", "click", () => setRealisticLighting(false));
-  on("btn-light-realistic", "click", () => setRealisticLighting(true));
-  on("btn-hz-toggle", "click", toggleHabitableZone);
-  on("btn-scale-toggle", "click", toggleScaleMode);
-  on("btn-orbit-toggle", "click", toggleOrbits);
-  on("btn-label-toggle", "click", toggleLabels);
-  on("btn-reset-camera", "click", () => { stopTracking(); resetAllViewCameras(); });
-  on("btn-play-pause", "click", togglePlayPause);
-  on("speed-slider", "input", e => updateSpeed(e.target.value));
-  on("btn-toggle-planet-strip", "click", () => toggleUnifiedBottomDock(false));
-  on("btn-toggle-speed-bar", "click", () => toggleUnifiedBottomDock(false));
-  on("btn-open-planet-strip", "click", () => toggleUnifiedBottomDock(true));
-  on("btn-open-speed-bar", "click", () => toggleUnifiedBottomDock(true));
-  on("btn-close-drawer", "click", closeInfoDrawer);
-  on("btn-track-drawer", "click", toggleTrackSelected);
-  on("btn-cancel-tracking", "click", stopTracking);
-  on("btn-add-system", "click", openAddSystemModal);
-  on("btn-close-modal", "click", closeAddSystemModal);
-  on("modal-btn-cancel", "click", closeAddSystemModal);
-  on("modal-btn-add-planet", "click", addPlanetRowToModal);
-  on("add-system-form", "submit", handleCustomSystemSubmit);
-
-  document.querySelectorAll(".speed-preset-btn").forEach(btn => {
-    btn.addEventListener("click", () => setPresetSpeed(parseFloat(btn.getAttribute("data-speed")) || 1));
+  document.getElementById("form-add-system")?.addEventListener("submit", e => {
+    e.preventDefault();
+    const sysName = document.getElementById("custom-sys-name").value.trim(), sysYear = document.getElementById("custom-sys-year").value.trim() || "Custom";
+    const starName = document.getElementById("custom-star-name").value.trim(), starColor = document.getElementById("custom-star-color").value;
+    const planets = [];
+    document.querySelectorAll("#custom-planets-container .planet-row").forEach((row, idx) => {
+      const pName = row.querySelector(".p-name").value.trim(), pAU = Math.max(0.05, parseFloat(row.querySelector(".p-dist").value) || 1.0);
+      const pEarthR = Math.max(0.3, parseFloat(row.querySelector(".p-size").value) || 1.0), pColor = row.querySelector(".p-color").value, pHab = row.querySelector(".p-hab").checked;
+      if (pName) planets.push({ id: `custom_p_${Date.now()}_${idx}`, name: pName, realDistAU: pAU, realRadiusEarth: pEarthR, dist: 60 + idx * 45, size: Math.max(3.5, Math.min(14, pEarthR * 3)), periodDays: Math.round(Math.pow(pAU, 1.5) * 365.25), color: pColor, habitable: pHab, desc: `${t("customPlanetDescPrefix")} ${sysName}`, funFact: t("customPlanetFunFact") });
+    });
+    if (!planets.length) { alert(t("needAtLeastOnePlanet")); return; }
+    const newId = `custom_${Date.now()}`;
+    const newSys = { id: newId, name: sysName, discoveryYear: sysYear, type: t("customSystemType"), isCustom: true, hzMin: 90, hzMax: 170, hzMinAU: 0.85, hzMaxAU: 1.6, star: { name: starName, radius: 22, realRadiusSolar: 1.0, color: starColor, mass: "1.0 M☉", displayRadius: "1.00 R☉", temp: "5,500 K", desc: `${t("customStarDescPrefix")} ${sysName}` }, planets };
+    calibrateSystemOrbits(newSys); systemsData[newId] = newSys;
+    const customOnly = {}; Object.keys(systemsData).forEach(k => { if (systemsData[k].isCustom) customOnly[k] = systemsData[k]; });
+    localStorage.setItem("custom_stellar_systems", JSON.stringify(customOnly));
+    closeAddSystemModal(); e.target.reset();
+    document.getElementById("custom-planets-container").innerHTML = "";
+    addPlanetRow(currentLang === "en" ? "Planet b" : "ดาวเคราะห์ b", "1.0", "1.2", "#34d399", true);
+    if (typeof renderPrefixFilterChips === "function") renderPrefixFilterChips();
+    selectSystem(newId);
   });
 
-  const searchInput = document.getElementById("system-search-input");
-  if (searchInput) {
-    searchInput.addEventListener("input", e => {
-      systemSearchQuery = e.target.value.trim().toLowerCase();
-      if (typeof renderSystemList === "function") renderSystemList();
-    });
-  }
-
-  window.addEventListener("keydown", e => {
-    if (e.key === "Escape") { closeInfoDrawer(); closeAddSystemModal(); toggleSettingsPanel(false); }
-    else if (e.code === "Space" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); togglePlayPause(); }
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+    if (e.code === "Space") { e.preventDefault(); togglePlayPause(); }
+    else if (e.key === "r" || e.key === "R") { stopTracking(); resetAllViewCameras(); }
+    else if (e.key === "Escape") { closeInfoDrawer(); closeAddSystemModal(); toggleSettingsPanel(false); }
   });
 }
