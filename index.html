@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>HZ Explorer - 2D/3D Stellar Systems Simulation</title>
-  
+
   <!-- Google Fonts: ฟอนต์มีหัวสำหรับงานโครงงาน -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,16 +13,15 @@
   <!-- Tailwind CSS & FontAwesome Icons -->
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  
+
   <!-- Three.js & OrbitControls for 3D View -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 
-  <!-- Stylesheet แยกไฟล์ (อัปเดต ?v=2026_100 เพื่อล้างแคชเดิม) -->
+  <!-- Stylesheet แยกไฟล์ -->
   <link rel="stylesheet" href="style.css?v=2026_100">
 
   <style>
-    /* แต่งปุ่มเลือกสีทั้งหมดในหน้าต่างสร้างระบบดาวให้เป็นวงกลมสวยๆ */
     #add-system-modal input[type="color"] {
       -webkit-appearance: none;
       appearance: none;
@@ -115,11 +114,11 @@
 
   <!-- UI Overlay -->
   <div class="relative z-20 flex flex-col justify-between h-full pointer-events-none p-2.5 sm:p-4 md:p-5">
-    
+
     <!-- 1. Top Bar -->
     <div class="pointer-events-auto w-fit max-w-full">
       <div class="glass-panel p-2 md:px-3.5 md:py-2.5 rounded-2xl border border-slate-700/70 border-l-4 border-l-blue-500 shadow-2xl flex flex-wrap items-center gap-2 md:gap-3">
-        
+
         <div class="flex items-center justify-between md:justify-start gap-2.5 md:gap-3 w-full md:w-auto md:pr-3 md:border-r md:border-slate-700/60">
           <div class="flex items-center gap-2.5 min-w-0">
             <div class="p-2 md:p-2.5 bg-blue-600/30 rounded-xl text-blue-400 flex-shrink-0">
@@ -158,20 +157,20 @@
             <i class="fa-solid fa-leaf"></i> <span>HZ: <strong id="hz-status-text">OFF</strong></span>
           </button>
 
-          <button id="btn-scale-toggle" type="button" class="px-2.5 md:px-3 py-1 text-[11px] md:text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all border border-slate-700">
-            <i class="fa-solid fa-ruler-combined mr-1 text-blue-400"></i> <span id="scale-mode-text">Schematic</span>
+          <button id="btn-scale-toggle" type="button" class="px-2.5 md:px-3 py-1 text-[11px] md:text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all border border-slate-700 flex items-center gap-1.5">
+            <i class="fa-solid fa-ruler-combined text-blue-400"></i> <span id="scale-mode-text">Schematic</span>
           </button>
 
           <div class="flex items-center gap-1.5">
-            <button id="btn-orbit-toggle" type="button" class="p-1.5 md:p-2 text-xs rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 transition-all border border-blue-500/30">
+            <button id="btn-orbit-toggle" type="button" title="วงโคจร" class="p-1.5 md:p-2 text-xs rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 transition-all border border-blue-500/30">
               <i class="fa-solid fa-circle-notch"></i>
             </button>
 
-            <button id="btn-label-toggle" type="button" class="p-1.5 md:p-2 text-xs rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 transition-all border border-blue-500/30">
+            <button id="btn-label-toggle" type="button" title="ป้ายชื่อ" class="p-1.5 md:p-2 text-xs rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 transition-all border border-blue-500/30">
               <i class="fa-solid fa-tag"></i>
             </button>
 
-            <button id="btn-reset-camera" type="button" class="p-1.5 md:p-2 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all border border-slate-700">
+            <button id="btn-reset-camera" type="button" title="รีเซ็ตมุมกล้อง" class="p-1.5 md:p-2 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all border border-slate-700">
               <i class="fa-solid fa-arrows-to-dot"></i>
             </button>
 
@@ -197,11 +196,9 @@
       </div>
 
       <div class="space-y-1.5">
-        <div class="flex items-center justify-between">
-          <span class="font-semibold text-slate-200 flex items-center gap-1.5">
-            <i class="fa-solid fa-language text-emerald-400 text-xs"></i> <span id="settings-lang-label">ภาษา (Language)</span>
-          </span>
-        </div>
+        <span class="font-semibold text-slate-200 flex items-center gap-1.5">
+          <i class="fa-solid fa-language text-emerald-400 text-xs"></i> <span id="settings-lang-label">ภาษา (Language)</span>
+        </span>
         <div class="grid grid-cols-2 gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
           <button type="button" id="btn-lang-th" class="py-1.5 px-2 rounded-lg font-semibold text-[11px] bg-blue-600 text-white shadow transition-all flex items-center justify-center gap-1.5">ไทย</button>
           <button type="button" id="btn-lang-en" class="py-1.5 px-2 rounded-lg font-semibold text-[11px] text-slate-400 hover:text-white transition-all flex items-center justify-center gap-1.5">English</button>
@@ -209,11 +206,9 @@
       </div>
 
       <div class="space-y-1.5 pt-1 border-t border-slate-800/80">
-        <div class="flex items-center justify-between">
-          <span class="font-semibold text-slate-200 flex items-center gap-1.5">
-            <i class="fa-solid fa-star text-amber-300 text-[11px]"></i> <span id="settings-bg-label">พื้นหลังอวกาศ</span>
-          </span>
-        </div>
+        <span class="font-semibold text-slate-200 flex items-center gap-1.5">
+          <i class="fa-solid fa-star text-amber-300 text-[11px]"></i> <span id="settings-bg-label">พื้นหลังอวกาศ</span>
+        </span>
         <div class="grid grid-cols-2 gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
           <button type="button" id="btn-bg-stars" class="py-1.5 px-2 rounded-lg font-semibold text-[11px] bg-blue-600 text-white shadow transition-all flex items-center justify-center gap-1.5">
             <i class="fa-solid fa-sparkles text-[10px]"></i> <span id="settings-bg-stars-text">ดวงดาวประปราย</span>
@@ -225,11 +220,9 @@
       </div>
 
       <div class="space-y-1.5 pt-1 border-t border-slate-800/80">
-        <div class="flex items-center justify-between">
-          <span class="font-semibold text-slate-200 flex items-center gap-1.5">
-            <i class="fa-solid fa-circle-half-stroke text-amber-400 text-[11px]"></i> <span id="settings-light-label">แสงเงาสมจริงจากดาวฤกษ์</span>
-          </span>
-        </div>
+        <span class="font-semibold text-slate-200 flex items-center gap-1.5">
+          <i class="fa-solid fa-circle-half-stroke text-amber-400 text-[11px]"></i> <span id="settings-light-label">แสงเงาสมจริงจากดาวฤกษ์</span>
+        </span>
         <p id="settings-light-desc" class="text-[10px] text-slate-400 leading-relaxed">
           จำลองทิศทางแสงจากดาวฤกษ์ ทำให้ด้านหน้าสว่างตามสีจริงของดาวและด้านหลังมืดลงเหมือนเงาจริง
         </p>
@@ -242,7 +235,7 @@
 
     <!-- Main Content Grid -->
     <div class="flex-1 my-2 md:my-3 flex justify-between pointer-events-none overflow-hidden relative">
-      
+
       <!-- 2. Left Sidebar -->
       <div id="system-sidebar" class="flex glass-panel w-[255px] sm:w-[265px] p-3 rounded-xl flex-col pointer-events-auto h-full max-h-full z-30 transition-all duration-200">
         <div class="flex justify-between items-center mb-2">
@@ -272,7 +265,7 @@
           </div>
           <div id="prefix-filter-chips" class="flex items-center gap-1 overflow-x-auto scrollable-strip pb-1"></div>
         </div>
-        
+
         <div class="flex-1 overflow-y-auto space-y-1.5 pr-1 scrollable-panel" id="system-list"></div>
 
         <button id="btn-add-system" type="button" class="mt-2.5 w-full py-2 px-3 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-400 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-2 glow-effect">
@@ -357,7 +350,7 @@
 
     <!-- 3. Bottom Area -->
     <div class="flex flex-col items-start pointer-events-none z-40">
-      
+
       <div id="tracking-status-banner" class="hidden mb-1.5 glass-panel px-3.5 py-1 rounded-full border border-emerald-500/60 bg-emerald-950/75 text-emerald-300 text-xs flex items-center gap-2.5 pointer-events-auto track-glow">
         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
         <span><span id="tracking-prefix-text">กำลังติดตาม:</span> <strong id="tracking-target-name" class="text-white">-</strong></span>
@@ -367,7 +360,7 @@
       </div>
 
       <div id="bottom-unified-group" class="flex flex-col items-start pointer-events-auto max-w-[96vw]">
-        
+
         <div id="planet-selector-strip" class="glass-panel px-2.5 md:px-3 py-1.5 rounded-t-xl rounded-br-xl border-b border-slate-700/60 flex items-center gap-1.5 max-w-[95vw] md:max-w-3xl shadow-xl">
           <div id="planet-selector-list" class="flex items-center gap-1.5 overflow-x-auto scrollable-strip flex-1 min-w-0"></div>
           <button id="btn-close-planet-strip" type="button" title="ปิดแถบควบคุมด้านล่าง" class="w-7 h-7 rounded-lg bg-slate-800/90 hover:bg-rose-600/80 text-slate-400 hover:text-white border border-slate-700/70 flex items-center justify-center transition-all flex-shrink-0 ml-1">
@@ -497,56 +490,5 @@
   <script src="ruler_system.js?v=2026_100"></script>
   <script src="engine.js?v=2026_100"></script>
   <script src="hr_diagram.js?v=2026_100"></script>
-  <script>
-    (function () {
-      const strip = document.getElementById('planet-selector-strip');
-      const speedBar = document.getElementById('speed-controls-bar');
-      const btnCloseStrip = document.getElementById('btn-close-planet-strip');
-      const btnCloseSpeed = document.getElementById('btn-close-speed-bar');
-      const btnOpenStrip = document.getElementById('btn-open-planet-strip');
-      const btnOpenSpeed = document.getElementById('btn-open-speed-bar');
-      const searchInput = document.getElementById('system-search-input');
-
-      function setUnifiedBottomVisible(visible) {
-        if (!strip || !speedBar) return;
-        if (visible) {
-          strip.classList.remove('hidden');
-          speedBar.classList.remove('hidden');
-          if (btnOpenStrip) btnOpenStrip.classList.add('hidden');
-          if (btnOpenSpeed) btnOpenSpeed.classList.add('hidden');
-        } else {
-          strip.classList.add('hidden');
-          speedBar.classList.add('hidden');
-          if (btnOpenStrip) btnOpenStrip.classList.remove('hidden');
-          if (btnOpenSpeed) btnOpenSpeed.classList.add('hidden');
-        }
-      }
-
-      if (btnCloseStrip) {
-        btnCloseStrip.addEventListener('click', () => setTimeout(() => setUnifiedBottomVisible(false), 0));
-      }
-      if (btnCloseSpeed) {
-        btnCloseSpeed.addEventListener('click', () => setTimeout(() => setUnifiedBottomVisible(false), 0));
-      }
-      if (btnOpenStrip) {
-        btnOpenStrip.addEventListener('click', () => setTimeout(() => setUnifiedBottomVisible(true), 0));
-      }
-
-      if (searchInput) {
-        const shortenPlaceholder = () => {
-          if (searchInput.placeholder.includes('หรือเลือกหมวด')) {
-            searchInput.placeholder = 'ค้นหาชื่อระบบ...';
-          } else if (searchInput.placeholder.includes('or pick category')) {
-            searchInput.placeholder = 'Search system...';
-          }
-        };
-        shortenPlaceholder();
-        new MutationObserver(shortenPlaceholder).observe(searchInput, {
-          attributes: true,
-          attributeFilter: ['placeholder']
-        });
-      }
-    })();
-  </script>
 </body>
 </html>
