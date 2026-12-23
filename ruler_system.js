@@ -31,8 +31,10 @@ function toggleOrbitRuler() {
       : "p-1.5 md:p-2 text-xs rounded-lg bg-slate-800 text-slate-400 hover:bg-slate-700 transition-all border border-slate-700";
   }
   if (rulerGroup3D) rulerGroup3D.visible = showOrbitRuler;
-  const labelsContainer = document.getElementById("ruler-labels-container-3d");
-  if (labelsContainer) labelsContainer.classList.toggle("hidden", !showOrbitRuler || viewMode !== "3d");
+  update3DRulerLabels();
+  if (typeof viewMode !== "undefined" && viewMode === "2d" && typeof render2D === "function") {
+    render2D();
+  }
 }
 
 function formatRulerAuText(au) {
@@ -127,6 +129,8 @@ function draw2DOrbitRuler(sys, centerX, centerY, starRadiusScreen) {
 
 // 3D Dashed Ruler Builder
 function build3DOrbitRuler(sys) {
+  if (!scene3D) return;
+
   if (rulerGroup3D) {
     rulerGroup3D.traverse(obj => {
       if (obj.geometry) obj.geometry.dispose();
@@ -143,7 +147,7 @@ function build3DOrbitRuler(sys) {
     if (mainLabels && mainLabels.parentElement) {
       rulerContainer = document.createElement("div");
       rulerContainer.id = "ruler-labels-container-3d";
-      rulerContainer.className = "pointer-events-none fixed inset-0 overflow-hidden z-10 hidden";
+      rulerContainer.className = "pointer-events-none fixed inset-0 overflow-hidden z-20 hidden";
       mainLabels.parentElement.appendChild(rulerContainer);
     }
   }
@@ -161,6 +165,7 @@ function build3DOrbitRuler(sys) {
   rulerGroup3D.visible = showOrbitRuler;
 
   let maxPos3D = new THREE.Vector3(0, 0, 0);
+  const starR = starMesh3D ? (starMesh3D.userData.baseRadius || 15) : 15;
 
   sorted.forEach(p => {
     const pos3D = getPlanetPosition3D(sys, p, rulerAngle);
@@ -168,20 +173,25 @@ function build3DOrbitRuler(sys) {
       maxPos3D.copy(pos3D);
     }
 
-    const dotGeo = new THREE.SphereGeometry(Math.max(0.8, pos3D.length() * 0.008), 12, 12);
+    const dotRadius = isRealisticScale
+      ? Math.max(starR * 0.08, pos3D.length() * 0.008)
+      : Math.max(1.8, Math.min(5.5, pos3D.length() * 0.014));
+    const dotGeo = new THREE.SphereGeometry(dotRadius, 12, 12);
     const dotMat = new THREE.MeshBasicMaterial({
-      color: p.habitable ? 0x4ade80 : 0xfb7185
+      color: p.habitable ? 0x4ade80 : 0xfb7185,
+      depthTest: true
     });
     const dotMesh = new THREE.Mesh(dotGeo, dotMat);
     dotMesh.position.copy(pos3D);
+    dotMesh.renderOrder = 6;
     rulerGroup3D.add(dotMesh);
 
     if (rulerContainer) {
       const tag = document.createElement("div");
-      tag.className = `absolute -translate-y-1/2 px-1.5 py-0.5 rounded text-[10px] font-semibold font-mono border backdrop-blur-xs whitespace-nowrap ${
+      tag.className = `absolute -translate-y-1/2 px-1.5 py-0.5 rounded text-[10px] font-semibold font-mono border backdrop-blur-xs whitespace-nowrap shadow ${
         p.habitable
-          ? "bg-slate-950/85 border-emerald-500/60 text-emerald-300"
-          : "bg-slate-950/85 border-rose-500/55 text-rose-200"
+          ? "bg-slate-950/90 border-emerald-500/70 text-emerald-300"
+          : "bg-slate-950/90 border-rose-500/65 text-rose-200"
       }`;
       tag.textContent = formatRulerAuText(p._resolvedAU || 0);
       rulerContainer.appendChild(tag);
@@ -189,18 +199,23 @@ function build3DOrbitRuler(sys) {
     }
   });
 
-  const linePts = [new THREE.Vector3(0, 0, 0), maxPos3D.clone().multiplyScalar(1.04)];
+  const startPos = new THREE.Vector3(0, 0, Math.min(starR * 0.8, maxPos3D.length() * 0.35));
+  const endPos = maxPos3D.clone().multiplyScalar(1.04);
+  const linePts = [startPos, endPos];
   const lineGeo = new THREE.BufferGeometry().setFromPoints(linePts);
-  const dashSize = Math.max(2, maxPos3D.length() * 0.025);
+  const totalLen = Math.max(1, startPos.distanceTo(endPos));
+  const dashSize = Math.max(2, totalLen * 0.025);
   const lineMat = new THREE.LineDashedMaterial({
     color: 0xfb7185,
     dashSize: dashSize,
     gapSize: dashSize * 0.65,
     transparent: true,
-    opacity: 0.85
+    opacity: 0.9,
+    depthWrite: false
   });
   const dashedLine = new THREE.Line(lineGeo, lineMat);
   dashedLine.computeLineDistances();
+  dashedLine.renderOrder = 5;
   rulerGroup3D.add(dashedLine);
 
   scene3D.add(rulerGroup3D);
@@ -210,7 +225,7 @@ function update3DRulerLabels() {
   const container = document.getElementById("ruler-labels-container-3d");
   if (!container) return;
 
-  if (!showOrbitRuler || viewMode !== "3d") {
+  if (!showOrbitRuler || viewMode !== "3d" || !camera3D) {
     container.classList.add("hidden");
     return;
   }
@@ -223,7 +238,7 @@ function update3DRulerLabels() {
 
   rulerLabels3D.forEach((item, idx) => {
     projVec.copy(item.pos3D).project(camera3D);
-    if (projVec.z > 1) {
+    if (projVec.z < -1 || projVec.z > 1 || projVec.x < -1.05 || projVec.x > 1.05 || projVec.y < -1.05 || projVec.y > 1.05) {
       item.el.style.display = "none";
       return;
     }
