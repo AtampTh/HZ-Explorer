@@ -19,7 +19,7 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 
   <!-- Stylesheet แยกไฟล์ -->
-  <link rel="stylesheet" href="style.css?v=2026_101">
+  <link rel="stylesheet" href="style.css?v=2026_102">
 
   <style>
     #add-system-modal input[type="color"] {
@@ -74,7 +74,7 @@
 <body class="relative h-[100dvh] w-screen overflow-hidden bg-[#010206]">
 
   <!-- HZ Explorer Preloader Screen -->
-  <div id="hz-preloader" class="fixed inset-0 z-[100] flex flex-col items-center justify-between py-14 sm:py-20 px-6 bg-[#010206]">
+  <div id="hz-preloader" class="fixed inset-0 z-[100] flex flex-col items-center justify-between py-14 sm:py-20 px-6 bg-[#010206] transition-opacity duration-300">
     <div class="text-center mt-2 sm:mt-4">
       <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] tracking-widest uppercase mb-3">
         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
@@ -288,7 +288,7 @@
       </div>
 
       <!-- Right Panel: Selected Planet Info -->
-      <div id="planet-drawer" class="glass-panel w-full sm:w-80 p-4 md:p-5 rounded-xl pointer-events-auto max-h-[55vh] md:max-h-full md:h-full self-end md:self-auto overflow-y-auto scrollable-panel transform transition-all duration-300 translate-x-full opacity-0 pointer-events-none z-30 ml-auto">
+      <div id="planet-drawer" class="glass-panel w-full sm:w-80 p-4 md:p-5 rounded-xl pointer-events-auto max-h-[55vh] md:max-h-full md:h-full self-end md:self-auto overflow-y-auto scrollable-panel transform transition-all duration-300 translate-x-full z-30 ml-auto">
         <div class="flex justify-between items-start gap-2 pb-3 border-b border-slate-700/50">
           <div class="min-w-0">
             <span class="text-[10px] text-blue-400 font-semibold uppercase tracking-widest" id="info-type">ดาวเคราะห์</span>
@@ -491,12 +491,12 @@
     </div>
   </div>
 
-  <script src="data_catalog.js?v=2026_101"></script>
-  <script src="nasa_data.js?v=2026_101"></script>
-  <script src="orbits_data.js?v=2026_101"></script>
-  <script src="filter_system.js?v=2026_101"></script>
-  <script src="ruler_system.js?v=2026_101"></script>
-  <script src="engine.js?v=2026_101"></script>
-  <script src="hr_diagram.js?v=2026_101"></script>
+  <script src="data_catalog.js?v=2026_102"></script>
+  <script src="nasa_data.js?v=2026_102"></script>
+  <script src="orbits_data.js?v=2026_102"></script>
+  <script src="filter_system.js?v=2026_102"></script>
+  <script src="ruler_system.js?v=2026_102"></script>
+  <script src="engine.js?v=2026_102"></script>
+  <script src="hr_diagram.js?v=2026_102"></script>
 </body>
 </html>
