@@ -1073,7 +1073,7 @@ let lastPinchDist = 0, lastPinchCenterX = 0, lastPinchCenterY = 0;
 // 3D State
 let scene3D, camera3D, renderer3D, controls3D;
 let ambientLight3D = null, dirLight3D = null, starLight3D = null, starGlowMesh3D = null;
-let starCoronaMesh3D = null, starInnerCoreMesh3D = null, starLoopsGroup3D = null, starCmeGroup3D = null;
+let starCoronaMesh3D = null, starLoopsGroup3D = null, starCmeGroup3D = null;
 let starGroup3D = null, starMesh3D, starSurfaceUniforms3D = null, planetMeshes3D = [], orbitLines3D = [], hzMesh3D = null;
 let gravityGrid3D = null, beltPoints3D = [], oortPoints3D = null;
 let asteroidRockTex3D = null, asteroidIceTex3D = null;
@@ -1611,13 +1611,13 @@ function get2DStarPlasmaSprite(colorHex) {
   return off;
 }
 
-// --- 3D Solar Plasma Shader ---
+// --- Solid Opaque 3D Solar Plasma Shader (No Inner Core Needed) ---
 function createSolarSurfaceMaterial3D(starColorHex, isSolSystem) {
   const baseCol = new THREE.Color(starColorHex || "#ffd27d");
   const isSunLike = Boolean(isSolSystem);
-  const deepCol = baseCol.clone().multiplyScalar(0.58);
-  const midCol = baseCol.clone().lerp(new THREE.Color(0xffffff), 0.16);
-  const hotCol = baseCol.clone().lerp(new THREE.Color(0xfffdf5), 0.72);
+  const deepCol = baseCol.clone().multiplyScalar(0.62);
+  const midCol = baseCol.clone().lerp(new THREE.Color(0xffffff), 0.18);
+  const hotCol = baseCol.clone().lerp(new THREE.Color(0xfffdf5), 0.76);
   const uniforms = {
     t: { value: 0 },
     fl: { value: solarFlareUniforms },
@@ -1630,14 +1630,34 @@ function createSolarSurfaceMaterial3D(starColorHex, isSolSystem) {
   };
   const mat = new THREE.ShaderMaterial({
     uniforms, transparent: false, depthWrite: true, depthTest: true, side: THREE.FrontSide,
-    vertexShader: `varying vec3 p, nv, vp; void main() { p = normalize(position); nv = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(position, 1.0); vp = m.xyz; gl_Position = projectionMatrix * m; }`,
+    vertexShader: `
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      varying vec3 p, nv, vp;
+      void main() {
+        p = normalize(position);
+        nv = normalize(normalMatrix * normal);
+        vec4 m = modelViewMatrix * vec4(position, 1.0);
+        vp = m.xyz;
+        gl_Position = projectionMatrix * m;
+        #include <logdepthbuf_vertex>
+      }
+    `,
     fragmentShader: `
-      precision highp float; uniform float t, uSunMode; uniform vec4 fl[4], sp[5], mg[6]; uniform vec3 uDeep, uMid, uHot; varying vec3 p, nv, vp;
+      #include <common>
+      #include <logdepthbuf_pars_fragment>
+      precision highp float;
+      uniform float t, uSunMode;
+      uniform vec4 fl[4], sp[5], mg[6];
+      uniform vec3 uDeep, uMid, uHot;
+      varying vec3 p, nv, vp;
+
       float h(vec3 q) { q = fract(q * 0.3183099 + 0.1); q *= 17.0; return fract(q.x * q.y * q.z * (q.x + q.y + q.z)); }
       float n(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y), mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
       float fbm(vec3 q) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * n(q); q *= 2.03; a *= 0.5; } return s; }
       vec3 B(vec3 x) { vec3 s = vec3(0.0); for (int i = 0; i < 6; i++) { vec3 d = x - mg[i].xyz; float r = max(0.08, length(d)); s += mg[i].w * d / (r * r * r); } return s; }
       float hot(vec3 c, float r, float k) { return 1.0 - smoothstep(0.0, r, distance(p, normalize(c)) + k); }
+
       void main() {
         vec3 w = vec3(fbm(p * 4.0 + t * 0.06), fbm(p * 4.0 + 7.0 - t * 0.05), fbm(p * 4.0 + 13.0 + t * 0.04)) - 0.47;
         float big = fbm(p * 2.3 + w * 1.5 + t * 0.01), mid = fbm(p * 9.0 + w * 4.0 - t * 0.05), fine = fbm(p * 30.0 + w * 6.0 + t * 0.15);
@@ -1647,53 +1667,42 @@ function createSolarSurfaceMaterial3D(starColorHex, isSolSystem) {
         float fl1 = n(p * 34.0 + w * 11.0 + t * 0.12) * 0.62 + n(p * 80.0 + w * 18.0 - t * 0.25) * 0.38;
         float clus = smoothstep(0.34, 0.62, mid * 0.6 + big * 0.4 + (lic - 0.5) * act * 0.35);
 
-        vec3 sunDeep = vec3(0.92, 0.50, 0.12);
-        vec3 sunMid  = vec3(1.0, 0.80, 0.36);
-        vec3 sunHot  = vec3(1.0, 0.98, 0.88);
+        vec3 sunDeep = vec3(0.95, 0.54, 0.14);
+        vec3 sunMid  = vec3(1.0, 0.83, 0.40);
+        vec3 sunHot  = vec3(1.0, 0.99, 0.90);
         vec3 cDeep = mix(uDeep, sunDeep, uSunMode);
         vec3 cMid  = mix(uMid,  sunMid,  uSunMode);
         vec3 cHot  = mix(uHot,  sunHot,  uSunMode);
 
-        vec3 c = mix(cDeep, cMid, smoothstep(0.26, 0.64, big * 0.55 + mid * 0.45)) * (1.0 + (fine - 0.47) * 0.72);
+        vec3 c = mix(cDeep, cMid, smoothstep(0.24, 0.64, big * 0.55 + mid * 0.45)) * (1.0 + (fine - 0.47) * 0.68);
         float fx = fl1 + (clus - 0.5) * 0.22;
-        c = mix(c, cHot, smoothstep(0.48, 0.72, fx) * (0.38 + 0.52 * clus));
+        c = mix(c, cHot, smoothstep(0.46, 0.72, fx) * (0.42 + 0.50 * clus));
 
         float k = (fine - 0.47) * 0.5 + (fl1 - 0.5) * 0.35;
         float glow = hot(vec3(0.22, 0.14, 0.96), 0.24, k) + 0.8 * hot(vec3(-0.12, -0.06, 1.0), 0.14, k) + 0.7 * hot(vec3(-0.62, 0.38, 0.68), 0.18, k) + 0.6 * hot(vec3(0.45, -0.55, 0.70), 0.16, k) + 0.7 * hot(vec3(-0.30, -0.30, -0.90), 0.25, k);
-        c += cHot * glow * glow * (0.20 + fl1 * 0.85);
+        c += cHot * glow * glow * (0.22 + fl1 * 0.85);
 
-        for (int i = 0; i < 5; i++) { if (sp[i].w > 0.0) { float d = distance(p, sp[i].xyz) + (n(p * 30.0) - 0.5) * 0.04; c = mix(c, cDeep * 0.55, 1.0 - smoothstep(sp[i].w * 0.7, sp[i].w, d)); c = mix(c, cDeep * 0.25, 1.0 - smoothstep(sp[i].w * 0.3, sp[i].w * 0.45, d)); } }
+        for (int i = 0; i < 5; i++) {
+          if (sp[i].w > 0.0) {
+            float d = distance(p, sp[i].xyz) + (n(p * 30.0) - 0.5) * 0.03;
+            c = mix(c, cDeep * 0.72, 1.0 - smoothstep(sp[i].w * 0.7, sp[i].w, d));
+            c = mix(c, cDeep * 0.45, 1.0 - smoothstep(sp[i].w * 0.3, sp[i].w * 0.45, d));
+          }
+        }
         for (int i = 0; i < 4; i++) { if (fl[i].w > 0.0) { float d = distance(p, fl[i].xyz) + (fbm(p * 18.0 + t) - 0.5) * 0.22; c += cHot * fl[i].w * (1.0 - smoothstep(0.0, 0.17, d)); } }
 
         float ndv = max(dot(nv, normalize(-vp)), 0.0);
-        float rim = pow(1.0 - ndv, 2.6);
-        c += cMid * rim * (0.25 + 0.42 * mid);
-        c = max(c, cDeep * 0.78);
+        float rim = pow(1.0 - ndv, 2.4);
+        c += cMid * rim * (0.28 + 0.44 * mid);
+        c = max(c, cDeep * 0.88);
+        c = c / (1.0 + c * 0.18);
 
-        c = c / (1.0 + c * 0.20);
         gl_FragColor = vec4(c, 1.0);
+        #include <logdepthbuf_fragment>
       }
     `
   });
   return { material: mat, uniforms };
-}
-
-function createSolarInnerCoreMesh3D(starRadius, starColorHex, isSolSystem) {
-  const baseCol = new THREE.Color(starColorHex || "#ffd27d");
-  const coreCol = isSolSystem
-    ? new THREE.Color(0xffb74d)
-    : baseCol.clone().lerp(new THREE.Color(0xffedd5), 0.28).multiplyScalar(0.85);
-  const coreGeo = new THREE.SphereGeometry(starRadius * 0.88, 48, 48);
-  const coreMat = new THREE.MeshBasicMaterial({
-    color: coreCol,
-    transparent: false,
-    depthWrite: true,
-    depthTest: true,
-    side: THREE.FrontSide
-  });
-  const mesh = new THREE.Mesh(coreGeo, coreMat);
-  mesh.renderOrder = -1;
-  return mesh;
 }
 
 function createSolarCoronaMesh3D(starRadius, starColorHex, isSolSystem) {
@@ -1763,10 +1772,10 @@ function draw2DGravityGrid(sys, centerX, centerY, starRadiusScreen) {
   if (!showGravityGrid || !sys) return;
   const w = canvas2D.width, h = canvas2D.height;
   const starSolarM = sys.star._parsedSolarM || parseStarSolarMass(sys);
-  const starMaskR = Math.max(16, starRadiusScreen * 1.25);
+  const starMaskR = Math.max(14, starRadiusScreen * 1.15);
 
-  const starWellR = Math.max(60, starRadiusScreen * 3.3);
-  const starWellA = Math.min(0.46, 0.28 + Math.pow(Math.min(starSolarM, 8), 0.3) * 0.10);
+  const starWellR = Math.max(68, starRadiusScreen * 3.8);
+  const starWellA = Math.min(0.56, 0.36 + Math.pow(Math.min(starSolarM, 8), 0.3) * 0.12);
   const sources = [{ x: centerX, y: centerY, A: starWellA, r2: starWellR * starWellR }];
 
   if (Array.isArray(sys.planets)) {
@@ -1780,8 +1789,8 @@ function draw2DGravityGrid(sys, centerX, centerY, starRadiusScreen) {
       const pSizeScreen = isRealisticScale
         ? Math.max(getPlanetRealRadius(p, sys) * zoom2D, 2.2)
         : Math.max(getPlanetSchematicSize(p) * zoom2D, 2.4);
-      const pWellR = Math.max(22, Math.min(78, pSizeScreen * 3.9 + Math.pow(Math.min(earthM, 600), 0.25) * 5.5));
-      const pWellA = Math.min(0.19, 0.06 + Math.pow(Math.min(earthM, 600), 0.22) * 0.038);
+      const pWellR = Math.max(24, Math.min(86, pSizeScreen * 4.2 + Math.pow(Math.min(earthM, 600), 0.25) * 6.0));
+      const pWellA = Math.min(0.24, 0.08 + Math.pow(Math.min(earthM, 600), 0.22) * 0.045);
       sources.push({ x: sx, y: sy, A: pWellA, r2: pWellR * pWellR });
     }
   }
@@ -1797,7 +1806,7 @@ function draw2DGravityGrid(sys, centerX, centerY, starRadiusScreen) {
       const vx = src.x - gx, vy = src.y - gy;
       const d2 = vx * vx + vy * vy;
       const dist = Math.sqrt(d2);
-      const starFade = s === 0 ? Math.min(1, Math.max(0, (dist - starMaskR * 0.9) / Math.max(1, starMaskR * 1.4))) : 1;
+      const starFade = s === 0 ? Math.min(1, Math.max(0, (dist - starMaskR * 0.85) / Math.max(1, starMaskR * 1.35))) : 1;
       const factor = ((src.A * src.r2) / (d2 + src.r2)) * starFade;
       dxTotal += vx * factor;
       dyTotal += vy * factor;
@@ -1813,10 +1822,10 @@ function draw2DGravityGrid(sys, centerX, centerY, starRadiusScreen) {
   const subStep = Math.max(5, gridStep / 10);
 
   ctx2D.save();
-  ctx2D.lineWidth = 0.85;
+  ctx2D.lineWidth = 0.9;
   ctx2D.lineJoin = "round";
   ctx2D.lineCap = "round";
-  ctx2D.strokeStyle = "rgba(148, 197, 255, 0.24)";
+  ctx2D.strokeStyle = "rgba(148, 197, 255, 0.28)";
 
   for (let gx = startX; gx <= endX; gx += gridStep) {
     let penDown = false;
@@ -1841,9 +1850,24 @@ function draw2DGravityGrid(sys, centerX, centerY, starRadiusScreen) {
   ctx2D.restore();
 }
 
-// --- 3D Thin Wireframe Gravity Well Grid ---
-const GRAVITY_GRID_SEGMENTS = 156;
+// --- 3D Thin Wireframe Gravity Well Grid (Adaptive for Realistic Scale & Close Zoom) ---
+const GRAVITY_GRID_SEGMENTS = 160;
 const GRAVITY_MAX_PLANETS = 24;
+
+function getGravityGridExtent(sys) {
+  let maxDist = 280;
+  sys?.planets?.forEach(p => {
+    const a = getPlanetSemiMajorAxis(sys, p);
+    if (a > maxDist) maxDist = a;
+  });
+  if (isRealisticScale) {
+    const starR = Math.max(0.5, getStarBaseRadius(sys));
+    const camDist = camera3D && controls3D ? camera3D.position.distanceTo(controls3D.target) : maxDist;
+    const zoomExtent = Math.max(starR * 18, camDist * 2.4);
+    return Math.min(140000, Math.max(starR * 12, Math.min(maxDist * 1.45, zoomExtent)));
+  }
+  return Math.min(85000, Math.max(360, maxDist * 1.48));
+}
 
 function build3DGravityGrid(sys) {
   if (!scene3D) return;
@@ -1854,21 +1878,16 @@ function build3DGravityGrid(sys) {
     gravityGrid3D = null;
   }
 
-  let maxDist = 280;
-  sys?.planets?.forEach(p => {
-    const a = getPlanetSemiMajorAxis(sys, p);
-    if (a > maxDist) maxDist = a;
-  });
-  const extent = isRealisticScale
-    ? Math.min(85000, Math.max(380, maxDist * 1.38))
-    : Math.min(85000, Math.max(360, maxDist * 1.48));
-
+  const extent = getGravityGridExtent(sys);
   const segs = GRAVITY_GRID_SEGMENTS;
   const row = segs + 1;
   const coords = new Float32Array(row);
   for (let i = 0; i <= segs; i++) {
     const u = (i / segs) * 2.0 - 1.0;
-    coords[i] = u * extent;
+    // Non-linear spacing slightly denser near center for better close-up resolution
+    const sign = u < 0 ? -1 : 1;
+    const mag = Math.pow(Math.abs(u), isRealisticScale ? 1.18 : 1.0);
+    coords[i] = sign * mag * extent;
   }
 
   const positions = [];
@@ -1895,12 +1914,13 @@ function build3DGravityGrid(sys) {
 
   const uniforms = {
     uExtent: { value: extent },
-    uBaseOffset: { value: 22.0 },
-    uStarDepth1: { value: 19.0 },
+    uCamDist: { value: 400.0 },
+    uBaseOffset: { value: 26.0 },
+    uStarDepth1: { value: 28.0 },
     uStarInvS1Sq: { value: 1.0 / (240.0 * 240.0) },
-    uStarDepth2: { value: 24.0 },
+    uStarDepth2: { value: 36.0 },
     uStarInvS2Sq: { value: 1.0 / (82.0 * 82.0) },
-    uTotalStarD: { value: 43.0 },
+    uTotalStarD: { value: 64.0 },
     uStarRadius: { value: 15.4 },
     uPlanetCount: { value: 0 },
     uPlanets: { value: planetUniforms }
@@ -1958,13 +1978,13 @@ function build3DGravityGrid(sys) {
           pSum += pDrop;
         }
 
-        float minFloorY = -uBaseOffset - uTotalStarD * 1.28;
+        float minFloorY = -uBaseOffset - uTotalStarD * 1.45;
         if (y < minFloorY) y = minFloorY;
 
         vWorldXZ = vec2(x, z);
         vRadialDist = r;
-        vWellDepthNorm = clamp((-y - uBaseOffset) / max(0.001, uTotalStarD), 0.0, 1.2);
-        vPlanetGlow = clamp(pSum / max(0.001, uTotalStarD * 0.45), 0.0, 1.0);
+        vWellDepthNorm = clamp((-y - uBaseOffset) / max(0.001, uTotalStarD), 0.0, 1.35);
+        vPlanetGlow = clamp(pSum / max(0.001, uTotalStarD * 0.42), 0.0, 1.0);
 
         vec4 mvPosition = modelViewMatrix * vec4(x, y, z, 1.0);
         gl_Position = projectionMatrix * mvPosition;
@@ -1976,6 +1996,7 @@ function build3DGravityGrid(sys) {
       #include <logdepthbuf_pars_fragment>
 
       uniform float uExtent;
+      uniform float uCamDist;
       uniform float uStarRadius;
 
       varying vec2 vWorldXZ;
@@ -1984,15 +2005,16 @@ function build3DGravityGrid(sys) {
       varying float vRadialDist;
 
       void main() {
-        if (vRadialDist < uStarRadius * 0.96) discard;
+        if (vRadialDist < uStarRadius * 0.94) discard;
 
-        float edgeFade = 1.0 - smoothstep(uExtent * 0.55, uExtent * 0.95, vRadialDist);
-        float centerFade = smoothstep(uStarRadius * 0.96, uStarRadius * 1.75, vRadialDist);
-        float alpha = edgeFade * centerFade * (0.20 + 0.24 * clamp(vWellDepthNorm, 0.0, 1.0) + 0.22 * vPlanetGlow);
-        if (alpha <= 0.005) discard;
+        float edgeFade = 1.0 - smoothstep(uExtent * 0.52, uExtent * 0.96, vRadialDist);
+        float centerFade = smoothstep(uStarRadius * 0.94, uStarRadius * 1.55, vRadialDist);
+        float zoomAtten = clamp(uCamDist / max(0.001, uStarRadius * 3.0), 0.45, 1.0);
+        float alpha = edgeFade * centerFade * zoomAtten * (0.24 + 0.30 * clamp(vWellDepthNorm, 0.0, 1.2) + 0.24 * vPlanetGlow);
+        if (alpha <= 0.006) discard;
 
-        vec3 col = mix(vec3(0.30, 0.62, 0.95), vec3(0.52, 0.88, 1.0), clamp(vWellDepthNorm * 0.6 + vPlanetGlow * 0.6, 0.0, 1.0));
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.46));
+        vec3 col = mix(vec3(0.28, 0.64, 0.98), vec3(0.56, 0.92, 1.0), clamp(vWellDepthNorm * 0.65 + vPlanetGlow * 0.65, 0.0, 1.0));
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.54));
         #include <logdepthbuf_fragment>
       }
     `
@@ -2014,22 +2036,30 @@ function update3DGravityGrid() {
   if (!sys) return;
 
   const u = gravityGrid3D.material.uniforms;
-  const starR = starMesh3D ? (starMesh3D.userData.baseRadius || 15) : 15;
+  const starR = Math.max(0.2, starMesh3D ? (starMesh3D.userData.baseRadius || 15) : 15);
   const starSolarM = Math.max(0.05, sys.star._parsedSolarM || parseStarSolarMass(sys));
-  const massScale = Math.min(1.45, Math.pow(starSolarM, 0.24));
+  const massScale = Math.min(1.55, Math.pow(starSolarM, 0.25));
+  const camDist = camera3D && controls3D ? camera3D.position.distanceTo(controls3D.target) : starR * 12;
+
+  const nextExtent = getGravityGridExtent(sys);
+  const curExtent = gravityGrid3D.userData?.extent || nextExtent;
+  const gridScale = nextExtent / Math.max(0.001, curExtent);
+  gravityGrid3D.scale.set(gridScale, 1.0, gridScale);
+  u.uExtent.value = nextExtent;
+  u.uCamDist.value = camDist;
 
   let baseOffset, d1, s1, d2, s2;
   if (isRealisticScale) {
-    baseOffset = Math.max(starR * 1.65, 10.0);
-    d1 = starR * 2.15 * Math.max(0.75, massScale);
-    s1 = starR * 18.0;
-    d2 = starR * 2.05 * Math.max(0.75, massScale);
-    s2 = starR * 5.6;
+    baseOffset = Math.max(starR * 1.4, camDist * 0.045);
+    d1 = starR * 3.1 * Math.max(0.85, massScale);
+    s1 = Math.max(starR * 14.0, camDist * 0.75);
+    d2 = starR * 3.4 * Math.max(0.85, massScale);
+    s2 = Math.max(starR * 4.2, camDist * 0.26);
   } else {
-    baseOffset = Math.max(starR * 1.15, 22.0);
-    d1 = 19.0 * massScale;
+    baseOffset = Math.max(starR * 1.15, 26.0);
+    d1 = 28.0 * massScale;
     s1 = Math.max(220.0, starR * 11.8);
-    d2 = 24.0 * massScale;
+    d2 = 36.0 * massScale;
     s2 = Math.max(72.0, starR * 4.2);
   }
 
@@ -2051,11 +2081,11 @@ function update3DGravityGrid() {
     const pRadius = pm.currentWorldRadius || pm.baseSize || 3;
     const earthM = Math.max(0.05, pm.data._parsedEarthM || parsePlanetEarthMass(pm.data) || Math.pow(pm.data._parsedEarthR || 1, 2.2));
     const pDepth = isRealisticScale
-      ? Math.max(pRadius * 1.8, Math.min(starDepthTotal * 0.34, pRadius * 1.6 + Math.pow(earthM, 0.22) * starR * 0.065))
-      : Math.max(4.5, Math.min(16.5, 3.6 + Math.pow(earthM, 0.26) * 2.35));
+      ? Math.max(pRadius * 2.6, Math.min(starDepthTotal * 0.42, pRadius * 2.2 + Math.pow(earthM, 0.24) * starR * 0.11))
+      : Math.max(6.5, Math.min(24.0, 5.2 + Math.pow(earthM, 0.27) * 3.4));
     const pSigma = isRealisticScale
-      ? Math.max(pRadius * 15.0, starR * 2.2)
-      : Math.max(28.0, Math.min(62.0, pRadius * 6.4));
+      ? Math.max(pRadius * 18.0, starR * 2.4)
+      : Math.max(30.0, Math.min(68.0, pRadius * 6.8));
     pUniforms[i].set(px, pz, pDepth, 1.0 / (pSigma * pSigma));
   }
   u.uPlanetCount.value = count;
@@ -2393,10 +2423,12 @@ function init2DStars() {
 function draw2DStarfield() {
   if (!showStarfield) return;
   const w = canvas2D.width, h = canvas2D.height, now = performance.now();
+  const parallaxFactor = isRealisticScale ? 0.015 : 1.0;
   ctx2D.save();
   for (let i = 0; i < stars2D.length; i++) {
     const s = stars2D[i];
-    const sx = (((s.x + panX * s.parallax) % w) + w) % w, sy = (((s.y + panY * s.parallax) % h) + h) % h;
+    const sx = (((s.x + panX * s.parallax * parallaxFactor) % w) + w) % w;
+    const sy = (((s.y + panY * s.parallax * parallaxFactor) % h) + h) % h;
     ctx2D.beginPath(); ctx2D.arc(sx, sy, s.radius, 0, Math.PI * 2);
     ctx2D.fillStyle = `rgba(255, 255, 255, ${Math.min(1, s.alpha * (0.78 + 0.22 * Math.sin(now * s.twinkleSpeed + s.twinklePhase))).toFixed(3)})`;
     ctx2D.fill();
@@ -2699,7 +2731,7 @@ function init3D() {
   const container = document.getElementById("canvas-container-3d");
   if (!container || typeof THREE === "undefined") return;
   scene3D = new THREE.Scene();
-  camera3D = new THREE.PerspectiveCamera(45, Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight), 0.001, 500000);
+  camera3D = new THREE.PerspectiveCamera(45, Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight), 0.001, 600000);
   camera3D.position.set(0, 450, 650);
 
   renderer3D = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
@@ -2710,18 +2742,34 @@ function init3D() {
   container.appendChild(renderer3D.domElement);
 
   controls3D = new THREE.OrbitControls(camera3D, renderer3D.domElement);
-  controls3D.enableDamping = true; controls3D.dampingFactor = 0.05; controls3D.minDistance = 0.005; controls3D.maxDistance = 120000;
+  controls3D.enableDamping = true; controls3D.dampingFactor = 0.05; controls3D.minDistance = 0.002; controls3D.maxDistance = 150000;
   controls3D.addEventListener("start", () => { if (trackedObject && controls3D.target.distanceTo(lastTrackedPos3D) > 0.5) stopTracking(); });
 
   ambientLight3D = new THREE.AmbientLight(0xffffff, 1.35); scene3D.add(ambientLight3D);
   dirLight3D = new THREE.DirectionalLight(0xffffff, 0.65); dirLight3D.position.set(200, 300, 200); scene3D.add(dirLight3D);
   starLight3D = new THREE.PointLight(0xffffff, 1.5, 0, 0); starLight3D.position.set(0, 0, 0); scene3D.add(starLight3D);
 
+  // Background Star Dome (distributed on a spherical shell so stars never clump with the system)
   const starGeo = new THREE.BufferGeometry(), starPos = [];
-  for (let i = 0; i < 3000; i++) starPos.push((Math.random() - 0.5) * 4000, (Math.random() - 0.5) * 4000, (Math.random() - 0.5) * 4000);
+  const domeRadius = 2400;
+  for (let i = 0; i < 3200; i++) {
+    const u = Math.random();
+    const v = Math.random();
+    const theta = u * 2.0 * Math.PI;
+    const phi = Math.acos(2.0 * v - 1.0);
+    const r = domeRadius * (0.92 + Math.random() * 0.16);
+    starPos.push(
+      r * Math.sin(phi) * Math.cos(theta),
+      r * Math.cos(phi),
+      r * Math.sin(phi) * Math.sin(theta)
+    );
+  }
   starGeo.setAttribute("position", new THREE.Float32BufferAttribute(starPos, 3));
-  starGroup3D = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.5, transparent: true, opacity: 0.75 }));
-  starGroup3D.visible = showStarfield; scene3D.add(starGroup3D);
+  starGroup3D = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 4.2, sizeAttenuation: false, transparent: true, opacity: 0.72, depthWrite: false }));
+  starGroup3D.frustumCulled = false;
+  starGroup3D.renderOrder = -10;
+  starGroup3D.visible = showStarfield;
+  scene3D.add(starGroup3D);
 
   raycaster3D = new THREE.Raycaster(); mouse3D = new THREE.Vector2();
   renderer3D.domElement.addEventListener("click", handle3DClick);
@@ -2735,7 +2783,6 @@ function init3D() {
 function build3DScene() {
   if (!scene3D) return;
   if (starMesh3D) scene3D.remove(starMesh3D);
-  if (starInnerCoreMesh3D) { starInnerCoreMesh3D.geometry?.dispose(); starInnerCoreMesh3D.material?.dispose(); scene3D.remove(starInnerCoreMesh3D); starInnerCoreMesh3D = null; }
   if (starGlowMesh3D) scene3D.remove(starGlowMesh3D);
   if (starCoronaMesh3D) { starCoronaMesh3D.geometry?.dispose(); starCoronaMesh3D.material?.dispose(); scene3D.remove(starCoronaMesh3D); starCoronaMesh3D = null; }
   if (starLoopsGroup3D) {
@@ -2760,10 +2807,7 @@ function build3DScene() {
 
   const starRadius3D = getStarBaseRadius(sys), isSolSys = sys.id === "sol";
 
-  // โมเดลแกนทึบด้านในขนาดเล็กกว่าโมเดลเดิม เพื่อกันการมองทะลุแกนกลาง
-  starInnerCoreMesh3D = createSolarInnerCoreMesh3D(starRadius3D, sys.star.color, isSolSys);
-  scene3D.add(starInnerCoreMesh3D);
-
+  // โมเดลดวงอาทิตย์เชเดอร์ทึบตันโดยตรง ไม่ใส่โมเดลวงกลมด้านใน
   const solarShader = createSolarSurfaceMaterial3D(sys.star.color, isSolSys);
   starSurfaceUniforms3D = solarShader.uniforms;
   starMesh3D = new THREE.Mesh(new THREE.SphereGeometry(starRadius3D, 96, 96), solarShader.material);
@@ -2897,13 +2941,18 @@ function update3DScene(dt) {
   if (!sys || !scene3D) return;
   const nowSec = performance.now() * 0.001;
 
+  // Keep background stars anchored to camera in realistic mode so they never clump with the system
+  if (starGroup3D && showStarfield) {
+    if (isRealisticScale && camera3D) {
+      starGroup3D.position.copy(camera3D.position);
+    } else {
+      starGroup3D.position.set(0, 0, 0);
+    }
+  }
+
   if (starMesh3D) {
     if (isPlaying) starMesh3D.rotation.y += 0.002 * timeSpeed;
     if (starSurfaceUniforms3D) { starSurfaceUniforms3D.t.value = nowSec; if (isPlaying) stepSolarActivity(dt * Math.min(2.5, Math.max(0.2, timeSpeed * 0.45)), starMesh3D.userData.baseRadius || 15, starMesh3D.userData.colorHex); }
-    if (starInnerCoreMesh3D) {
-      starInnerCoreMesh3D.position.copy(starMesh3D.position);
-      starInnerCoreMesh3D.rotation.copy(starMesh3D.rotation);
-    }
     if (starCoronaMesh3D) { starCoronaMesh3D.quaternion.copy(camera3D.quaternion); if (starCoronaMesh3D.material?.uniforms?.t) starCoronaMesh3D.material.uniforms.t.value = nowSec; }
     if (starLoopsGroup3D) { starLoopsGroup3D.rotation.copy(starMesh3D.rotation); starLoopsGroup3D.children.forEach(c => { if (c.material?.uniforms?.t) c.material.uniforms.t.value = nowSec; }); }
     if (starCmeGroup3D) starCmeGroup3D.rotation.copy(starMesh3D.rotation);
@@ -3019,123 +3068,113 @@ function showInfoDrawer(item, type) {
   const hzBadge = document.getElementById("info-hz-badge");
   if (hzBadge) {
     if (!isStar && item.habitable) {
-      hzBadge.className = "p-2.5 bg-emerald-950/50 border border-emerald-500/40 rounded-lg text-emerald-300 flex items-center gap-2";
-      hzBadge.innerHTML = `<i class="fa-solid fa-leaf text-emerald-400"></i> <span>${t("hzConfirmed")}</span>`;
-    } else { hzBadge.className = "hidden"; hzBadge.innerHTML = ""; }
+      hzBadge.className = "p-2.5 bg-emerald-950/50 border border-emerald-500/40 rounded-lg text-emerald-300 text-xs flex items-center gap-2";
+      hzBadge.innerHTML = `<i class="fa-solid fa-leaf text-emerald-400"></i><span>${t("inHabitableZone")}</span>`;
+    } else if (!isStar) {
+      hzBadge.className = "p-2.5 bg-slate-800/70 border border-slate-700 rounded-lg text-slate-400 text-xs flex items-center gap-2";
+      hzBadge.innerHTML = `<i class="fa-solid fa-circle-info text-slate-500"></i><span>${t("outsideHabitableZone")}</span>`;
+    } else {
+      hzBadge.className = "p-2.5 bg-amber-950/30 border border-amber-500/30 rounded-lg text-amber-300 text-xs flex items-center gap-2";
+      hzBadge.innerHTML = `<i class="fa-solid fa-sun text-amber-400"></i><span>${t("starCenterDesc")} (${sys.hzMinAU || "?"}–${sys.hzMaxAU || "?"} AU)</span>`;
+    }
   }
 
-  drawer.classList.remove("translate-x-full", "opacity-0", "pointer-events-none");
+  drawer.classList.remove("translate-x-full");
   updateTrackingUI();
 }
 
-function closeInfoDrawer() {
-  selectedObject = null;
-  document.getElementById("planet-drawer")?.classList.add("translate-x-full", "opacity-0", "pointer-events-none");
-  updateOrbitHighlight3D(); renderPlanetSelectorStrip();
-}
+function closeInfoDrawer() { document.getElementById("planet-drawer")?.classList.add("translate-x-full"); selectedObject = null; updateTrackingUI(); }
 
-// --- Controls & Modal ---
-function switchViewMode(mode) {
-  viewMode = mode;
-  const btn2d = document.getElementById("btn-mode-2d"), btn3d = document.getElementById("btn-mode-3d");
-  const c2d = document.getElementById("canvas-container-2d"), c3d = document.getElementById("canvas-container-3d");
-  if (mode === "2d") {
-    btn2d.className = "px-2.5 md:px-3 py-1 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md";
-    btn3d.className = "px-2.5 md:px-3 py-1 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
-    c2d.classList.remove("hidden"); c3d.classList.add("hidden"); resize2DCanvas();
-  } else {
-    btn3d.className = "px-2.5 md:px-3 py-1 text-[11px] md:text-xs font-semibold rounded-md bg-blue-600 text-white transition-all shadow-md";
-    btn2d.className = "px-2.5 md:px-3 py-1 text-[11px] md:text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
-    c3d.classList.remove("hidden"); c2d.classList.add("hidden");
+// --- Controls & Event Listeners ---
+function setupEventListeners() {
+  document.getElementById("btn-view-2d")?.addEventListener("click", () => {
+    viewMode = "2d";
+    document.getElementById("canvas-container-2d")?.classList.remove("hidden");
+    document.getElementById("canvas-container-3d")?.classList.add("hidden");
+    document.getElementById("btn-view-2d").className = "px-2.5 md:px-3 py-1 text-xs font-semibold rounded-md bg-blue-600 text-white shadow transition-all";
+    document.getElementById("btn-view-3d").className = "px-2.5 md:px-3 py-1 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
+    if (trackedObject) zoomCameraToTrackedObject(trackedObject);
+    updateScaleBar();
+  });
+
+  document.getElementById("btn-view-3d")?.addEventListener("click", () => {
+    viewMode = "3d";
+    document.getElementById("canvas-container-2d")?.classList.add("hidden");
+    document.getElementById("canvas-container-3d")?.classList.remove("hidden");
+    document.getElementById("btn-view-3d").className = "px-2.5 md:px-3 py-1 text-xs font-semibold rounded-md bg-blue-600 text-white shadow transition-all";
+    document.getElementById("btn-view-2d").className = "px-2.5 md:px-3 py-1 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
     if (renderer3D && camera3D) { camera3D.aspect = Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight); camera3D.updateProjectionMatrix(); renderer3D.setSize(window.innerWidth, window.innerHeight); }
     build3DScene();
-  }
-  if (trackedObject) zoomCameraToTrackedObject(trackedObject);
-  updateScaleBar();
+    if (trackedObject) zoomCameraToTrackedObject(trackedObject);
+    else autoFitCameraForSystem();
+    updateScaleBar();
+  });
+
+  document.getElementById("btn-hz-toggle")?.addEventListener("click", () => { showHabitableZone = !showHabitableZone; syncToolbarStates(); });
+  document.getElementById("btn-scale-toggle")?.addEventListener("click", () => {
+    isRealisticScale = !isRealisticScale; syncToolbarStates(); build3DScene();
+    if (trackedObject) zoomCameraToTrackedObject(trackedObject); else resetAllViewCameras();
+  });
+  document.getElementById("btn-orbit-toggle")?.addEventListener("click", () => { showOrbits = !showOrbits; syncToolbarStates(); updateOrbitHighlight3D(); });
+  document.getElementById("btn-label-toggle")?.addEventListener("click", () => { showLabels = !showLabels; syncToolbarStates(); });
+  document.getElementById("btn-play-pause")?.addEventListener("click", () => { isPlaying = !isPlaying; syncToolbarStates(); });
+  document.getElementById("btn-reset-camera")?.addEventListener("click", () => {
+    stopTracking();
+    if (systemsData[currentSystemId]?.planets) systemsData[currentSystemId].planets.forEach((p, idx) => { p.angle = idx * 0.85; });
+    resetAllViewCameras();
+  });
+  document.getElementById("speed-slider")?.addEventListener("input", e => updateSpeed(e.target.value));
 }
 
-function togglePlayPause() { isPlaying = !isPlaying; syncToolbarStates(); }
-function updateSpeed(val) { timeSpeed = parseFloat(val); if (timeSpeed > 0 && !isPlaying) isPlaying = true; syncToolbarStates(); }
-function toggleHZ() { showHabitableZone = !showHabitableZone; if (hzMesh3D) hzMesh3D.visible = showHabitableZone; syncToolbarStates(); }
-function toggleScaleMode() { isRealisticScale = !isRealisticScale; syncToolbarStates(); build3DScene(); resetAllViewCameras(); }
-function toggleOrbits() { showOrbits = !showOrbits; syncToolbarStates(); updateOrbitHighlight3D(); }
-function toggleLabels() { showLabels = !showLabels; syncToolbarStates(); }
+function updateSpeed(val) { timeSpeed = parseFloat(val); syncToolbarStates(); }
 
+// --- Add Custom System Modal ---
 function openAddSystemModal() {
-  document.getElementById("add-system-modal")?.classList.remove("hidden");
-  const container = document.getElementById("planet-rows-container");
-  if (container && container.children.length === 0) addPlanetFormRow();
+  const modal = document.getElementById("add-system-modal");
+  if (!modal) return;
+  modal.classList.remove("hidden"); modal.classList.add("flex");
+  const container = document.getElementById("custom-planets-container");
+  if (container && container.children.length === 0) { addPlanetRowToModal("Planet b", 0.08, 1.4, 12, "#34d399", true); addPlanetRowToModal("Planet c", 0.16, 2.3, 31, "#38bdf8", false); }
 }
-function closeAddSystemModal() { document.getElementById("add-system-modal")?.classList.add("hidden"); }
+function closeAddSystemModal() { const modal = document.getElementById("add-system-modal"); if (!modal) return; modal.classList.add("hidden"); modal.classList.remove("flex"); }
 
-function addPlanetFormRow() {
-  const container = document.getElementById("planet-rows-container");
+function addPlanetRowToModal(name = "", distAU = 0.1, radiusEarth = 1.2, period = 15, color = "#3b82f6", habitable = false) {
+  const container = document.getElementById("custom-planets-container");
   if (!container) return;
   const row = document.createElement("div");
-  row.className = "p-3 bg-slate-900/70 rounded-xl border border-slate-800 space-y-2 planet-form-row";
-  row.innerHTML = `<div class="flex justify-between items-center"><span class="text-[11px] font-semibold text-blue-300">ดาวเคราะห์</span><button type="button" class="text-rose-400 hover:text-rose-300 text-xs" onclick="this.closest('.planet-form-row').remove()"><i class="fa-solid fa-trash"></i></button></div><div class="grid grid-cols-2 gap-2"><input type="text" placeholder="ชื่อดาวเคราะห์" class="inp-p-name bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white" required><input type="number" step="0.01" placeholder="ระยะห่าง (AU)" class="inp-p-dist bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white" required><input type="number" step="0.1" placeholder="รัศมี (R⊕)" class="inp-p-radius bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white"><input type="color" value="#3b82f6" class="inp-p-color h-8 w-full bg-transparent cursor-pointer"></div>`;
+  row.className = "grid grid-cols-12 gap-2 items-center bg-slate-800/70 p-2 rounded-lg border border-slate-700 planet-row";
+  row.innerHTML = `<input type="text" placeholder="${t("planetNamePlaceholder")}" value="${name}" class="col-span-3 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white p-name" required><input type="number" step="0.01" min="0.01" placeholder="AU" value="${distAU}" class="col-span-2 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white p-dist" required><input type="number" step="0.1" min="0.2" placeholder="R⊕" value="${radiusEarth}" class="col-span-2 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white p-radius" required><input type="number" step="0.1" min="0.5" placeholder="${t("daysUnit")}" value="${period}" class="col-span-2 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white p-period" required><input type="color" value="${color}" class="col-span-1 h-7 w-full bg-transparent border-0 cursor-pointer p-color"><label class="col-span-1 flex items-center justify-center gap-1 text-[10px] text-emerald-300 cursor-pointer" title="Habitable Zone"><input type="checkbox" class="p-hz accent-emerald-500" ${habitable ? "checked" : ""}>HZ</label><button type="button" onclick="this.parentElement.remove()" class="col-span-1 text-rose-400 hover:text-rose-300 text-xs flex justify-center"><i class="fa-solid fa-trash"></i></button>`;
   container.appendChild(row);
 }
 
-function handleCustomSystemSubmit(e) {
-  e.preventDefault();
-  const sysName = document.getElementById("inp-sys-name").value.trim();
-  if (!sysName) return;
-  const id = `custom_${Date.now()}`, starName = document.getElementById("inp-star-name").value.trim() || `${sysName} Star`, starColor = document.getElementById("inp-star-color").value || "#ffaa00";
-  const planets = Array.from(document.querySelectorAll(".planet-form-row")).map((row, idx) => {
-    const au = Math.max(0.01, parseFloat(row.querySelector(".inp-p-dist").value) || (idx + 1) * 0.5), rEarth = Math.max(0.2, parseFloat(row.querySelector(".inp-p-radius").value) || 1.0);
-    return { id: `${id}_p${idx}`, name: row.querySelector(".inp-p-name").value.trim() || `${sysName} ${String.fromCharCode(98 + idx)}`, realDistAU: au, realRadiusEarth: rEarth, periodDays: Math.round(Math.pow(au, 1.5) * 365.25), color: row.querySelector(".inp-p-color").value || "#3b82f6", habitable: au >= 0.8 && au <= 1.8 };
-  });
-  const newSys = { id, name: sysName, discoveryYear: document.getElementById("inp-sys-year").value.trim() || "2026", type: "Custom System", hzMinAU: 0.8, hzMaxAU: 1.8, isCustom: true, star: { name: starName, radius: 20, realRadiusSolar: 1.0, color: starColor, mass: "1.0 M☉", displayRadius: "1.00 R☉", temp: "5,500 K" }, planets };
-  calibrateSystemOrbits(newSys); newSys._featured = getFeaturedMeta(newSys); systemsData[id] = newSys;
-  const customOnly = {}; Object.keys(systemsData).forEach(k => { if (systemsData[k].isCustom) customOnly[k] = systemsData[k]; });
-  localStorage.setItem("custom_stellar_systems", JSON.stringify(customOnly));
-  if (typeof renderPrefixFilterChips === "function") renderPrefixFilterChips();
-  closeAddSystemModal(); selectSystem(id);
-}
+function handleAddSystemSubmit(event) {
+  event.preventDefault();
+  const sysName = document.getElementById("new-sys-name").value.trim(), sysYear = document.getElementById("new-sys-year").value.trim() || "2026";
+  const starName = document.getElementById("new-star-name").value.trim(), starColor = document.getElementById("new-star-color").value;
+  const starMass = document.getElementById("new-star-mass").value.trim() || "0.5 M☉", starRadiusSolar = parseFloat(document.getElementById("new-star-radius").value) || 0.5;
+  const starTemp = document.getElementById("new-star-temp").value.trim() || "3,500 K";
+  const hzMinAU = parseFloat(document.getElementById("new-hz-min").value) || 0.1, hzMaxAU = parseFloat(document.getElementById("new-hz-max").value) || 0.3;
+  const rows = document.querySelectorAll("#custom-planets-container .planet-row");
+  if (!rows.length) return alert(t("needOnePlanet"));
 
-function setupEventListeners() {
-  const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener("click", fn); };
-  const topPanel = document.getElementById("top-toolbar-panel");
-  if (topPanel) {
-    ["mousedown", "pointerdown", "touchstart", "click"].forEach(evName => {
-      topPanel.addEventListener(evName, ev => ev.stopPropagation(), { passive: evName === "touchstart" });
-    });
-  }
-  bind("btn-toggle-systems", () => toggleSystemSidebar());
-  bind("btn-close-sidebar", () => toggleSystemSidebar(false));
-  bind("btn-mode-2d", () => switchViewMode("2d"));
-  bind("btn-mode-3d", () => switchViewMode("3d"));
-  bind("btn-hz-toggle", toggleHZ);
-  bind("btn-scale-toggle", toggleScaleMode);
-  bind("btn-orbit-toggle", toggleOrbits);
-  bind("btn-label-toggle", toggleLabels);
-  bind("btn-reset-camera", () => { stopTracking(); resetAllViewCameras(); });
-  bind("btn-settings-toggle", () => toggleSettingsPanel());
-  bind("btn-close-settings", () => toggleSettingsPanel(false));
-  bind("btn-lang-th", () => setLanguage("th"));
-  bind("btn-lang-en", () => setLanguage("en"));
-  bind("btn-bg-stars", () => setStarfieldMode(true));
-  bind("btn-bg-black", () => setStarfieldMode(false));
-  bind("btn-light-normal", () => setRealisticLighting(false));
-  bind("btn-light-realistic", () => setRealisticLighting(true));
-  bind("btn-close-drawer", closeInfoDrawer);
-  bind("btn-track-drawer", toggleTrackSelected);
-  bind("btn-stop-tracking", stopTracking);
-  bind("btn-play-pause", togglePlayPause);
-  bind("btn-close-planet-strip", () => toggleUnifiedBottomDock(false));
-  bind("btn-close-speed-bar", () => toggleUnifiedBottomDock(false));
-  bind("btn-open-planet-strip", () => toggleUnifiedBottomDock(true));
-  bind("btn-open-speed-bar", () => toggleUnifiedBottomDock(true));
-  bind("btn-add-system", openAddSystemModal);
-  bind("btn-close-modal", closeAddSystemModal);
-  bind("modal-btn-cancel", closeAddSystemModal);
-  bind("modal-btn-add-planet", addPlanetFormRow);
-  document.querySelectorAll(".speed-preset-btn").forEach(btn => btn.addEventListener("click", () => setPresetSpeed(parseFloat(btn.getAttribute("data-speed")) || 1)));
-  document.getElementById("speed-slider")?.addEventListener("input", e => updateSpeed(e.target.value));
-  document.getElementById("custom-system-form")?.addEventListener("submit", handleCustomSystemSubmit);
-  document.addEventListener("click", e => {
-    const panel = document.getElementById("settings-panel"), btn = document.getElementById("btn-settings-toggle");
-    if (isSettingsOpen && panel && !panel.contains(e.target) && btn && !btn.contains(e.target)) toggleSettingsPanel(false);
+  const planets = [];
+  rows.forEach((row, idx) => {
+    const pName = row.querySelector(".p-name").value.trim() || `Planet ${idx + 1}`, distAU = parseFloat(row.querySelector(".p-dist").value) || (0.1 + idx * 0.15);
+    const radiusEarth = parseFloat(row.querySelector(".p-radius").value) || 1.2, periodDays = parseFloat(row.querySelector(".p-period").value) || (10 + idx * 20);
+    const pColor = row.querySelector(".p-color").value, habitable = row.querySelector(".p-hz").checked;
+    planets.push({ id: `custom_p_${Date.now()}_${idx}`, name: pName, realDistAU: distAU, realRadiusEarth: radiusEarth, radius: `${radiusEarth} R⊕`, periodDays, period: `${periodDays} ${t("daysUnit")}`, color: pColor, habitable, angle: idx * 1.1, desc: `${pName} (${distAU} AU)`, temp: habitable ? "285 K (ประมาณ)" : "450 K (ประมาณ)", mass: `${Math.pow(radiusEarth, 2.0).toFixed(1)} M⊕ (ประมาณ)`, rotation: "~24 ชั่วโมง", funFact: t("customPlanetFact") });
   });
+
+  const newId = `custom_${Date.now()}`;
+  const newSystem = { id: newId, name: sysName, discoveryYear: sysYear, type: t("customSystemType"), hzMinAU, hzMaxAU, isCustom: true, star: { name: starName, radius: Math.max(10, Math.min(34, starRadiusSolar * 22)), realRadiusSolar: starRadiusSolar, displayRadius: `${starRadiusSolar} R☉`, color: starColor, mass: starMass, temp: starTemp, desc: `${t("hostStarOf")} ${sysName}`, rotation: "~20 วัน", funFact: t("customStarFact") }, planets };
+  calibrateSystemOrbits(newSystem); newSystem._featured = getFeaturedMeta(newSystem);
+  systemsData[newId] = newSystem;
+
+  const customOnly = {};
+  Object.keys(systemsData).forEach(k => { if (systemsData[k].isCustom) customOnly[k] = systemsData[k]; });
+  localStorage.setItem("custom_stellar_systems", JSON.stringify(customOnly));
+
+  closeAddSystemModal();
+  if (typeof renderPrefixFilterChips === "function") renderPrefixFilterChips();
+  selectSystem(newId);
 }
