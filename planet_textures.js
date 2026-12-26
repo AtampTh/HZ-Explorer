@@ -135,6 +135,34 @@
     return tex;
   };
 
+  // มุมมอง 2D ใช้พื้นผิวเดียวกับ 3D (ยกเว้นดาวในระบบสุริยะที่โหลดภาพจริง)
+  const original2D = window.get2DPlanetSprite, sprites = new WeakMap();
+  window.get2DPlanetSprite = function (p) {
+    const name = String(p?.name || "").trim(), id = String(p?.id || "").trim();
+    if (MAPS.some(([re]) => re.test(name) || re.test(id))) return original2D.apply(this, arguments);
+    const map = window.get3DPlanetTexture(p).image;
+    if (sprites.has(map)) return sprites.get(map);
+    const size = 256, half = (size - 1) / 2, radius = half - 1;
+    const out = document.createElement("canvas");
+    out.width = out.height = size;
+    const octx = out.getContext("2d"), img = octx.createImageData(size, size);
+    const src = map.getContext("2d").getImageData(0, 0, map.width, map.height).data;
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      let dx = (x - half) / radius, dy = (half - y) / radius;
+      const r = Math.hypot(dx, dy);
+      if (r > 1.01) continue;
+      if (r > 1) { dx /= r; dy /= r; }
+      const dz = Math.sqrt(Math.max(0, 1 - dx * dx - dy * dy)), light = 0.68 + 0.35 * Math.pow(dz, 0.45);
+      const u = Math.floor((0.75 + Math.atan2(dx, dz) / (Math.PI * 2)) * map.width) % map.width;
+      const v = Math.min(map.height - 1, Math.floor((Math.acos(Math.max(-1, Math.min(1, dy))) / Math.PI) * map.height));
+      const i = (v * map.width + u) * 4, o = (y * size + x) * 4;
+      img.data.set([src[i] * light, src[i + 1] * light, src[i + 2] * light, r > 0.99 ? 255 * (1.01 - r) / 0.02 : 255], o);
+    }
+    octx.putImageData(img, 0, 0);
+    sprites.set(map, out);
+    return out;
+  };
+
   const original = window.get3DPlanetTexture;
   window.get3DPlanetTexture = function (p) {
     const tex = original.apply(this, arguments);
