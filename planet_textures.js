@@ -34,11 +34,11 @@
 
   // ดาวนอกระบบชื่อดัง: ภาพจินตนาการ [ชนิด, สี1, สี2, สี3]
   const EXO = {
-    "k218b": ["sea", "#163f7a", "#3c78b5", "#e8f1fa"],
+    "k218b": ["ice", "#1d4f8c", "#3f7fb8", "#bcd8ee"],
     "kepler18b": ["rock", "#3b241c", "#8a5236", "#d08a55"],
     "kepler22b": ["sea", "#0d3b66", "#1f7a8c", "#f4f7fb"],
     "kepler186f": ["rock", "#4a2a20", "#9c5b3c", "#7d8a5a"],
-    "kepler452b": ["sea", "#123f63", "#8a7a4e", "#eef2f5"],
+    "kepler452b": ["sea", "#123f63", "#5c6f48", "#eef2f5"],
     "kepler16b": ["gas", "#7a5a3c", "#c9a678", "#f0dfbc"],
     "proximacenb": ["rock", "#3a1d18", "#8f4a32", "#c99a80"],
     "proximacentaurib": ["rock", "#3a1d18", "#8f4a32", "#c99a80"],
@@ -61,10 +61,10 @@
   }
   const fbm = (x, y, z) => noise3(x, y, z) * 0.53 + noise3(x * 2.1, y * 2.1, z * 2.1) * 0.27 + noise3(x * 4.3, y * 4.3, z * 4.3) * 0.13 + noise3(x * 8.7, y * 8.7, z * 8.7) * 0.07;
 
-  function paint(tex, key) {
+  function paint(tex, key, style) {
     if (done.has(tex)) return tex;
     done.add(tex);
-    const [type, ...hex] = EXO[key], col = hex.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+    const [type, ...hex] = style || EXO[key], col = hex.map((h) => h && [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
     const c = tex.image, W = c.width = 512, H = c.height = 256, ctx = c.getContext("2d"), img = ctx.createImageData(W, H);
     const seed = [...key].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 97;
     const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.max(0, Math.min(1, t)));
@@ -76,12 +76,15 @@
       if (type === "gas") {
         const band = 0.5 + 0.5 * Math.sin(Y * 8 + (n - 0.5) * 7);
         rgb = mix(mix(col[0], col[1], band), col[2], (m - 0.55) * 3.5);
+      } else if (type === "ice") {
+        const band = 0.5 + 0.5 * Math.sin(Y * 4 + (n - 0.5) * 3);
+        rgb = mix(mix(col[0], col[1], band), col[2], (m - 0.6) * 2.5);
       } else if (type === "lava") {
         const crack = 1 - Math.abs(fbm(X * 1.8, Y * 1.8, Z * 1.8) - 0.5) * 16;
         rgb = mix(mix(col[0], col[1], (n - 0.4) * 3), col[2], crack);
       } else if (type === "sea") {
         rgb = mix(col[0], col[1], (n - 0.52) * 14);
-        rgb = mix(rgb, col[2], (fbm(X * 1.3, Y * 3.5, Z * 1.3) - 0.52) * 4);
+        if (col[2]) rgb = mix(rgb, col[2], (fbm(X * 1.3, Y * 3.5, Z * 1.3) - 0.52) * 4);
       } else {
         rgb = mix(mix(col[0], col[1], (n - 0.35) * 3), col[2], (m - 0.6) * 4);
       }
@@ -93,6 +96,45 @@
     return tex;
   }
 
+  // ดาวอื่น ๆ: เลือกลายจากชนิดดาวและสีเดิมของดาวในข้อมูล
+  const shade = (color, to, t) => "#" + new THREE.Color(color).lerp(new THREE.Color(to), t).getHexString();
+  function autoStyle(p) {
+    const b = analyzePlanetComposition(p).biome, c = p?.color || "#8a7a6a";
+    const trio = [shade(c, "#000000", 0.45), shade(c, c, 0), shade(c, "#ffffff", 0.55)];
+    if (["gas_giant", "jupiter", "saturn"].includes(b)) return ["gas", ...trio];
+    if (["ice_giant", "neptune", "uranus", "venus"].includes(b)) return ["ice", shade(c, "#000000", 0.25), shade(c, c, 0), shade(c, "#ffffff", 0.45)];
+    if (b === "lava") return ["lava", "#170b08", shade(c, "#3a140c", 0.7), "#ffb020"];
+    if (b === "ocean_world" || b === "temperate_rocky") return ["sea", "#143d66", shade(c, "#5c5a3c", 0.65), null];
+    if (b === "ice_world" || b === "tundra_world") return ["rock", shade(c, "#7f9fb3", 0.7), "#c3d6e2", "#f4f9fc"];
+    return ["rock", ...trio];
+  }
+
+  // วงแหวน: แต่ละดาวไม่เหมือนกัน [ความทึบ, แถบ [เริ่ม, สิ้นสุด] ในช่วง 0-1]
+  const originalRing = window.get3DPlanetaryRingTexture;
+  window.get3DPlanetaryRingTexture = function (p) {
+    const tex = originalRing.apply(this, arguments), name = `${p?.id || ""} ${p?.name || ""}`;
+    if (done.has(tex) || /saturn|ดาวเสาร์/i.test(name)) return tex;
+    done.add(tex);
+    let seed = [...name].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
+    const rand = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+    let alpha, bands;
+    if (/jupiter|ดาวพฤหัส/i.test(name)) { alpha = 0.12; bands = [[0.3, 0.42]]; }
+    else if (/uranus|ดาวยูเรนัส/i.test(name)) { alpha = 0.55; bands = [[0.34, 0.35], [0.42, 0.427], [0.5, 0.507], [0.66, 0.685]]; }
+    else if (/neptune|ดาวเนปจูน/i.test(name)) { alpha = 0.35; bands = [[0.2, 0.26], [0.45, 0.458], [0.68, 0.692]]; }
+    else {
+      alpha = 0.25 + rand() * 0.6;
+      bands = Array.from({ length: 1 + Math.floor(rand() * 4) }, () => { const a = rand() * 0.85; return [a, a + 0.01 + rand() * rand() * 0.35]; });
+    }
+    const c = tex.image, ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, c.width, c.height);
+    for (const [a, b] of bands) {
+      ctx.fillStyle = `rgba(200,190,175,${alpha})`;
+      ctx.fillRect(a * c.width, 0, Math.max(2, (b - a) * c.width), c.height);
+    }
+    tex.needsUpdate = true;
+    return tex;
+  };
+
   const original = window.get3DPlanetTexture;
   window.get3DPlanetTexture = function (p) {
     const tex = original.apply(this, arguments);
@@ -100,7 +142,7 @@
     const key = [name, id].map((t) => t.toLowerCase().replace(/[^a-z0-9]/g, "")).find((k) => Object.hasOwn(EXO, k));
     if (key) return paint(tex, key);
     const hit = MAPS.find(([re]) => re.test(name) || re.test(id));
-    return hit ? swap(tex, hit[1]) : tex;
+    return hit ? swap(tex, hit[1]) : paint(tex, name || id, autoStyle(p));
   };
 
   const clouds = window.get3DEarthCloudTexture;
