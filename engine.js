@@ -3430,6 +3430,42 @@ function ensureSubtypeBoxInDrawer() {
   return box;
 }
 
+function ensureSurfaceViewButton() {
+  let btn = document.getElementById("btn-surface-view");
+  if (btn) return btn;
+
+  const subtypeBox = document.getElementById("info-subtype-box");
+  const nameEl = document.getElementById("info-name");
+  const parent = subtypeBox?.parentElement || nameEl?.closest(".mt-3, .md\\:mt-4, div") || document.getElementById("planet-drawer");
+  if (!parent) return null;
+
+  btn = document.createElement("button");
+  btn.id = "btn-surface-view";
+  btn.type = "button";
+  btn.className = "mt-2 mb-2 w-full px-3 py-2 rounded-lg text-xs font-semibold border transition-all flex items-center justify-center gap-2 bg-emerald-600/45 hover:bg-emerald-600/65 border-emerald-400/70 text-emerald-50 shadow-[0_0_14px_rgba(16,185,129,0.45)]";
+  btn.innerHTML = `<i class="fa-solid fa-person-hiking"></i> <span>มุมมองจากดาว</span>`;
+  btn.title = "มุมมอง first-person จากพื้นผิวดาว";
+
+  if (subtypeBox && subtypeBox.parentElement) {
+    subtypeBox.parentElement.insertBefore(btn, subtypeBox);
+  } else if (nameEl && nameEl.parentElement) {
+    nameEl.parentElement.insertAdjacentElement("afterend", btn);
+  } else {
+    parent.prepend(btn);
+  }
+
+  btn.addEventListener("click", () => {
+    if (typeof enterSurfaceView === "function" && selectedObject && systemsData[currentSystemId]) {
+      const sys = systemsData[currentSystemId];
+      if (selectedObject !== sys.star) {
+        enterSurfaceView(selectedObject, sys);
+      }
+    }
+  });
+
+  return btn;
+}
+
 function showInfoDrawer(item, type) {
   selectedObject = item;
   const sys = systemsData[currentSystemId];
@@ -3437,6 +3473,7 @@ function showInfoDrawer(item, type) {
   if (!drawer) return;
 
   const subtypeBox = ensureSubtypeBoxInDrawer();
+  const surfaceBtn = ensureSurfaceViewButton();
 
   if (type === "star") {
     document.getElementById("info-name").innerText = getDisplayStarName(sys);
@@ -3445,6 +3482,7 @@ function showInfoDrawer(item, type) {
       subtypeBox.textContent = sys?.type || (currentLang === "en" ? "Star" : "ดาวฤกษ์");
       subtypeBox.classList.remove("hidden");
     }
+    if (surfaceBtn) surfaceBtn.style.display = "none";
     document.getElementById("info-mass").innerText = item.mass || "-";
     document.getElementById("info-radius").innerText = item.displayRadius || (item.radius ? `${item.radius} R☉` : "-");
     document.getElementById("info-period").innerText = "-";
@@ -3461,6 +3499,7 @@ function showInfoDrawer(item, type) {
       subtypeBox.textContent = getPlanetSubtypeLabel(item, sys);
       subtypeBox.classList.remove("hidden");
     }
+    if (surfaceBtn) surfaceBtn.style.display = "";
     document.getElementById("info-mass").innerText = item.mass || "-";
     document.getElementById("info-radius").innerText = item.radius || "-";
     document.getElementById("info-period").innerText = item.periodDays ? `${item.periodDays} ${t("daysUnit")}` : "-";
