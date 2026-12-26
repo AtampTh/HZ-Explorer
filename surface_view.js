@@ -159,13 +159,13 @@
     surfaceRenderer.setSize(w, h);
     surfaceRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     surfaceRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-    surfaceRenderer.toneMappingExposure = 1.25;
+    surfaceRenderer.toneMappingExposure = 1.45;
 
     surfaceScene = new THREE.Scene();
     surfaceScene.fog = new THREE.FogExp2(new THREE.Color(profile.skyHorizon), profile.isGas ? 0.0055 : 0.0085);
 
     surfaceCamera = new THREE.PerspectiveCamera(72, w / h, 0.1, 2200);
-    surfaceCamera.position.set(0, 2.8, 0);
+    surfaceCamera.position.set(0, 4.5, 0);
 
     // === GROUND ===
     const groundGeo = new THREE.PlaneGeometry(1400, 1400, 160, 160);
@@ -185,26 +185,26 @@
       const dist = Math.hypot(x, z);
       let n = 0;
 
-      // Base terrain
-      n += Math.sin(x * 0.035) * Math.cos(z * 0.03) * 4.2;
-      n += Math.sin(x * 0.1 + z * 0.08) * 1.8;
-      n += Math.sin(x * 0.22 + z * 0.19) * 0.7;
+      // Base terrain — stronger
+      n += Math.sin(x * 0.032) * Math.cos(z * 0.028) * 6.5;
+      n += Math.sin(x * 0.09 + z * 0.07) * 2.8;
+      n += Math.sin(x * 0.2 + z * 0.17) * 1.1;
 
-      // Mountains for rocky / earth / mars types
+      // Mountains for rocky / earth / mars types — taller
       if (["earth", "temperate_rocky", "rocky", "arid_terran", "mars", "cratered"].includes(profile.biome)) {
-        n += Math.sin(x * 0.014 + 1.1) * Math.cos(z * 0.012) * 9.5 * Math.exp(-dist * 0.0028);
-        n += Math.sin(x * 0.055 + z * 0.048) * 2.4;
+        n += Math.sin(x * 0.012 + 1.1) * Math.cos(z * 0.01) * 14.0 * Math.exp(-dist * 0.0022);
+        n += Math.sin(x * 0.048 + z * 0.042) * 3.6;
       }
 
-      // Craters for airless
+      // Craters for airless — deeper
       if (profile.biome === "cratered" || profile.atmosphere === "none") {
         for (let c = 0; c < 8; c++) {
           const cx = Math.sin(c * 13.1) * 380;
           const cz = Math.cos(c * 10.3) * 380;
           const cd = Math.hypot(x - cx, z - cz);
-          const r = 32 + c * 11;
+          const r = 36 + c * 12;
           if (cd < r) {
-            n -= Math.max(0, Math.cos((cd / r) * Math.PI) * (3.2 + c * 0.4));
+            n -= Math.max(0, Math.cos((cd / r) * Math.PI) * (5.0 + c * 0.5));
           }
         }
       }
@@ -278,10 +278,10 @@
     });
     surfaceScene.add(new THREE.Mesh(skyGeo, skyMat));
 
-    // === STAR (size & light proportional to real distance) ===
+    // === STAR (bright core, no black center) ===
     const starDist = 480;
-    const visualScale = Math.max(0.25, Math.min(2.4, 1.0 / Math.max(0.2, profile.au)));
-    const starRadius = Math.max(0.6, starDist * Math.tan(profile.angularRadius) * visualScale);
+    const visualScale = Math.max(0.3, Math.min(2.2, 1.0 / Math.max(0.2, profile.au)));
+    const starRadius = Math.max(0.8, starDist * Math.tan(profile.angularRadius) * visualScale);
     const star = new THREE.Mesh(
       new THREE.SphereGeometry(starRadius, 40, 32),
       new THREE.MeshBasicMaterial({ color: profile.starColor, toneMapped: false })
@@ -289,13 +289,14 @@
     star.position.set(0, 140, -starDist);
     surfaceScene.add(star);
 
+    // Soft outer glow only
     function makeSoftGlow(size, rgba, opacity) {
       const c = document.createElement("canvas");
       c.width = c.height = 256;
       const ctx = c.getContext("2d");
-      const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+      const g = ctx.createRadialGradient(128, 128, 20, 128, 128, 128);
       g.addColorStop(0, rgba);
-      g.addColorStop(0.45, rgba.replace(/[\d.]+\)$/, "0.3)"));
+      g.addColorStop(0.5, rgba.replace(/[\d.]+\)$/, "0.25)"));
       g.addColorStop(1, "rgba(255,200,100,0)");
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 256, 256);
@@ -311,16 +312,16 @@
       return spr;
     }
 
-    const glowMul = profile.au < 1.2 ? 8 : 5;
-    surfaceScene.add(makeSoftGlow(starRadius * glowMul, "rgba(255,255,240,0.95)", 0.75));
-    surfaceScene.add(makeSoftGlow(starRadius * glowMul * 1.6, "rgba(255,210,120,0.4)", 0.4));
+    const glowMul = profile.au < 1.2 ? 7 : 4.5;
+    surfaceScene.add(makeSoftGlow(starRadius * glowMul, "rgba(255,255,230,0.7)", 0.6));
 
-    const distFactor = Math.max(0.25, Math.min(1.8, 1.4 / Math.max(0.3, profile.au)));
-    const lightIntensity = (profile.atmosphere === "none" ? 1.55 : 1.35) * distFactor;
+    // Lighting — brighter for airless worlds
+    const distFactor = Math.max(0.3, Math.min(1.6, 1.3 / Math.max(0.3, profile.au)));
+    const lightIntensity = (profile.atmosphere === "none" ? 2.2 : 1.4) * distFactor;
     const sunLight = new THREE.DirectionalLight(profile.starColor, lightIntensity);
     sunLight.position.copy(star.position);
     surfaceScene.add(sunLight);
-    surfaceScene.add(new THREE.AmbientLight(0x384050, profile.atmosphere === "none" ? 0.04 : 0.18));
+    surfaceScene.add(new THREE.AmbientLight(0x506070, profile.atmosphere === "none" ? 0.18 : 0.22));
 
     // === CLOUDS (moving) ===
     if (profile.hasClouds && !profile.isGas) {
@@ -451,7 +452,7 @@
       const dx = p.clientX - lastPointer.x;
       const dy = p.clientY - lastPointer.y;
       lookYaw += dx * 0.004;
-      lookPitch = Math.max(-0.8, Math.min(1.1, lookPitch + dy * 0.003));
+      lookPitch = Math.max(-0.8, Math.min(1.1, lookPitch - dy * 0.003));
       lastPointer.x = p.clientX;
       lastPointer.y = p.clientY;
     };
