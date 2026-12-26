@@ -2213,13 +2213,14 @@ function update3DGravityGrid() {
   const camDist = camera3D && controls3D ? camera3D.position.distanceTo(controls3D.target) : starR * 12;
 
   const extent = getGravityGridExtent(sys);
-  const target = controls3D ? controls3D.target : { x: 0, z: 0 };
+  // Always center the gravity grid on the system origin (the star) so it stays under the system when the camera is panned
+  const cx = 0, cz = 0;
+  gravityGrid3D.position.set(cx, 0, cz);
+
   // ซูมใกล้แล้วช่องตารางเล็กลงเป็นขั้นละครึ่ง โดยทุกช่องยังเท่ากัน
   const level = Math.max(0, Math.floor(Math.log2(extent / Math.max(starR * 8, camDist * 2.5))));
   const half = extent / Math.pow(2, level);
   const cell = (2 * half) / GRAVITY_GRID_LINES;
-  const cx = Math.round(target.x / cell) * cell, cz = Math.round(target.z / cell) * cell;
-  gravityGrid3D.position.set(cx, 0, cz);
 
   // ความลึกเป็นแบบจำลองที่ขยายให้มองเห็น: ดาวฤกษ์ลึกสุด ดาวเคราะห์ลึกตามสัดส่วนมวล^0.3
   const starDepth = Math.max(starR * 2.2, Math.min(camDist * 0.16, half * 0.3)) * massScale;
@@ -3315,8 +3316,22 @@ function render3D(dt) {
   planetMeshes3D.forEach(item => {
     const p = item.data;
     getPlanetPosition3D(sys, p, p.angle, tempVec3A); item.pivot.position.copy(tempVec3A);
-    item.mesh.rotation.y += dt * 0.35;
-    if (item.cloudMesh) item.cloudMesh.rotation.y += dt * 0.48;
+
+    // Detect tidally locked planets (same logic as getDisplayRotation)
+    const au = p._resolvedAU || resolvePlanetAU(sys, p);
+    const period = Number(p.periodDays) || 0;
+    const isCoolStar = typeof isRedOrCoolDwarfStar === "function" ? isRedOrCoolDwarfStar(sys) : false;
+    const tidalLockThresholdAU = isCoolStar ? 0.25 : 0.15;
+    const isTidallyLocked = (au > 0 && au <= tidalLockThresholdAU) || (period > 0 && period <= 35);
+
+    if (isTidallyLocked) {
+      // Keep one face toward the star (no spin relative to orbital position)
+      item.mesh.rotation.y = -p.angle;
+      if (item.cloudMesh) item.cloudMesh.rotation.y = -p.angle;
+    } else {
+      item.mesh.rotation.y += dt * 0.35;
+      if (item.cloudMesh) item.cloudMesh.rotation.y += dt * 0.48;
+    }
     const worldScale = 1.0;
     item.mesh.scale.setScalar(worldScale);
     if (item.cloudMesh) item.cloudMesh.scale.setScalar(worldScale);
