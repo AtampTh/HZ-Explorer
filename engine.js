@@ -1588,15 +1588,15 @@ function computePlanetSurfaceRGB(comp, nx, ny, nz, baseCol, seed) {
   } else if (biome === "temperate_rocky") {
     const landVal = n + detail * 0.35 - (comp.waterRatio - 0.5) * 0.7;
     if (lat + n * 0.06 > 0.82) { r = 0.90; g = 0.94; b = 0.98; }
-    else if (landVal > 0.0) { const elev = Math.min(1, landVal * 2.0), tintShift = (seed - 0.5) * 0.18; r = Math.min(1, Math.max(0.15, 0.44 + elev * 0.22 + tintShift)); g = Math.min(1, Math.max(0.15, 0.42 + elev * 0.16 - tintShift * 0.4)); b = Math.min(1, Math.max(0.12, 0.28 + elev * 0.12)); }
+    else if (landVal > 0.0 || comp.noSea) { const elev = Math.max(0, Math.min(1, landVal * 2.0)), tintShift = (seed - 0.5) * 0.18; r = Math.min(1, Math.max(0.15, 0.44 + elev * 0.22 + tintShift)); g = Math.min(1, Math.max(0.15, 0.42 + elev * 0.16 - tintShift * 0.4)); b = Math.min(1, Math.max(0.12, 0.28 + elev * 0.12)); }
     else { const depth = Math.min(1, -landVal * 2.2); r = 0.06 + (1 - depth) * 0.10; g = 0.24 + (1 - depth) * 0.26; b = 0.46 + (1 - depth) * 0.30; }
   } else if (biome === "arid_terran") {
     const basinVal = n + detail * 0.35 + 0.34;
-    if (basinVal < 0.0) { r = 0.09; g = 0.30; b = 0.48; }
+    if (basinVal < 0.0 && !comp.noSea) { r = 0.09; g = 0.30; b = 0.48; }
     else { const shade = 0.78 + n * 0.25 + Math.sin(ny * 14.0 + detail * 2.5) * 0.08; r = Math.min(1, 0.76 * shade); g = Math.min(1, 0.52 * shade); b = Math.min(1, 0.31 * shade); }
   } else if (biome === "tundra_world") {
     const iceCover = lat * 0.85 + n * 0.35 + detail * 0.2;
-    if (iceCover > 0.42) { r = 0.84; g = 0.90; b = 0.96; } else if (n < -0.15) { r = 0.08; g = 0.22; b = 0.38; } else { r = 0.34 + detail * 0.1; g = 0.38 + detail * 0.1; b = 0.42 + detail * 0.1; }
+    if (iceCover > 0.42) { r = 0.84; g = 0.90; b = 0.96; } else if (n < -0.15 && !comp.noSea) { r = 0.08; g = 0.22; b = 0.38; } else { r = 0.34 + detail * 0.1; g = 0.38 + detail * 0.1; b = 0.42 + detail * 0.1; }
   } else if (biome === "mars") {
     if (lat + n * 0.05 > 0.88) { r = 0.92; g = 0.93; b = 0.95; }
     else if (n + detail * 0.4 < -0.12) { r = 0.45; g = 0.20; b = 0.13; }
@@ -1683,6 +1683,7 @@ function get3DEarthCloudTexture() {
 
 function get2DPlanetSprite(p) {
   const comp = analyzePlanetComposition(p), colorKey = (p.color || "#3498db").toLowerCase();
+  const comp2D = Object.assign({}, comp, { noSea: true });
   const cacheKey = `2d_full_${comp.biome}_${Math.round(comp.tempK)}_${p.id || p.name}`;
   if (planetTextureCache2D.has(cacheKey)) return planetTextureCache2D.get(cacheKey);
   const size = 256, off = document.createElement("canvas");
@@ -1694,7 +1695,7 @@ function get2DPlanetSprite(p) {
     for (let x = 0; x < size; x++) {
       const dx = (x - half) / sphereR, dy = -(y - half) / sphereR, r2 = dx * dx + dy * dy;
       const dz = Math.sqrt(Math.max(0, 1.0 - Math.min(1.0, r2))), normFactor = r2 > 1.0 ? 1.0 / Math.sqrt(r2) : 1.0;
-      const [r, g, b] = computePlanetSurfaceRGB(comp, dx * normFactor, dy * normFactor, dz, baseCol, seed);
+      const [r, g, b] = computePlanetSurfaceRGB(comp2D, dx * normFactor, dy * normFactor, dz, baseCol, seed);
       const limb = 0.68 + 0.35 * Math.pow(dz, 0.45);
       const idx = (y * size + x) * 4;
       data[idx] = Math.min(255, Math.round(r * limb)); data[idx + 1] = Math.min(255, Math.round(g * limb)); data[idx + 2] = Math.min(255, Math.round(b * limb));
