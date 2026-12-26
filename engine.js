@@ -2213,19 +2213,20 @@ function update3DGravityGrid() {
   const camDist = camera3D && controls3D ? camera3D.position.distanceTo(controls3D.target) : starR * 12;
 
   const extent = getGravityGridExtent(sys);
-  // Always center the gravity grid on the system origin (the star) so it stays under the system when the camera is panned
+  // Always center the gravity grid on the system origin (the star) so the system stays in the middle of the grid
   const cx = 0, cz = 0;
   gravityGrid3D.position.set(cx, 0, cz);
 
-  // ซูมใกล้แล้วช่องตารางเล็กลงเป็นขั้นละครึ่ง โดยทุกช่องยังเท่ากัน
-  const level = Math.max(0, Math.floor(Math.log2(extent / Math.max(starR * 8, camDist * 2.5))));
-  const half = extent / Math.pow(2, level);
-  const cell = (2 * half) / GRAVITY_GRID_LINES;
+  // Make the grid large enough to always cover the current camera view while keeping the star centered
+  const target = controls3D ? controls3D.target : { x: 0, z: 0 };
+  const distToTarget = Math.hypot(target.x, target.z);
+  const minHalfForView = Math.max(distToTarget * 1.6, camDist * 1.8, starR * 12);
+  const half = Math.min(extent, Math.max(minHalfForView, extent * 0.35));
 
   // ความลึกเป็นแบบจำลองที่ขยายให้มองเห็น: ดาวฤกษ์ลึกสุด ดาวเคราะห์ลึกตามสัดส่วนมวล^0.3
   const starDepth = Math.max(starR * 2.2, Math.min(camDist * 0.16, half * 0.3)) * massScale;
   const starWidth = Math.max(starR * 2.5, camDist * 0.07);
-  const starNear = Math.hypot(cx, cz) < half;
+  const starNear = true; // grid is always centered on the star
   const baseOffset = starNear ? starR * 1.15 : camDist * 0.12;
 
   u.uExtent.value = extent;
