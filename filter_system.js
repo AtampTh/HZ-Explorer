@@ -76,6 +76,24 @@ function getSystemHZStatus(sys) {
   return { hasPermanent, hasPartial };
 }
 
+// จำแนกชนิดสเปกตรัมของดาวแม่: ใช้ชนิดจากข้อมูลก่อน ถ้าไม่มีจึงประมาณจากอุณหภูมิ
+function getStarSpectralClass(sys) {
+  const types = [sys?.star?.type, sys?.type];
+  for (const t of types) {
+    const m = String(t || "").match(/^\s*(?:sd|d)?([OBAFGKM])(?=\d|[\s\-.\/]|$)/);
+    if (m) return m[1];
+  }
+  const temp = parseFloat(String(sys?.star?.temp || "").replace(/[,~\s]/g, ""));
+  if (!(temp > 0)) return null;
+  if (temp >= 30000) return "O";
+  if (temp >= 10000) return "B";
+  if (temp >= 7500) return "A";
+  if (temp >= 6000) return "F";
+  if (temp >= 5200) return "G";
+  if (temp >= 3700) return "K";
+  return "M";
+}
+
 function systemMatchesAdvancedFilters(sys) {
   if (!sys) return false;
   if (advancedFilters.featuredOnly && !sys._featured) return false;
