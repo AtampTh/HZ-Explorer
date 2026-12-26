@@ -42,7 +42,7 @@
     const angularDiameterDeg = angularRadius * 2 * (180 / Math.PI);
 
     const profiles = {
-      earth:          { ground: "#3a6a2a", sky: "#5aa0e0", skyHorizon: "#a0d0f0", atmosphere: "N2/O2", hasClouds: true,  solid: true,  hasTrees: true,  hasWaves: true,  hasDust: false, hasRain: true,  hasStorm: false, wind: 0.4 },
+      earth:          { ground: "#4a8a3a", sky: "#6ab0f0", skyHorizon: "#b0e0ff", atmosphere: "N2/O2", hasClouds: true,  solid: true,  hasTrees: true,  hasWaves: true,  hasDust: false, hasRain: true,  hasStorm: false, wind: 0.4 },
       temperate_rocky:{ ground: "#3a5a32", sky: "#7ab0e0", skyHorizon: "#b0d0f0", atmosphere: "thin",   hasClouds: true,  solid: true,  hasTrees: true,  hasWaves: false, hasDust: false, hasRain: false, hasStorm: false, wind: 0.3 },
       ocean_world:    { ground: "#0a3a58", sky: "#4a88d0", skyHorizon: "#80b0e8", atmosphere: "H2O",    hasClouds: true,  solid: true,  hasTrees: false, hasWaves: true,  hasDust: false, hasRain: true,  hasStorm: false, wind: 0.6 },
       arid_terran:    { ground: "#8a5830", sky: "#d0b080", skyHorizon: "#e8c8a0", atmosphere: "dust",   hasClouds: false, solid: true,  hasTrees: false, hasWaves: false, hasDust: true,  hasRain: false, hasStorm: false, wind: 0.8 },
@@ -163,11 +163,11 @@
 
     surfaceScene = new THREE.Scene();
     // Less fog for Earth so surface is clearer; more for distant/gas
-    const fogDensity = profile.biome === "earth" ? 0.0015 : (profile.isGas ? 0.0035 : 0.005);
+    const fogDensity = profile.biome === "earth" ? 0.0008 : (profile.isGas ? 0.003 : 0.0045);
     surfaceScene.fog = new THREE.FogExp2(new THREE.Color(profile.skyHorizon), fogDensity);
 
     surfaceCamera = new THREE.PerspectiveCamera(72, w / h, 0.1, 2200);
-    surfaceCamera.position.set(0, 4.5, 0);
+    surfaceCamera.position.set(0, 5.5, 0);
 
     // === GROUND ===
     const groundGeo = new THREE.PlaneGeometry(1400, 1400, 160, 160);
@@ -315,14 +315,16 @@
     }
     surfaceScene.add(makeSoftGlow(starRadius * 6, "rgba(255,255,220,0.6)", 0.5));
 
-    // Lighting: closer = brighter (Mercury bright, Neptune dim)
-    const au = Math.max(0.1, profile.au);
-    const distFactor = Math.max(0.05, Math.min(3.0, 1.8 / (au * au)));
-    const lightIntensity = (profile.atmosphere === "none" ? 2.0 : 1.3) * distFactor;
+    // Lighting: closer planets brighter (Mercury bright, Neptune dim)
+    // Use a softer curve so it doesn't go fully black or overbright
+    const au = Math.max(0.15, profile.au || 1);
+    const distFactor = Math.max(0.08, Math.min(2.8, 1.5 / (au * au)));
+    const lightIntensity = (profile.atmosphere === "none" ? 2.4 : 1.6) * distFactor;
     const sunLight = new THREE.DirectionalLight(profile.starColor, lightIntensity);
     sunLight.position.copy(star.position);
     surfaceScene.add(sunLight);
-    surfaceScene.add(new THREE.AmbientLight(0x506070, profile.atmosphere === "none" ? 0.15 : 0.2));
+    // Higher ambient so nothing goes fully black
+    surfaceScene.add(new THREE.AmbientLight(0x607080, 0.28));
 
     // === CLOUDS (moving) ===
     if (profile.hasClouds && !profile.isGas) {
