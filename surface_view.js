@@ -1,5 +1,6 @@
 // ============================================================================
 // SURFACE VIEW MODE — First-person planetary surface explorer
+// (Button is created by engine.js via ensureSurfaceViewButton)
 // ============================================================================
 (function () {
   "use strict";
@@ -8,17 +9,13 @@
   let surfaceRenderer = null;
   let surfaceScene = null;
   let surfaceCamera = null;
-  let surfaceControls = null;
   let surfaceCanvas = null;
   let surfaceAnimId = null;
-  let currentPlanet = null;
-  let currentSys = null;
   let lookYaw = 0;
-  let lookPitch = 0.15;
+  let lookPitch = 0.12;
   let isDragging = false;
   let lastPointer = { x: 0, y: 0 };
 
-  // ── Biome → surface + sky profile ──────────────────────────────────────────
   function getSurfaceProfile(planet, sys) {
     const comp = typeof analyzePlanetComposition === "function"
       ? analyzePlanetComposition(planet)
@@ -30,53 +27,40 @@
     const starColor = sys?.star?.color || "#ffaa00";
     const starRadiusSolar = sys?.star?.realRadiusSolar || 1.0;
 
-    // Apparent angular radius of star (radians)
     const AU_KM = 149597870.7;
     const R_SUN_KM = 695700;
     const distKm = Math.max(0.01, au) * AU_KM;
     const starRadiusKm = starRadiusSolar * R_SUN_KM;
-    const angularRadius = Math.atan(starRadiusKm / distKm); // radians
+    const angularRadius = Math.atan(starRadiusKm / distKm);
     const angularDiameterDeg = angularRadius * 2 * (180 / Math.PI);
 
     const profiles = {
-      earth:         { ground: "#3a5a3a", ground2: "#5a4a32", sky: "#4a90d9", skyHorizon: "#87ceeb", atmosphere: "N2/O2", hasClouds: true,  solid: true  },
-      temperate_rocky:{ ground: "#5a6a4a", ground2: "#6b5b3a", sky: "#6aa0d8", skyHorizon: "#a0c8e8", atmosphere: "thin",   hasClouds: true,  solid: true  },
-      ocean_world:   { ground: "#1a4a6a", ground2: "#0a2a4a", sky: "#3a78c8", skyHorizon: "#70a0e0", atmosphere: "H2O",    hasClouds: true,  solid: true  },
-      arid_terran:   { ground: "#a07040", ground2: "#c09050", sky: "#c8a070", skyHorizon: "#e0c090", atmosphere: "dust",   hasClouds: false, solid: true  },
-      tundra_world:  { ground: "#d0e0e8", ground2: "#a0c0d0", sky: "#b0c8d8", skyHorizon: "#d0e0f0", atmosphere: "thin",   hasClouds: false, solid: true  },
-      mars:          { ground: "#a05030", ground2: "#c07040", sky: "#d08060", skyHorizon: "#e0a080", atmosphere: "CO2 thin", hasClouds: false, solid: true },
-      venus:         { ground: "#c08040", ground2: "#a06030", sky: "#e0a040", skyHorizon: "#f0c060", atmosphere: "CO2 thick", hasClouds: true, solid: true },
-      cratered:      { ground: "#6a6a6a", ground2: "#4a4a4a", sky: "#000008", skyHorizon: "#000010", atmosphere: "none",   hasClouds: false, solid: true  },
-      rocky:         { ground: "#6a5a4a", ground2: "#5a4a3a", sky: "#4a6a8a", skyHorizon: "#7a9ab8", atmosphere: "thin",   hasClouds: false, solid: true  },
-      ice_world:     { ground: "#e8f0f8", ground2: "#c0d8e8", sky: "#a0c0e0", skyHorizon: "#d0e8f8", atmosphere: "thin",   hasClouds: false, solid: true  },
-      lava:          { ground: "#c03010", ground2: "#ff5020", sky: "#ff6020", skyHorizon: "#ff8040", atmosphere: "hot",    hasClouds: false, solid: true  },
-      jupiter:       { ground: "#c09050", ground2: "#e0b070", sky: "#d0a060", skyHorizon: "#e0c080", atmosphere: "H/He",   hasClouds: true,  solid: false },
-      gas_giant:     { ground: "#b08040", ground2: "#d0a060", sky: "#c09050", skyHorizon: "#e0b070", atmosphere: "H/He",   hasClouds: true,  solid: false },
-      saturn:        { ground: "#d0b070", ground2: "#e0c080", sky: "#e0c890", skyHorizon: "#f0d8a0", atmosphere: "H/He",   hasClouds: true,  solid: false },
-      uranus:        { ground: "#70c0e0", ground2: "#90d0f0", sky: "#60b0d0", skyHorizon: "#a0d8f0", atmosphere: "H/He/CH4", hasClouds: true, solid: false },
-      neptune:       { ground: "#3050a0", ground2: "#4060b0", sky: "#2040a0", skyHorizon: "#5080d0", atmosphere: "H/He/CH4", hasClouds: true, solid: false },
-      ice_giant:     { ground: "#4080b0", ground2: "#60a0d0", sky: "#3080b0", skyHorizon: "#70b0e0", atmosphere: "H/He/CH4", hasClouds: true, solid: false }
+      earth:          { ground: "#3a5a3a", sky: "#4a90d9", skyHorizon: "#87ceeb", atmosphere: "N2/O2", hasClouds: true,  solid: true  },
+      temperate_rocky:{ ground: "#5a6a4a", sky: "#6aa0d8", skyHorizon: "#a0c8e8", atmosphere: "thin",   hasClouds: true,  solid: true  },
+      ocean_world:    { ground: "#1a4a6a", sky: "#3a78c8", skyHorizon: "#70a0e0", atmosphere: "H2O",    hasClouds: true,  solid: true  },
+      arid_terran:    { ground: "#a07040", sky: "#c8a070", skyHorizon: "#e0c090", atmosphere: "dust",   hasClouds: false, solid: true  },
+      tundra_world:   { ground: "#d0e0e8", sky: "#b0c8d8", skyHorizon: "#d0e0f0", atmosphere: "thin",   hasClouds: false, solid: true  },
+      mars:           { ground: "#a05030", sky: "#d08060", skyHorizon: "#e0a080", atmosphere: "CO2 thin", hasClouds: false, solid: true },
+      venus:          { ground: "#c08040", sky: "#e0a040", skyHorizon: "#f0c060", atmosphere: "CO2 thick", hasClouds: true, solid: true },
+      cratered:       { ground: "#6a6a6a", sky: "#000008", skyHorizon: "#000010", atmosphere: "none",   hasClouds: false, solid: true  },
+      rocky:          { ground: "#6a5a4a", sky: "#4a6a8a", skyHorizon: "#7a9ab8", atmosphere: "thin",   hasClouds: false, solid: true  },
+      ice_world:      { ground: "#e8f0f8", sky: "#a0c0e0", skyHorizon: "#d0e8f8", atmosphere: "thin",   hasClouds: false, solid: true  },
+      lava:           { ground: "#c03010", sky: "#ff6020", skyHorizon: "#ff8040", atmosphere: "hot",    hasClouds: false, solid: true  },
+      jupiter:        { ground: "#c09050", sky: "#d0a060", skyHorizon: "#e0c080", atmosphere: "H/He",   hasClouds: true,  solid: false },
+      gas_giant:      { ground: "#b08040", sky: "#c09050", skyHorizon: "#e0b070", atmosphere: "H/He",   hasClouds: true,  solid: false },
+      saturn:         { ground: "#d0b070", sky: "#e0c890", skyHorizon: "#f0d8a0", atmosphere: "H/He",   hasClouds: true,  solid: false },
+      uranus:         { ground: "#70c0e0", sky: "#60b0d0", skyHorizon: "#a0d8f0", atmosphere: "H/He/CH4", hasClouds: true, solid: false },
+      neptune:        { ground: "#3050a0", sky: "#2040a0", skyHorizon: "#5080d0", atmosphere: "H/He/CH4", hasClouds: true, solid: false },
+      ice_giant:      { ground: "#4080b0", sky: "#3080b0", skyHorizon: "#70b0e0", atmosphere: "H/He/CH4", hasClouds: true, solid: false }
     };
 
     const base = profiles[biome] || profiles.rocky;
-
-    // Tint sky with star color influence (hotter star → bluer, cooler → redder)
     let sky = base.sky;
     if (starTemp > 6500) sky = blendHex(sky, "#a0c8ff", 0.25);
     else if (starTemp < 3800) sky = blendHex(sky, "#ff7040", 0.3);
     else if (starTemp < 4500) sky = blendHex(sky, "#ffb060", 0.2);
 
-    return {
-      ...base,
-      sky,
-      starColor,
-      starTemp,
-      angularDiameterDeg,
-      angularRadius,
-      au,
-      biome,
-      isGas: !base.solid
-    };
+    return { ...base, sky, starColor, starTemp, angularDiameterDeg, angularRadius, au, biome, isGas: !base.solid };
   }
 
   function parseStarTemp(tempStr) {
@@ -98,75 +82,17 @@
     return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
   }
 
-  // ── Inject button into planet drawer (before subtype box) ──────────────────
-  function injectSurfaceButton() {
-    let btn = document.getElementById("btn-surface-view");
-    if (btn) return btn;
-
-    // Prefer placing before the subtype box if it exists
-    const subtypeBox = document.getElementById("info-subtype-box");
-    const nameEl = document.getElementById("info-name");
-    const container = subtypeBox?.parentElement || nameEl?.parentElement?.parentElement;
-    if (!container) return null;
-
-    btn = document.createElement("button");
-    btn.id = "btn-surface-view";
-    btn.type = "button";
-    btn.className = "mt-2 mb-1 w-full px-3 py-2 rounded-lg text-xs font-semibold border transition-all flex items-center justify-center gap-2 bg-emerald-600/40 hover:bg-emerald-600/60 border-emerald-400/70 text-emerald-100 shadow-[0_0_12px_rgba(16,185,129,0.4)]";
-    btn.innerHTML = `<i class="fa-solid fa-person-hiking"></i> <span>มุมมองจากดาว</span>`;
-    btn.title = "มุมมอง first-person จากพื้นผิวดาว";
-
-    if (subtypeBox) {
-      container.insertBefore(btn, subtypeBox);
-    } else if (nameEl && nameEl.parentElement) {
-      nameEl.parentElement.insertAdjacentElement("afterend", btn);
-    } else {
-      container.prepend(btn);
-    }
-
-    btn.addEventListener("click", () => {
-      if (typeof selectedObject !== "undefined" && selectedObject && typeof currentSystemId !== "undefined") {
-        const sys = systemsData?.[currentSystemId];
-        if (sys && selectedObject !== sys.star) {
-          enterSurfaceView(selectedObject, sys);
-        }
-      }
-    });
-
-    return btn;
-  }
-
-  // Re-inject / show-hide whenever drawer opens
-  const _origShow = window.showInfoDrawer;
-  if (typeof _origShow === "function") {
-    window.showInfoDrawer = function (item, type) {
-      _origShow(item, type);
-      setTimeout(() => {
-        const btn = injectSurfaceButton();
-        if (btn) {
-          const isPlanet = type === "planet" || type === "moon" || (item && item !== systemsData?.[currentSystemId]?.star);
-          btn.style.display = isPlanet ? "" : "none";
-        }
-      }, 60);
-    };
-  }
-
-  // ── Enter / Exit ───────────────────────────────────────────────────────────
   function enterSurfaceView(planet, sys) {
     if (surfaceActive) exitSurfaceView();
-    currentPlanet = planet;
-    currentSys = sys;
     surfaceActive = true;
 
     const profile = getSurfaceProfile(planet, sys);
 
-    // Create overlay canvas
     surfaceCanvas = document.createElement("canvas");
     surfaceCanvas.id = "surface-view-canvas";
-    surfaceCanvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:80;background:#000;touch-action:none;";
+    surfaceCanvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:80;background:#000;touch-action:none;cursor:grab;";
     document.body.appendChild(surfaceCanvas);
 
-    // Exit button
     const exitBtn = document.createElement("button");
     exitBtn.id = "btn-exit-surface";
     exitBtn.innerHTML = `<i class="fa-solid fa-arrow-left"></i> กลับสู่ระบบดาว`;
@@ -174,12 +100,12 @@
     exitBtn.onclick = exitSurfaceView;
     document.body.appendChild(exitBtn);
 
-    // Info overlay
     const info = document.createElement("div");
     info.id = "surface-info-overlay";
     info.className = "fixed top-4 right-4 z-[85] glass-panel px-4 py-3 rounded-xl text-xs text-slate-200 max-w-xs pointer-events-none";
+    const name = typeof getDisplayPlanetName === "function" ? getDisplayPlanetName(planet) : planet.name;
     info.innerHTML = `
-      <div class="font-bold text-white text-sm mb-1">${typeof getDisplayPlanetName === "function" ? getDisplayPlanetName(planet) : planet.name}</div>
+      <div class="font-bold text-white text-sm mb-1">${name}</div>
       <div class="text-[11px] text-cyan-300">${profile.biome} • ${profile.atmosphere}</div>
       <div class="text-[11px] text-slate-400 mt-1">ดาวฤกษ์ขนาดปรากฏ ≈ ${profile.angularDiameterDeg.toFixed(2)}°</div>
       <div class="text-[10px] text-slate-500 mt-1">ลากเมาส์ / สัมผัสเพื่อมองรอบ</div>
@@ -204,58 +130,54 @@
     surfaceCanvas = null;
     surfaceScene = null;
     surfaceCamera = null;
-    surfaceControls = null;
     lookYaw = 0;
-    lookPitch = 0.15;
+    lookPitch = 0.12;
   }
 
   function initSurfaceScene(profile) {
     const w = window.innerWidth;
     const h = window.innerHeight;
 
-    surfaceRenderer = new THREE.WebGLRenderer({ canvas: surfaceCanvas, antialias: true, alpha: false });
+    surfaceRenderer = new THREE.WebGLRenderer({ canvas: surfaceCanvas, antialias: true });
     surfaceRenderer.setSize(w, h);
     surfaceRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     surfaceRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-    surfaceRenderer.toneMappingExposure = 1.1;
+    surfaceRenderer.toneMappingExposure = 1.15;
 
     surfaceScene = new THREE.Scene();
-    surfaceScene.fog = new THREE.FogExp2(new THREE.Color(profile.skyHorizon), profile.isGas ? 0.008 : 0.012);
+    surfaceScene.fog = new THREE.FogExp2(new THREE.Color(profile.skyHorizon), profile.isGas ? 0.007 : 0.011);
 
-    surfaceCamera = new THREE.PerspectiveCamera(68, w / h, 0.1, 2000);
-    surfaceCamera.position.set(0, 2.2, 0);
+    surfaceCamera = new THREE.PerspectiveCamera(70, w / h, 0.1, 1800);
+    surfaceCamera.position.set(0, 2.4, 0);
 
     // Ground
-    const groundGeo = new THREE.PlaneGeometry(800, 800, 80, 80);
+    const groundGeo = new THREE.PlaneGeometry(900, 900, 90, 90);
     const groundMat = new THREE.MeshStandardMaterial({
       color: profile.ground,
-      roughness: 0.85,
-      metalness: 0.05,
-      flatShading: false
+      roughness: 0.88,
+      metalness: 0.04
     });
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.rotation.x = -Math.PI / 2;
-    ground.position.y = 0;
     surfaceScene.add(ground);
 
-    // Subtle terrain variation
     const pos = ground.geometry.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = pos.getZ(i);
-      const n = Math.sin(x * 0.08) * Math.cos(z * 0.06) * 1.8 + Math.sin(x * 0.25 + z * 0.2) * 0.6;
+      const n = Math.sin(x * 0.07) * Math.cos(z * 0.055) * 2.1 + Math.sin(x * 0.22 + z * 0.18) * 0.7;
       pos.setY(i, n);
     }
     ground.geometry.computeVertexNormals();
 
-    // Sky dome
-    const skyGeo = new THREE.SphereGeometry(900, 32, 24);
+    // Sky
+    const skyGeo = new THREE.SphereGeometry(850, 32, 22);
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       uniforms: {
         uTop: { value: new THREE.Color(profile.sky) },
         uHorizon: { value: new THREE.Color(profile.skyHorizon) },
-        uBottom: { value: new THREE.Color(profile.isGas ? profile.sky : "#1a1a2e") }
+        uBottom: { value: new THREE.Color(profile.isGas ? profile.sky : "#12121e") }
       },
       vertexShader: `
         varying vec3 vWorldPos;
@@ -273,87 +195,75 @@
         void main() {
           float h = normalize(vWorldPos).y;
           vec3 col = h > 0.0
-            ? mix(uHorizon, uTop, pow(h, 0.6))
-            : mix(uHorizon, uBottom, pow(-h, 0.5));
+            ? mix(uHorizon, uTop, pow(max(h, 0.0), 0.55))
+            : mix(uHorizon, uBottom, pow(max(-h, 0.0), 0.45));
           gl_FragColor = vec4(col, 1.0);
         }
       `
     });
     surfaceScene.add(new THREE.Mesh(skyGeo, skyMat));
 
-    // Star (realistic angular size)
-    const starDist = 400;
-    const starRadius = Math.max(0.8, starDist * Math.tan(profile.angularRadius));
-    const starGeo = new THREE.SphereGeometry(starRadius, 32, 24);
-    const starMat = new THREE.MeshBasicMaterial({
-      color: profile.starColor,
-      toneMapped: false
-    });
-    const star = new THREE.Mesh(starGeo, starMat);
-    star.position.set(0, 80, -starDist);
-    star.userData.isStar = true;
+    // Star with realistic angular size
+    const starDist = 420;
+    const starRadius = Math.max(0.6, starDist * Math.tan(profile.angularRadius));
+    const star = new THREE.Mesh(
+      new THREE.SphereGeometry(starRadius, 28, 20),
+      new THREE.MeshBasicMaterial({ color: profile.starColor, toneMapped: false })
+    );
+    star.position.set(0, 90, -starDist);
     surfaceScene.add(star);
 
-    // Star glow sprite
+    // Glow
     const glowCanvas = document.createElement("canvas");
     glowCanvas.width = glowCanvas.height = 128;
     const gctx = glowCanvas.getContext("2d");
-    const grd = gctx.createRadialGradient(64, 64, 8, 64, 64, 64);
-    grd.addColorStop(0, "rgba(255,255,220,0.9)");
-    grd.addColorStop(0.3, "rgba(255,200,100,0.4)");
+    const grd = gctx.createRadialGradient(64, 64, 6, 64, 64, 64);
+    grd.addColorStop(0, "rgba(255,255,230,0.95)");
+    grd.addColorStop(0.25, "rgba(255,210,120,0.45)");
     grd.addColorStop(1, "rgba(255,180,60,0)");
     gctx.fillStyle = grd;
     gctx.fillRect(0, 0, 128, 128);
-    const glowTex = new THREE.CanvasTexture(glowCanvas);
-    const glowMat = new THREE.SpriteMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-    const glow = new THREE.Sprite(glowMat);
-    glow.scale.set(starRadius * 6, starRadius * 6, 1);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: new THREE.CanvasTexture(glowCanvas),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    }));
+    glow.scale.set(starRadius * 7, starRadius * 7, 1);
     glow.position.copy(star.position);
     surfaceScene.add(glow);
 
-    // Directional light from star
-    const sunLight = new THREE.DirectionalLight(profile.starColor, profile.isGas ? 1.4 : 1.8);
+    const sunLight = new THREE.DirectionalLight(profile.starColor, profile.isGas ? 1.35 : 1.75);
     sunLight.position.copy(star.position);
     surfaceScene.add(sunLight);
 
-    const amb = new THREE.AmbientLight(0x404060, profile.atmosphere === "none" ? 0.05 : 0.25);
-    surfaceScene.add(amb);
+    surfaceScene.add(new THREE.AmbientLight(0x404060, profile.atmosphere === "none" ? 0.04 : 0.22));
 
-    // Simple clouds for some biomes
     if (profile.hasClouds && !profile.isGas) {
-      for (let i = 0; i < 18; i++) {
-        const cGeo = new THREE.SphereGeometry(8 + Math.random() * 14, 8, 6);
-        const cMat = new THREE.MeshStandardMaterial({
-          color: 0xffffff,
-          transparent: true,
-          opacity: 0.35 + Math.random() * 0.25,
-          roughness: 1
-        });
-        const cloud = new THREE.Mesh(cGeo, cMat);
-        cloud.position.set(
-          (Math.random() - 0.5) * 300,
-          28 + Math.random() * 40,
-          (Math.random() - 0.5) * 300
+      for (let i = 0; i < 16; i++) {
+        const cloud = new THREE.Mesh(
+          new THREE.SphereGeometry(7 + Math.random() * 16, 8, 6),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.32 + Math.random() * 0.28, roughness: 1 })
         );
-        cloud.scale.y = 0.4;
+        cloud.position.set((Math.random() - 0.5) * 320, 30 + Math.random() * 45, (Math.random() - 0.5) * 320);
+        cloud.scale.y = 0.38;
         surfaceScene.add(cloud);
       }
     }
 
-    // Gas giant cloud bands
     if (profile.isGas) {
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 5; i++) {
         const band = new THREE.Mesh(
-          new THREE.PlaneGeometry(600, 18 + Math.random() * 20),
+          new THREE.PlaneGeometry(650, 16 + Math.random() * 22),
           new THREE.MeshStandardMaterial({
-            color: new THREE.Color(profile.ground).offsetHSL(0, 0, (Math.random() - 0.5) * 0.15),
+            color: new THREE.Color(profile.ground).offsetHSL(0, 0, (Math.random() - 0.5) * 0.18),
             transparent: true,
-            opacity: 0.5
+            opacity: 0.48
           })
         );
         band.rotation.x = -Math.PI / 2;
-        band.position.y = 8 + i * 6;
-        band.position.z = -40 - i * 30;
+        band.position.y = 6 + i * 7;
+        band.position.z = -50 - i * 35;
         surfaceScene.add(band);
       }
     }
@@ -379,18 +289,22 @@
       const p = e.touches ? e.touches[0] : e;
       lastPointer.x = p.clientX;
       lastPointer.y = p.clientY;
+      el.style.cursor = "grabbing";
     };
     const onMove = (e) => {
       if (!isDragging) return;
       const p = e.touches ? e.touches[0] : e;
       const dx = p.clientX - lastPointer.x;
       const dy = p.clientY - lastPointer.y;
-      lookYaw -= dx * 0.004;
-      lookPitch = Math.max(-0.9, Math.min(1.2, lookPitch - dy * 0.003));
+      lookYaw -= dx * 0.0042;
+      lookPitch = Math.max(-0.85, Math.min(1.15, lookPitch - dy * 0.0032));
       lastPointer.x = p.clientX;
       lastPointer.y = p.clientY;
     };
-    const onUp = () => { isDragging = false; };
+    const onUp = () => {
+      isDragging = false;
+      if (el) el.style.cursor = "grab";
+    };
 
     el.addEventListener("mousedown", onDown);
     el.addEventListener("mousemove", onMove);
@@ -405,7 +319,6 @@
       if (!surfaceActive || !surfaceRenderer) return;
       surfaceAnimId = requestAnimationFrame(loop);
 
-      // Apply look
       const cy = Math.cos(lookYaw);
       const sy = Math.sin(lookYaw);
       const cp = Math.cos(lookPitch);
@@ -422,14 +335,7 @@
     loop();
   }
 
-  // Auto-inject on load
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => setTimeout(injectSurfaceButton, 800));
-  } else {
-    setTimeout(injectSurfaceButton, 800);
-  }
-
-  // Expose for debugging
+  // Expose globally so engine.js can call it
   window.enterSurfaceView = enterSurfaceView;
   window.exitSurfaceView = exitSurfaceView;
 })();
