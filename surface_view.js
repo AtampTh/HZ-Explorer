@@ -238,6 +238,7 @@
 
     return {
       ...base,
+      walkLimit: Math.round(base.solid ? Math.max(60, Math.min(220, 100 * Math.sqrt(parseNumber(planet?.realRadiusEarth ?? planet?.radius, 1)))) : 150),
       ringStyle,
       seedName: String(planet?.id || planet?.name || biome),
       biome,
@@ -338,18 +339,13 @@
   }
 
   function createRadialHaloTexture(hex) {
-    const c = document.createElement("canvas");
-    c.width = c.height = 256;
-    const ctx = c.getContext("2d");
-    const rgb = hexToRgb(hex);
-    const g = ctx.createRadialGradient(128, 128, 12, 128, 128, 128);
-    g.addColorStop(0, "rgba(255,255,255,0.95)");
-    g.addColorStop(0.25, `rgba(${rgb.r},${rgb.g},${rgb.b},0.55)`);
-    g.addColorStop(0.65, `rgba(${rgb.r},${rgb.g},${rgb.b},0.16)`);
-    g.addColorStop(1, `rgba(${rgb.r},${rgb.g},${rgb.b},0)`);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 256, 256);
-    const tex = new THREE.CanvasTexture(c);
+    const n = 256, data = new Uint8Array(n * n * 4), c = hexToRgb(hex);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const r = Math.hypot(x - 127.5, y - 127.5) / 127.5, k = Math.max(0, 1 - r), w = Math.max(0, 1 - r / 0.4);
+      data.set([c.r + (255 - c.r) * w, c.g + (255 - c.g) * w, c.b + (255 - c.b) * w, 255 * Math.pow(k, 2.2)], (y * n + x) * 4);
+    }
+    const tex = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
+    tex.magFilter = tex.minFilter = THREE.LinearFilter;
     tex.needsUpdate = true;
     return tex;
   }
@@ -641,16 +637,20 @@
         • ดาวฤกษ์ ≈ ${profile.angularDiameterDeg.toFixed(2)}°
       </div>
       <div class="text-[10px] text-slate-400 mt-1">ภูมิประเทศและสภาพพื้นผิวเป็นภาพจำลอง</div>
-      <div class="text-[10px] text-slate-400 mt-1">ลากเพื่อมอง • WASD / ลูกศรเพื่อเดิน</div>
+      <div class="text-[10px] text-slate-400 mt-1">ลากเพื่อมอง • จอยสติ๊ก / WASD / ลูกศรเพื่อเดิน</div>
     `;
     document.body.appendChild(info);
 
     initSurfaceScene(profile);
     startSurfaceLoop();
     bindLookControls();
+    createJoystick();
   }
 
   function exitSurfaceView() {
+    document.getElementById("surface-joystick")?.remove();
+    stick.x = stick.y = 0;
+    wallMesh = null;
     surfaceActive = false;
     if (surfaceAnimId) cancelAnimationFrame(surfaceAnimId);
     if (typeof boundLookCleanup === "function") {
@@ -754,6 +754,9 @@
         }`)
     });
   }
+
+  let wallMesh = null;
+  const stick = { x: 0, y: 0 };
 
   function initSurfaceScene(profile) {
     const w = window.innerWidth;
@@ -930,7 +933,7 @@
 
     const star = new THREE.Mesh(
       new THREE.SphereGeometry(starRadius, 32, 24),
-      new THREE.MeshBasicMaterial({ color: starCoreColor, fog: false, toneMapped: false })
+      new THREE.MeshBasicMaterial({ color: starCoreColor, fog: false, toneMapped: false, transparent: true, depthWrite: false })
     );
     star.position.set(0, 155, -starDist);
     surfaceScene.add(star);
@@ -954,6 +957,8 @@
     core.scale.set(starRadius * 2.8, starRadius * 2.8, 1);
     core.position.copy(star.position);
     surfaceScene.add(core);
+    star.renderOrder = 2;
+    haloSprite.renderOrder = core.renderOrder = 3;
 
     // === LIGHTING ===
     const sunLight = new THREE.DirectionalLight(new THREE.Color(profile.starColor).lerp(new THREE.Color(0xffffff), 0.45), profile.directLightIntensity);
@@ -1044,6 +1049,12 @@
       surfaceScene.add(rainParticles);
     }
 
+    wallMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(profile.walkLimit + 2, profile.walkLimit + 2, 90, 96, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0, side: THREE.BackSide, depthWrite: false, fog: false })
+    );
+    surfaceScene.add(wallMesh);
+
     window.addEventListener("resize", onSurfaceResize);
   }
 
@@ -1056,20 +1067,47 @@
     surfaceRenderer.setSize(w, h);
   }
 
+  function createJoystick() {
+    if (!("ontouchstart" in window) && !navigator.maxTouchPoints) return;
+    const base = document.createElement("div"), knob = document.createElement("div");
+    base.id = "surface-joystick";
+    base.style.cssText = "position:fixed;left:calc(24px + env(safe-area-inset-left,0px));bottom:calc(28px + env(safe-area-inset-bottom,0px));width:128px;height:128px;border-radius:50%;background:rgba(15,23,42,.45);border:2px solid rgba(255,255,255,.35);z-index:85;touch-action:none;user-select:none;-webkit-user-select:none;";
+    knob.style.cssText = "position:absolute;left:36px;top:36px;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.75);pointer-events:none;";
+    base.appendChild(knob);
+    let id = null;
+    const move = (e) => {
+      if (e.pointerId !== id) return;
+      const r = base.getBoundingClientRect();
+      let x = (e.clientX - r.left - 64) / 48, y = (e.clientY - r.top - 64) / 48;
+      const m = Math.max(1, Math.hypot(x, y));
+      stick.x = x / m; stick.y = y / m;
+      knob.style.transform = `translate(${stick.x * 40}px,${stick.y * 40}px)`;
+    };
+    const end = (e) => {
+      if (e.pointerId !== id) return;
+      id = null; stick.x = stick.y = 0; knob.style.transform = "";
+    };
+    base.addEventListener("pointerdown", (e) => { e.preventDefault(); id = e.pointerId; base.setPointerCapture(id); move(e); });
+    base.addEventListener("pointermove", move);
+    base.addEventListener("pointerup", end);
+    base.addEventListener("pointercancel", end);
+    document.body.appendChild(base);
+  }
+
   function bindLookControls() {
     const el = surfaceCanvas;
     if (!el) return;
 
     const onDown = (e) => {
       isDragging = true;
-      const p = e.touches ? e.touches[0] : e;
+      const p = e.targetTouches ? e.targetTouches[0] : e;
       lastPointer.x = p.clientX;
       lastPointer.y = p.clientY;
       el.style.cursor = "grabbing";
     };
     const onMove = (e) => {
       if (!isDragging) return;
-      const p = e.touches ? e.touches[0] : e;
+      const p = e.targetTouches ? e.targetTouches[0] : e;
       const dx = p.clientX - lastPointer.x;
       const dy = p.clientY - lastPointer.y;
       lookYaw += dx * 0.004;
@@ -1128,7 +1166,13 @@
       if (keysPressed.has("KeyD") || keysPressed.has("ArrowRight")) surfaceCamera.position.addScaledVector(right, moveSpeed);
       if (keysPressed.has("KeyA") || keysPressed.has("ArrowLeft")) surfaceCamera.position.addScaledVector(right, -moveSpeed);
 
+      surfaceCamera.position.addScaledVector(forward, -stick.y * moveSpeed);
+      surfaceCamera.position.addScaledVector(right, stick.x * moveSpeed);
+
       if (profile) {
+        const p = surfaceCamera.position, d = Math.hypot(p.x, p.z), lim = profile.walkLimit;
+        if (d > lim) { p.x *= lim / d; p.z *= lim / d; }
+        if (wallMesh) wallMesh.material.opacity = Math.max(0, Math.min(1, (d - lim + 15) / 15)) * 0.16;
         const groundY = sampleTerrainHeight(surfaceCamera.position.x, surfaceCamera.position.z, profile);
         const eyeHeight = profile.oceanOnly ? 2.4 : profile.biome === "cratered" ? 9 : 4.2;
         surfaceCamera.position.y = profile.isEarth ? Math.max(groundY, WATER_Y) + 2.4 : groundY + eyeHeight;
