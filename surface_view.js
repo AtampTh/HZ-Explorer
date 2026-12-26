@@ -238,7 +238,7 @@
 
     return {
       ...base,
-      walkLimit: Math.round(base.solid ? Math.max(60, Math.min(220, 100 * Math.sqrt(parseNumber(planet?.realRadiusEarth ?? planet?.radius, 1)))) : 150),
+      walkLimit: 600,
       ringStyle,
       seedName: String(planet?.id || planet?.name || biome),
       biome,
@@ -651,6 +651,8 @@
     document.getElementById("surface-joystick")?.remove();
     stick.x = stick.y = 0;
     wallMesh = null;
+    skyScene?.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+    skyScene = null;
     surfaceActive = false;
     if (surfaceAnimId) cancelAnimationFrame(surfaceAnimId);
     if (typeof boundLookCleanup === "function") {
@@ -758,6 +760,20 @@
   let wallMesh = null;
   const stick = { x: 0, y: 0 };
 
+  let skyScene = null, skyCamera = null;
+
+  function widePlane(segments, textureSpan) {
+    const geo = new THREE.PlaneGeometry(2, 2, segments, segments);
+    const pos = geo.attributes.position, uv = geo.attributes.uv;
+    const warp = (u) => 2200 * (0.35 * u + 0.65 * u * u * u);
+    for (let i = 0; i < pos.count; i++) {
+      const x = warp(pos.getX(i)), y = warp(pos.getY(i));
+      pos.setXY(i, x, y);
+      uv.setXY(i, x / textureSpan + 0.5, y / textureSpan + 0.5);
+    }
+    return geo;
+  }
+
   function initSurfaceScene(profile) {
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -769,6 +785,8 @@
     surfaceRenderer.toneMappingExposure = profile.exposure;
 
     surfaceScene = new THREE.Scene();
+    skyScene = new THREE.Scene();
+    surfaceRenderer.autoClear = false;
     const fogDensity = profile.atmosphere === "none"
       ? 0.00035
       : profile.isGas
@@ -777,6 +795,7 @@
           ? 0.0018
           : 0.0022;
     surfaceScene.fog = new THREE.FogExp2(new THREE.Color(profile.skyHorizon), fogDensity);
+    skyScene.fog = surfaceScene.fog;
 
     surfaceCamera = new THREE.PerspectiveCamera(72, w / h, 0.1, 2400);
     const startY = sampleTerrainHeight(0, 0, profile) + (profile.oceanOnly ? 2.4 : profile.biome === "cratered" ? 9 : 4.2);
@@ -785,8 +804,8 @@
     // === GROUND / OCEAN ===
     const groundTex = createGroundTexture(profile);
     if (!profile.oceanOnly) {
-      const groundSegments = profile.isGas ? 220 : 260;
-      const groundGeo = new THREE.PlaneGeometry(1400, 1400, groundSegments, groundSegments);
+      const groundSegments = profile.isGas ? 300 : 360;
+      const groundGeo = widePlane(groundSegments, 1400);
       const pos = groundGeo.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         const worldX = pos.getX(i);
@@ -819,7 +838,7 @@
     }
 
     if (profile.hasWaves) {
-      const waveGeo = new THREE.PlaneGeometry(1400, 1400, 96, 96);
+      const waveGeo = widePlane(180, 1400);
       const waveMat = new THREE.MeshStandardMaterial({
         color: profile.oceanOnly ? 0x0e4f7a : 0x165a8a,
         transparent: !profile.oceanOnly,
@@ -850,9 +869,9 @@
 
     // === TREES (Earth only) ===
     if (profile.hasTrees) {
-      for (let i = 0; i < 65; i++) {
-        const tx = (Math.random() - 0.5) * 650;
-        const tz = (Math.random() - 0.5) * 650;
+      for (let i = 0; i < 260; i++) {
+        const tx = (Math.random() - 0.5) * 1400;
+        const tz = (Math.random() - 0.5) * 1400;
         if (Math.hypot(tx, tz) < 16 || riverOffset(tx, tz) < 20) continue;
         const tree = createTree();
         tree.position.set(tx, sampleTerrainHeight(tx, tz, profile), tz);
@@ -863,9 +882,9 @@
 
     // === ROCKS (Solid non-ocean, non-Earth) ===
     if (profile.solid && !profile.oceanOnly && !profile.isEarth) {
-      for (let i = 0; i < 45; i++) {
-        const rx = (Math.random() - 0.5) * 520;
-        const rz = (Math.random() - 0.5) * 520;
+      for (let i = 0; i < 190; i++) {
+        const rx = (Math.random() - 0.5) * 1300;
+        const rz = (Math.random() - 0.5) * 1300;
         if (Math.hypot(rx, rz) < 14) continue;
         const rock = createRock(profile);
         rock.scale.multiplyScalar(0.55);
@@ -878,9 +897,9 @@
     // === ICE SPIRES ===
     if (profile.biome === "ice_world" || profile.biome === "tundra_world") {
       const rand = seededRandom("ice" + profile.seedName);
-      const count = profile.biome === "ice_world" ? 90 : 30;
+      const count = profile.biome === "ice_world" ? 220 : 80;
       for (let i = 0; i < count; i++) {
-        const x = (rand() - 0.5) * 420, z = (rand() - 0.5) * 420;
+        const x = (rand() - 0.5) * 1100, z = (rand() - 0.5) * 1100;
         if (Math.hypot(x, z) < 18) continue;
         const shard = createIceShard(rand);
         shard.position.set(x, sampleTerrainHeight(x, z, profile) - 0.4, z);
@@ -923,7 +942,7 @@
         }
       `
     });
-    surfaceScene.add(new THREE.Mesh(skyGeo, skyMat));
+    skyScene.add(new THREE.Mesh(skyGeo, skyMat));
 
     // === STAR (proportional angular size + inverse-square halo) ===
     const starDist = 560;
@@ -936,7 +955,7 @@
       new THREE.MeshBasicMaterial({ color: starCoreColor, fog: false, toneMapped: false, transparent: true, depthWrite: false })
     );
     star.position.set(0, 155, -starDist);
-    surfaceScene.add(star);
+    skyScene.add(star);
 
     const haloTex = createRadialHaloTexture(profile.starColor);
     const haloOpacity = Math.max(0.08, Math.min(0.88, 0.25 + Math.log10(1 + profile.irradianceRatio * 10) * 0.35));
@@ -951,12 +970,12 @@
     }));
     haloSprite.scale.set(starRadius * 5.2, starRadius * 5.2, 1);
     haloSprite.position.copy(star.position);
-    surfaceScene.add(haloSprite);
+    skyScene.add(haloSprite);
     const core = new THREE.Sprite(haloSprite.material.clone()); // แสงจ้ารอบดวง
     core.material.opacity = 0.9;
     core.scale.set(starRadius * 2.8, starRadius * 2.8, 1);
     core.position.copy(star.position);
-    surfaceScene.add(core);
+    skyScene.add(core);
     star.renderOrder = 2;
     haloSprite.renderOrder = core.renderOrder = 3;
 
@@ -993,13 +1012,13 @@
           -90 - Math.random() * 540
         );
         sprite.userData.speed = (0.18 + Math.random() * 0.34) * (profile.wind || 0.3);
-        surfaceScene.add(sprite);
+        skyScene.add(sprite);
         clouds.push(sprite);
       }
     }
 
     // === RING ARCH ===
-    if (profile.ringStyle) surfaceScene.add(createRingArch(profile));
+    if (profile.ringStyle) skyScene.add(createRingArch(profile));
 
     // === DUST / POWDER PARTICLES ===
     if (profile.hasDust && !profile.isGas) {
@@ -1229,6 +1248,14 @@
         surfaceCamera.position.z + dir.z
       );
 
+      if (!skyCamera) skyCamera = new THREE.PerspectiveCamera();
+      skyCamera.copy(surfaceCamera);
+      skyCamera.position.set(0, surfaceCamera.position.y, 0);
+      skyCamera.updateMatrixWorld();
+      [dustParticles, rainParticles].forEach((o) => o && o.position.set(surfaceCamera.position.x, 0, surfaceCamera.position.z));
+      surfaceRenderer.clear();
+      surfaceRenderer.render(skyScene, skyCamera);
+      surfaceRenderer.clearDepth();
       surfaceRenderer.render(surfaceScene, surfaceCamera);
     }
     loop();
