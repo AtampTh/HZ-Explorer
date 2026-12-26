@@ -174,6 +174,7 @@
     const baseProfiles = {
       earth:           { ground: "#3d6e2c", secondary: "#595449", sky: "#3b82dc", skyHorizon: "#a9d4f8", atmosphere: "N2/O2",     solid: true,  oceanOnly: false, hasTrees: true,  hasWaves: true,  hasClouds: true,  hasDust: false, hasRain: false, hasStorm: false, hasCraters: false, wind: 0.45, terrainAmp: 3.4 },
       ocean_world:     { ground: "#0b3554", secondary: "#114d75", sky: "#2f6db8", skyHorizon: "#7fb2e3", atmosphere: "H2O",       solid: true,  oceanOnly: true,  hasTrees: false, hasWaves: true,  hasClouds: true,  hasDust: false, hasRain: true,  hasStorm: false, hasCraters: false, wind: 0.75, terrainAmp: 0.0 },
+      tundra_world:    { ground: "#8d9296", secondary: "#c9d6df", sky: "#6f8aa6", skyHorizon: "#c3d2df", atmosphere: "thin", solid: true, oceanOnly: false, hasTrees: false, hasWaves: false, hasClouds: true, hasDust: false, hasCraters: true, wind: 0.4 },
       temperate_rocky: { ground: "#635c52", secondary: "#47433d", sky: "#6286ab", skyHorizon: "#b3c7db", atmosphere: "thin",      solid: true,  oceanOnly: false, hasTrees: false, hasWaves: false, hasClouds: true,  hasDust: true,  hasRain: false, hasStorm: false, hasCraters: true,  wind: 0.35, terrainAmp: 4.5 },
       arid_terran:     { ground: "#966137", secondary: "#6e4324", sky: "#b59163", skyHorizon: "#dec097", atmosphere: "dust",      solid: true,  oceanOnly: false, hasTrees: false, hasWaves: false, hasClouds: false, hasDust: true,  hasRain: false, hasStorm: false, hasCraters: true,  wind: 0.95, terrainAmp: 5.4 },
       mars:            { ground: "#944326", secondary: "#5e2b1a", sky: "#b57054", skyHorizon: "#dfa48a", atmosphere: "CO2 thin",  solid: true,  oceanOnly: false, hasTrees: false, hasWaves: false, hasClouds: false, hasDust: true,  hasRain: false, hasStorm: false, hasCraters: true,  wind: 1.15, terrainAmp: 5.0 },
@@ -193,7 +194,7 @@
     const base = Object.assign({}, baseProfiles[biome] || baseProfiles.rocky);
 
     // Blend with planet's own composition color for exoplanets/custom bodies
-    if (!isEarth && biome !== "cratered" && planetColor && /^#[0-9a-f]{6}$/i.test(planetColor)) {
+    if (!isEarth && biome !== "cratered" && biome !== "ice_world" && biome !== "tundra_world" && planetColor && /^#[0-9a-f]{6}$/i.test(planetColor)) {
       base.ground = blendHex(base.ground, planetColor, base.solid ? 0.22 : 0.35);
       if (!base.solid) {
         base.sky = blendHex(base.sky, planetColor, 0.35);
@@ -220,14 +221,23 @@
     // True inverse-square light scale with perceptual floor so distant worlds aren't pitch black
     // Example: Earth (1.0) -> 1.0, Mercury (~0.15 AU) -> ~44x (clamped for HDR), Neptune (~30 AU) -> ~0.0011 (dimmed strongly)
     const rawLightScale = irradianceRatio;
-    const directLightIntensity = Math.max(0.015, Math.min(8.5, rawLightScale * 2.4));
-    const ambientLightIntensity = base.atmosphere === "none"
-      ? Math.max(0.04, Math.min(0.45, Math.pow(irradianceRatio, 0.35) * 0.28))
-      : Math.max(0.08, Math.min(0.95, Math.pow(irradianceRatio, 0.28) * 0.55));
-    const exposure = Math.max(0.32, Math.min(1.35, 0.52 + Math.log10(1 + irradianceRatio * 3.0) * 0.42));
+    // แสงบนพื้นผิว: พลังงานจากดาวฤกษ์ (ขนาด อุณหภูมิ ระยะห่าง) × การส่องผ่านชั้นบรรยากาศตามองค์ประกอบ
+    const air = { "none": [1.0, 0.35], "thin": [0.92, 0.7], "CO2 thin": [0.9, 0.7], "N2/O2": [0.8, 1.0], "H2O": [0.72, 1.0],
+      "dust": [0.65, 1.0], "hot": [0.45, 0.9], "CO2 thick": [0.25, 1.15], "H/He": [0.55, 1.0], "H/He/CH4": [0.5, 1.0] }[base.atmosphere] || [0.85, 0.8];
+    const directLightIntensity = Math.max(0.05, Math.min(2.4, 1.35 * Math.pow(irradianceRatio, 0.3))) * air[0];
+    const ambientLightIntensity = Math.max(0.1, Math.min(0.75, 0.45 * Math.pow(irradianceRatio, 0.22))) * air[1];
+    const exposure = Math.max(0.65, Math.min(1.05, 0.9 + 0.12 * Math.log10(irradianceRatio + 0.05)));
+
+    const ringStyle = biome === "saturn" ? { opacity: 0.95, color: "#e8d3a6" }
+      : biome === "jupiter" ? { opacity: 0.22, color: "#b9987a" }
+      : biome === "uranus" ? { opacity: 0.45, color: "#b8dbe6" }
+      : biome === "neptune" ? { opacity: 0.25, color: "#a9bfe8" }
+      : (!base.solid && planet?.hasRing) ? { opacity: 0.85, color: "#dcc9a4" } : null;
 
     return {
       ...base,
+      ringStyle,
+      seedName: String(planet?.id || planet?.name || biome),
       biome,
       isEarth,
       isGas: !base.solid,
@@ -306,22 +316,14 @@
       ctx.fill();
     }
 
-    // Craters for cratered/rocky/mars/ice worlds
-    if (profile.hasCraters) {
-      const craters = profile.biome === "cratered" ? 36 : 14;
-      for (let i = 0; i < craters; i++) {
-        const x = Math.random() * size;
-        const y = Math.random() * size;
-        const r = 8 + Math.random() * 34;
-        ctx.strokeStyle = "rgba(0,0,0,0.32)";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = "rgba(255,255,255,0.12)";
-        ctx.beginPath();
-        ctx.arc(x - r * 0.15, y - r * 0.15, r * 0.92, Math.PI * 0.8, Math.PI * 1.8);
+    // รอยแตกบนผิวน้ำแข็ง
+    if (profile.biome === "ice_world" || profile.biome === "tundra_world") {
+      for (let i = 0; i < 70; i++) {
+        let x = Math.random() * size, y = Math.random() * size, a = Math.random() * Math.PI * 2;
+        ctx.strokeStyle = i % 3 ? "rgba(70,130,175,0.45)" : "rgba(255,255,255,0.6)";
+        ctx.lineWidth = 0.6 + Math.random() * 1.6;
+        ctx.beginPath(); ctx.moveTo(x, y);
+        for (let k = 0; k < 6; k++) { a += (Math.random() - 0.5) * 1.1; x += Math.cos(a) * 14; y += Math.sin(a) * 14; ctx.lineTo(x, y); }
         ctx.stroke();
       }
     }
@@ -379,33 +381,181 @@
   // --------------------------------------------------------------------------
   // 4. Terrain & Props
   // --------------------------------------------------------------------------
+  const TERRAIN = { // [ความสูงภูเขา, จำนวนหลุมอุกกาบาต]
+    cratered: [30, 110], mars: [38, 30], rocky: [42, 24], tundra_world: [34, 12], temperate_rocky: [36, 6],
+    arid_terran: [32, 8], ice_world: [46, 14], lava: [36, 4], venus: [22, 5], earth: [24, 0]
+  };
+
+  function seededRandom(text) {
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
+  }
+
+  function valueNoise(x, z) {
+    const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz;
+    const rnd = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+    const u = fx * fx * (3 - 2 * fx), w = fz * fz * (3 - 2 * fz);
+    const top = rnd(ix, iz) + (rnd(ix + 1, iz) - rnd(ix, iz)) * u;
+    const bottom = rnd(ix, iz + 1) + (rnd(ix + 1, iz + 1) - rnd(ix, iz + 1)) * u;
+    return top + (bottom - top) * w;
+  }
+
+  function getTerrainFeatures(profile) {
+    if (profile.features) return profile.features;
+    const rand = seededRandom(profile.seedName || profile.biome);
+    const [mountain, count] = TERRAIN[profile.biome] || [26, 8];
+    const craters = [];
+    for (let i = 0; i < count; i++) {
+      const radius = 6 + Math.pow(rand(), 2.6) * 55;
+      const x = (rand() - 0.5) * 760, z = (rand() - 0.5) * 760;
+      if (Math.hypot(x, z) < radius * 1.5 + 10) continue;
+      craters.push({ x, z, radius, depth: radius * (0.13 + rand() * 0.14) });
+    }
+    // หลุมระยะใกล้ด้านหน้าผู้ชม ให้มองเห็นขอบและก้นหลุมชัด
+    const near = count >= 90 ? 16 : count >= 20 ? 8 : count >= 10 ? 4 : 0;
+    for (let i = 0; i < near; i++) {
+      const radius = 6 + rand() * 15;
+      const x = (rand() - 0.5) * 150, z = -28 - rand() * 120;
+      if (Math.hypot(x, z) < radius * 1.5 + 6) continue;
+      craters.push({ x, z, radius, depth: radius * (0.2 + rand() * 0.12) });
+    }
+    profile.features = { mountain, craters, ox: rand() * 100, oz: rand() * 100 };
+    return profile.features;
+  }
+
   function sampleTerrainHeight(x, z, profile) {
     if (profile.oceanOnly || profile.isGas) return 0;
-
+    const f = getTerrainFeatures(profile);
     const dist = Math.hypot(x, z);
-    const amp = profile.terrainAmp ?? 3.5;
+    const flatten = Math.min(1, Math.max(0, (dist - 12) / 45));
 
-    let h = 0;
-    h += Math.sin(x * 0.018) * Math.cos(z * 0.016) * (amp * 0.55);
-    h += Math.sin(x * 0.055 + z * 0.047) * (amp * 0.22);
-    h += Math.cos(x * 0.13 - z * 0.11) * (amp * 0.08);
+    let h = (Math.sin(x * 0.045 + z * 0.031) * 1.1 + (valueNoise(x * 0.07 + f.ox, z * 0.07 + f.oz) - 0.5) * 2.4) * (0.25 + 0.75 * flatten);
 
-    const flatten = Math.min(1, Math.max(0, (dist - 14) / 38));
-    h *= (0.2 + 0.8 * flatten);
+    const ridge = (s) => 1 - Math.abs(valueNoise(x * s + f.ox, z * s + f.oz) * 2 - 1);
+    const range = Math.max(0, valueNoise(x * 0.006 + f.oz, z * 0.006 + f.ox) - 0.38) / 0.62;
+    const far = Math.min(1, Math.max(0, (dist - 55) / 150));
+    h += f.mountain * far * range * (Math.pow(ridge(0.016), 2) * 1.25 + Math.pow(ridge(0.045), 2) * 0.3);
 
-    if (profile.hasCraters) {
-      for (let c = 0; c < 8; c++) {
-        const cx = Math.sin(c * 13.1) * 280;
-        const cz = Math.cos(c * 10.3) * 280;
-        const cd = Math.hypot(x - cx, z - cz);
-        const r = 28 + c * 9;
-        if (cd < r) {
-          const t = cd / r;
-          h -= Math.cos(t * Math.PI * 0.5) * (profile.biome === "cratered" ? 4.2 : 2.1);
-        }
-      }
+    for (const c of f.craters) {
+      const dx = x - c.x, dz = z - c.z;
+      if (Math.abs(dx) > c.radius * 1.7 || Math.abs(dz) > c.radius * 1.7) continue;
+      const t = Math.hypot(dx, dz) / c.radius;
+      if (t < 1) h -= c.depth * (1 - t * t);
+      h += c.depth * 0.38 * Math.exp(-Math.pow((t - 1) / 0.24, 2));
     }
     return h;
+  }
+
+  // แรเงาพื้นตามความสูง: ก้นหลุมเข้มกว่า ยอดเขาสว่างกว่า
+  function paintTerrain(geo, profile) {
+    const pos = geo.attributes.position, colors = new Float32Array(pos.count * 3);
+    const snowy = profile.biome === "ice_world" || profile.biome === "tundra_world" || profile.biome === "earth";
+    for (let i = 0; i < pos.count; i++) {
+      const h = pos.getZ(i);
+      let v = Math.max(0.55, Math.min(1.18, 0.95 + h * 0.012)), b = v;
+      if (snowy && h > 14) { const k = Math.min(1, (h - 14) / 12); v += k * 0.9; b += k * 1.2; }
+      colors.set([v, v, b], i * 3);
+    }
+    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  }
+
+  function createIceShard(rand) {
+    const group = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ color: 0xcfefff, roughness: 0.12, metalness: 0.25, transparent: true, opacity: 0.88, emissive: 0x2a6f8f, flatShading: true });
+    const n = 3 + Math.floor(rand() * 4);
+    for (let i = 0; i < n; i++) {
+      const height = 1.5 + rand() * 8;
+      const shard = new THREE.Mesh(new THREE.ConeGeometry(0.35 + rand() * 1.1, height, 5), mat);
+      shard.position.set((rand() - 0.5) * 4, height * 0.4, (rand() - 0.5) * 4);
+      shard.rotation.set((rand() - 0.5) * 0.5, rand() * 6, (rand() - 0.5) * 0.5);
+      group.add(shard);
+    }
+    return group;
+  }
+
+  // คลื่นละเอียดบนผิวน้ำ (normal map แบบต่อกันได้ไร้รอย) และฟองคลื่นประปราย
+  function createWaterTextures() {
+    const size = 256, normal = document.createElement("canvas"), foam = document.createElement("canvas");
+    normal.width = normal.height = foam.width = foam.height = size;
+    const nctx = normal.getContext("2d"), fctx = foam.getContext("2d");
+    const img = nctx.createImageData(size, size), col = fctx.createImageData(size, size);
+    const waves = [[3, 7, 1.0], [-5, 9, 0.7], [11, 13, 0.45], [-17, 15, 0.3], [2, 23, 0.25]];
+    const k = (Math.PI * 2) / size;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        let dx = 0, dy = 0, h = 0;
+        for (const [fx, fy, a] of waves) {
+          const phase = (fx * x + fy * y) * k + a * 9, len = Math.hypot(fx, fy);
+          dx += Math.cos(phase) * a * (fx / len); dy += Math.cos(phase) * a * (fy / len); h += Math.sin(phase) * a;
+        }
+        const i = (y * size + x) * 4, nx = -dx * 0.38, ny = -dy * 0.38, m = Math.hypot(nx, ny, 1);
+        img.data.set([(nx / m * 0.5 + 0.5) * 255, (ny / m * 0.5 + 0.5) * 255, (1 / m * 0.5 + 0.5) * 255, 255], i);
+        const white = h > 1.9 && Math.random() > 0.45;
+        col.data.set(white ? [255, 255, 255, 255] : [150, 165, 175, 255], i);
+      }
+    }
+    nctx.putImageData(img, 0, 0); fctx.putImageData(col, 0, 0);
+    return [normal, foam].map((c) => {
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(34, 34);
+      return t;
+    });
+  }
+
+  function createCloudDeckTexture(profile) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 512;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = profile.ground; ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 520; i++) {
+      const x = Math.random() * 512, y = Math.random() * 512;
+      ctx.fillStyle = i % 3 === 0 ? "rgba(255,255,255,0.13)" : i % 3 === 1 ? profile.secondary + "55" : "rgba(0,0,0,0.09)";
+      ctx.beginPath(); ctx.ellipse(x, y, 20 + Math.random() * 90, 3 + Math.random() * 12, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(5, 5);
+    return t;
+  }
+
+  // วงแหวนพาดฟ้า เหมือนมองจากละติจูดกลางของดาว (ศูนย์กลางวงอยู่ใต้ผู้สังเกต)
+  function createRingArch(profile) {
+    const R = 320, inner = R * 1.28, outer = R * 2.25, lat = 36 * Math.PI / 180;
+    const mat = new THREE.ShaderMaterial({
+      side: THREE.DoubleSide, transparent: true, depthWrite: false, fog: false,
+      uniforms: { uColor: { value: new THREE.Color(profile.ringStyle.color) }, uOpacity: { value: profile.ringStyle.opacity },
+        uInner: { value: inner }, uOuter: { value: outer } },
+      vertexShader: `
+        varying float vR; varying float vY;
+        void main() {
+          vR = length(position.xy);
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vY = wp.y;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }`,
+      fragmentShader: `
+        uniform vec3 uColor; uniform float uOpacity; uniform float uInner; uniform float uOuter;
+        varying float vR; varying float vY;
+        void main() {
+          float t = (vR - uInner) / (uOuter - uInner);
+          float bands = 0.62 + 0.2 * sin(t * 90.0) + 0.12 * sin(t * 233.0 + 1.3) + 0.1 * sin(t * 37.0);
+          float body = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.93, 1.0, t));
+          body *= 1.0 - 0.9 * smoothstep(0.60, 0.62, t) * (1.0 - smoothstep(0.665, 0.685, t));
+          body *= mix(0.4, 1.0, smoothstep(0.18, 0.3, t));
+          vec3 col = uColor * (0.75 + 0.45 * sin(t * 14.0 + 0.6) * 0.5 + 0.2 * bands);
+          float haze = smoothstep(-4.0, 70.0, vY);
+          gl_FragColor = vec4(col, clamp(body * bands * 1.3, 0.0, 1.0) * uOpacity * haze);
+        }`
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 256, 8), mat);
+    ring.rotation.x = -lat;
+    ring.position.set(0, -R, 0);
+    const holder = new THREE.Group();
+    holder.rotation.y = -0.32;
+    holder.add(ring);
+    return holder;
   }
 
   function createTree() {
@@ -480,6 +630,7 @@
         แสงเทียบโลก: ${(profile.irradianceRatio * 100).toFixed(profile.irradianceRatio < 0.01 ? 4 : 1)}%
         • ดาวฤกษ์ ≈ ${profile.angularDiameterDeg.toFixed(2)}°
       </div>
+      <div class="text-[10px] text-slate-400 mt-1">ภูมิประเทศและสภาพพื้นผิวเป็นภาพจำลอง</div>
       <div class="text-[10px] text-slate-400 mt-1">ลากเพื่อมอง • WASD / ลูกศรเพื่อเดิน</div>
     `;
     document.body.appendChild(info);
@@ -543,20 +694,21 @@
     const fogDensity = profile.atmosphere === "none"
       ? 0.00035
       : profile.isGas
-        ? 0.0038
+        ? 0.0021
         : profile.oceanOnly
           ? 0.0018
           : 0.0022;
     surfaceScene.fog = new THREE.FogExp2(new THREE.Color(profile.skyHorizon), fogDensity);
 
     surfaceCamera = new THREE.PerspectiveCamera(72, w / h, 0.1, 2400);
-    const startY = sampleTerrainHeight(0, 0, profile) + (profile.oceanOnly ? 2.4 : 4.2);
+    const startY = sampleTerrainHeight(0, 0, profile) + (profile.oceanOnly ? 2.4 : profile.biome === "cratered" ? 9 : 4.2);
     surfaceCamera.position.set(0, startY, 0);
 
     // === GROUND / OCEAN ===
     const groundTex = createGroundTexture(profile);
     if (!profile.oceanOnly) {
-      const groundGeo = new THREE.PlaneGeometry(1400, 1400, 140, 140);
+      const groundSegments = profile.isGas ? 4 : 260;
+      const groundGeo = new THREE.PlaneGeometry(1400, 1400, groundSegments, groundSegments);
       const pos = groundGeo.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         const worldX = pos.getX(i);
@@ -564,14 +716,25 @@
         pos.setZ(i, sampleTerrainHeight(worldX, worldZ, profile));
       }
       groundGeo.computeVertexNormals();
+      if (!profile.isGas) paintTerrain(groundGeo, profile);
 
-      const groundMat = new THREE.MeshStandardMaterial({
+      const deckLight = Math.max(0.35, Math.min(1, Math.pow(profile.irradianceRatio, 0.2)));
+      const groundMat = profile.isGas
+        ? new THREE.MeshBasicMaterial({ map: createCloudDeckTexture(profile), color: new THREE.Color(deckLight, deckLight, deckLight) })
+        : new THREE.MeshStandardMaterial({
         map: groundTex,
+        vertexColors: true,
         roughness: profile.isGas ? 0.98 : 0.9,
         metalness: profile.biome === "lava" ? 0.15 : 0.03,
         emissive: profile.biome === "lava" ? new THREE.Color(0x6b1d0b) : new THREE.Color(0x000000),
         emissiveIntensity: profile.biome === "lava" ? 0.65 : 0
       });
+      if (profile.biome === "ice_world" || profile.biome === "tundra_world") {
+        const ice = profile.biome === "ice_world";
+        groundMat.color.setRGB(ice ? 2.1 : 1.45, ice ? 2.35 : 1.6, ice ? 2.6 : 1.8);
+        groundMat.emissive.setHex(ice ? 0x223f55 : 0x0f1d28);
+        groundMat.emissiveIntensity = 1;
+      }
       const ground = new THREE.Mesh(groundGeo, groundMat);
       ground.rotation.x = -Math.PI / 2;
       surfaceScene.add(ground);
@@ -584,9 +747,14 @@
         color: profile.oceanOnly ? 0x0e4f7a : 0x165a8a,
         transparent: !profile.oceanOnly,
         opacity: profile.oceanOnly ? 1.0 : 0.72,
-        roughness: 0.22,
+        roughness: 0.34,
         metalness: 0.18
       });
+      const [waterNormal, waterFoam] = createWaterTextures();
+      waveMat.normalMap = waterNormal;
+      waveMat.normalScale.set(0.9, 0.9);
+      waveMat.map = waterFoam;
+      waveMat.color.multiplyScalar(1.55);
       waveMesh = new THREE.Mesh(waveGeo, waveMat);
       waveMesh.rotation.x = -Math.PI / 2;
       waveMesh.position.y = profile.oceanOnly ? 0 : 0.2;
@@ -613,9 +781,24 @@
         const rz = (Math.random() - 0.5) * 520;
         if (Math.hypot(rx, rz) < 14) continue;
         const rock = createRock(profile);
+        rock.scale.multiplyScalar(0.55);
         rock.position.set(rx, sampleTerrainHeight(rx, rz, profile) + 0.3, rz);
         surfaceScene.add(rock);
         props.push(rock);
+      }
+    }
+
+    // === ICE SPIRES ===
+    if (profile.biome === "ice_world" || profile.biome === "tundra_world") {
+      const rand = seededRandom("ice" + profile.seedName);
+      const count = profile.biome === "ice_world" ? 90 : 30;
+      for (let i = 0; i < count; i++) {
+        const x = (rand() - 0.5) * 420, z = (rand() - 0.5) * 420;
+        if (Math.hypot(x, z) < 18) continue;
+        const shard = createIceShard(rand);
+        shard.position.set(x, sampleTerrainHeight(x, z, profile) - 0.4, z);
+        surfaceScene.add(shard);
+        props.push(shard);
       }
     }
 
@@ -683,7 +866,7 @@
     surfaceScene.add(haloSprite);
 
     // === LIGHTING ===
-    const sunLight = new THREE.DirectionalLight(profile.starColor, profile.directLightIntensity);
+    const sunLight = new THREE.DirectionalLight(new THREE.Color(profile.starColor).lerp(new THREE.Color(0xffffff), 0.45), profile.directLightIntensity);
     sunLight.position.copy(star.position);
     surfaceScene.add(sunLight);
 
@@ -720,28 +903,11 @@
       }
     }
 
-    // === GAS STORM BANDS ===
-    if (profile.hasStorm) {
-      for (let i = 0; i < 8; i++) {
-        const band = new THREE.Mesh(
-          new THREE.PlaneGeometry(920, 30 + Math.random() * 38),
-          new THREE.MeshStandardMaterial({
-            color: new THREE.Color(profile.ground).offsetHSL(0, 0, (Math.random() - 0.5) * 0.2),
-            transparent: true,
-            opacity: 0.32 + Math.random() * 0.18,
-            side: THREE.DoubleSide
-          })
-        );
-        band.rotation.x = -Math.PI / 2;
-        band.position.set(0, 14 + i * 14, -80 - i * 55);
-        band.userData.speed = (0.35 + Math.random() * 0.55) * (profile.wind || 1);
-        surfaceScene.add(band);
-        stormBands.push(band);
-      }
-    }
+    // === RING ARCH ===
+    if (profile.ringStyle) surfaceScene.add(createRingArch(profile));
 
     // === DUST / POWDER PARTICLES ===
-    if (profile.hasDust) {
+    if (profile.hasDust && !profile.isGas) {
       const dustGeo = new THREE.BufferGeometry();
       const dustCount = profile.isGas ? 1800 : 1200;
       const dustPos = new Float32Array(dustCount * 3);
@@ -757,7 +923,9 @@
           : profile.biome === "mars"
             ? 0xc77a52
             : 0xb5956b,
-        size: profile.isGas ? 0.95 : 0.45,
+        size: 0.3,
+        map: createRadialHaloTexture("#ffffff"),
+        depthWrite: false,
         transparent: true,
         opacity: profile.isGas ? 0.45 : 0.38
       });
@@ -871,7 +1039,7 @@
 
       if (profile) {
         const groundY = sampleTerrainHeight(surfaceCamera.position.x, surfaceCamera.position.z, profile);
-        const eyeHeight = profile.oceanOnly ? 2.4 : 4.2;
+        const eyeHeight = profile.oceanOnly ? 2.4 : profile.biome === "cratered" ? 9 : 4.2;
         surfaceCamera.position.y = groundY + eyeHeight;
       }
 
@@ -882,11 +1050,13 @@
 
       if (waveMesh) {
         const wp = waveMesh.geometry.attributes.position;
-        const amp = profile?.oceanOnly ? 0.55 : 0.25;
+        const amp = profile?.oceanOnly ? 0.75 : 0.25;
+        const maps = waveMesh.material;
+        if (maps.normalMap) { maps.normalMap.offset.set(t * 0.012, t * 0.028); maps.map.offset.copy(maps.normalMap.offset); }
         for (let i = 0; i < wp.count; i++) {
           const x = wp.getX(i);
           const z = -wp.getY(i);
-          wp.setZ(i, Math.sin(x * 0.05 + t * 1.1) * Math.cos(z * 0.04 + t * 0.8) * amp);
+          wp.setZ(i, (Math.sin(x * 0.11 + t * 1.3) * Math.cos(z * 0.09 + t * 0.9) + 0.55 * Math.sin((x + z) * 0.21 + t * 2.1)) * amp);
         }
         wp.needsUpdate = true;
         waveMesh.geometry.computeVertexNormals();
