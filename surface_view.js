@@ -42,7 +42,7 @@
     const angularDiameterDeg = angularRadius * 2 * (180 / Math.PI);
 
     const profiles = {
-      earth:          { ground: "#4a8a3a", sky: "#6ab0f0", skyHorizon: "#b0e0ff", atmosphere: "N2/O2", hasClouds: true,  solid: true,  hasTrees: true,  hasWaves: true,  hasDust: false, hasRain: true,  hasStorm: false, wind: 0.4 },
+      earth:          { ground: "#5aaa45", sky: "#7ab8f5", skyHorizon: "#c0e8ff", atmosphere: "N2/O2", hasClouds: true,  solid: true,  hasTrees: true,  hasWaves: true,  hasDust: false, hasRain: true,  hasStorm: false, wind: 0.4 },
       temperate_rocky:{ ground: "#3a5a32", sky: "#7ab0e0", skyHorizon: "#b0d0f0", atmosphere: "thin",   hasClouds: true,  solid: true,  hasTrees: true,  hasWaves: false, hasDust: false, hasRain: false, hasStorm: false, wind: 0.3 },
       ocean_world:    { ground: "#0a3a58", sky: "#4a88d0", skyHorizon: "#80b0e8", atmosphere: "H2O",    hasClouds: true,  solid: true,  hasTrees: false, hasWaves: true,  hasDust: false, hasRain: true,  hasStorm: false, wind: 0.6 },
       arid_terran:    { ground: "#8a5830", sky: "#d0b080", skyHorizon: "#e8c8a0", atmosphere: "dust",   hasClouds: false, solid: true,  hasTrees: false, hasWaves: false, hasDust: true,  hasRain: false, hasStorm: false, wind: 0.8 },
@@ -163,7 +163,7 @@
 
     surfaceScene = new THREE.Scene();
     // Less fog for Earth so surface is clearer; more for distant/gas
-    const fogDensity = profile.biome === "earth" ? 0.0008 : (profile.isGas ? 0.003 : 0.0045);
+    const fogDensity = profile.biome === "earth" ? 0.0004 : (profile.isGas ? 0.0025 : 0.0035);
     surfaceScene.fog = new THREE.FogExp2(new THREE.Color(profile.skyHorizon), fogDensity);
 
     surfaceCamera = new THREE.PerspectiveCamera(72, w / h, 0.1, 2200);
@@ -239,9 +239,11 @@
 
     // === TREES (Earth-like) ===
     if (profile.hasTrees) {
-      for (let i = 0; i < 80; i++) {
+      for (let i = 0; i < 60; i++) {
         const tree = createTree();
-        tree.position.set((Math.random() - 0.5) * 1100, 0, (Math.random() - 0.5) * 1100);
+        const dist = 8 + Math.random() * 400;
+        const ang = Math.random() * Math.PI * 2;
+        tree.position.set(Math.cos(ang) * dist, 0, Math.sin(ang) * dist);
         surfaceScene.add(tree);
         trees.push(tree);
       }
@@ -280,25 +282,31 @@
     });
     surfaceScene.add(new THREE.Mesh(skyGeo, skyMat));
 
-    // === STAR (force bright core) ===
-    const starDist = 480;
-    const visualScale = Math.max(0.4, Math.min(2.5, 1.2 / Math.max(0.15, profile.au)));
-    const starRadius = Math.max(1.2, starDist * Math.tan(profile.angularRadius) * visualScale);
+    // === STAR (solid bright, correct color, no black disk) ===
+    const starDist = 420;
+    const visualScale = Math.max(0.5, Math.min(3.0, 1.4 / Math.max(0.12, profile.au)));
+    const starRadius = Math.max(1.5, starDist * Math.tan(profile.angularRadius) * visualScale);
+
+    // Force a bright color so it never renders black
+    let starCol = new THREE.Color(profile.starColor || "#ffaa00");
+    if (starCol.getHex() < 0x222222) starCol = new THREE.Color("#ffcc66");
+    starCol.multiplyScalar(3.5);
+
     const star = new THREE.Mesh(
       new THREE.SphereGeometry(starRadius, 32, 24),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(profile.starColor).multiplyScalar(2.5), toneMapped: false })
+      new THREE.MeshBasicMaterial({ color: starCol, toneMapped: false })
     );
-    star.position.set(0, 140, -starDist);
+    star.position.set(0, 130, -starDist);
     surfaceScene.add(star);
 
-    // Soft glow around (not covering center)
+    // Soft outer glow only
     function makeSoftGlow(size, rgba, opacity) {
       const c = document.createElement("canvas");
       c.width = c.height = 256;
       const ctx = c.getContext("2d");
-      const g = ctx.createRadialGradient(128, 128, 50, 128, 128, 128);
+      const g = ctx.createRadialGradient(128, 128, 30, 128, 128, 128);
       g.addColorStop(0, "rgba(0,0,0,0)");
-      g.addColorStop(0.35, rgba);
+      g.addColorStop(0.4, rgba);
       g.addColorStop(1, "rgba(255,220,120,0)");
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 256, 256);
@@ -313,18 +321,19 @@
       spr.position.copy(star.position);
       return spr;
     }
-    surfaceScene.add(makeSoftGlow(starRadius * 6, "rgba(255,255,220,0.6)", 0.5));
+    surfaceScene.add(makeSoftGlow(starRadius * 5, "rgba(255,255,220,0.55)", 0.45));
 
-    // Lighting: closer planets brighter (Mercury bright, Neptune dim)
-    // Use a softer curve so it doesn't go fully black or overbright
-    const au = Math.max(0.15, profile.au || 1);
-    const distFactor = Math.max(0.08, Math.min(2.8, 1.5 / (au * au)));
-    const lightIntensity = (profile.atmosphere === "none" ? 2.4 : 1.6) * distFactor;
-    const sunLight = new THREE.DirectionalLight(profile.starColor, lightIntensity);
+    // Lighting: closer = brighter, and never pure black
+    const au = Math.max(0.12, profile.au || 1);
+    const distFactor = Math.max(0.12, Math.min(3.2, 2.0 / (au * au)));
+    const lightIntensity = (profile.atmosphere === "none" ? 2.8 : 1.8) * distFactor;
+    const sunLight = new THREE.DirectionalLight(profile.starColor || "#ffaa00", lightIntensity);
     sunLight.position.copy(star.position);
     surfaceScene.add(sunLight);
-    // Higher ambient so nothing goes fully black
-    surfaceScene.add(new THREE.AmbientLight(0x607080, 0.28));
+
+    // Fill light so ground is never pure black
+    surfaceScene.add(new THREE.HemisphereLight(0x88aacc, 0x334455, 0.45));
+    surfaceScene.add(new THREE.AmbientLight(0x607080, 0.35));
 
     // === CLOUDS (moving) ===
     if (profile.hasClouds && !profile.isGas) {
