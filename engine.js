@@ -3228,12 +3228,15 @@ function build3DScene() {
     const schemSize = getPlanetSchematicSize(p), realSize = getPlanetRealRadius(p, sys);
     const baseSize = isRealisticScale ? realSize : schemSize * 0.48;
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(baseSize, 48, 48), new THREE.MeshStandardMaterial({ map: get3DPlanetTexture(p), roughness: realisticLighting ? 0.85 : 0.65, metalness: realisticLighting ? 0.03 : 0.05 }));
-    mesh.userData = { type: "planet", data: p }; pivot.add(mesh);
+    mesh.userData = { type: "planet", data: p };
+    const knownTilt = window.getAxialTilt ? window.getAxialTilt(p) : null;
+    const tiltGroup = new THREE.Group(); tiltGroup.rotation.z = THREE.MathUtils.degToRad(knownTilt || 0);
+    pivot.add(tiltGroup); tiltGroup.add(mesh);
 
     let cloudMesh = null;
     if (comp.biome === "earth" || comp.biome === "ocean_world" || comp.biome === "temperate_rocky") {
       cloudMesh = new THREE.Mesh(new THREE.SphereGeometry(baseSize * 1.018, 36, 36), new THREE.MeshStandardMaterial({ map: get3DEarthCloudTexture(), transparent: true, opacity: comp.biome === "earth" ? 0.62 : 0.32, depthWrite: false, roughness: 0.9 }));
-      pivot.add(cloudMesh);
+      tiltGroup.add(cloudMesh);
     }
 
     let ringMesh = null;
@@ -3243,9 +3246,10 @@ function build3DScene() {
       for (let i = 0; i < posAttr.count; i++) { const vx = posAttr.getX(i), vy = posAttr.getY(i), rLen = Math.hypot(vx, vy); uvAttr.setXY(i, Math.max(0, Math.min(1, (rLen - baseSize * 1.24) / Math.max(0.0001, baseSize * 1.04))), 0.5); }
       ringMesh = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ map: get3DPlanetaryRingTexture(p), side: THREE.DoubleSide, transparent: true, opacity: realisticLighting ? 0.72 : 0.94, depthWrite: false }));
       ringMesh.rotation.x = Math.PI / 2;
-      if (isUranusLike) { ringMesh.rotation.y = Math.PI * 0.44; ringMesh.rotation.z = 0.14; }
+      if (knownTilt !== null) { /* วงแหวนอยู่ในระนาบเส้นศูนย์สูตร */ }
+      else if (isUranusLike) { ringMesh.rotation.y = Math.PI * 0.44; ringMesh.rotation.z = 0.14; }
       else { ringMesh.rotation.y = 0.36; ringMesh.rotation.z = -0.14; }
-      pivot.add(ringMesh);
+      tiltGroup.add(ringMesh);
     }
 
     const moonMeshes = [];
