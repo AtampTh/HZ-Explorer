@@ -3329,6 +3329,7 @@ function render3D(dt) {
 
   if (showLabels) {
     const widthHalf = window.innerWidth / 2, heightHalf = window.innerHeight / 2;
+    const placedLabels = [];
     const projectToScreen = (pos, el) => {
       if (!el) return;
       tempVec3A.copy(pos).project(camera3D);
@@ -3337,6 +3338,12 @@ function render3D(dt) {
       if (x < -120 || x > window.innerWidth + 120 || y < -60 || y > window.innerHeight + 60) { el.style.display = "none"; return; }
       el.style.display = "block"; el.style.left = `${x}px`; el.style.top = `${y}px`;
       el.style.transform = "translate(-50%, 4px)"; el.style.pointerEvents = "auto";
+      // ป้ายที่ชนกันจะเลื่อนลงมาเรียงต่อกัน เพื่อให้อ่านได้ทุกชื่อ
+      const w = el.offsetWidth, h = el.offsetHeight, left = x - w / 2;
+      let top = y + 4, hit;
+      while ((hit = placedLabels.find(b => left < b.right && left + w > b.left && top < b.bottom && top + h > b.top))) top = hit.bottom + 1;
+      el.style.top = `${top - 4}px`;
+      placedLabels.push({ left, right: left + w, top, bottom: top + h });
     };
     const screenDown = new THREE.Vector3(0, -1, 0).applyQuaternion(camera3D.quaternion);
     projectToScreen(tempVec3B.copy(screenDown).multiplyScalar(starMesh3D?.userData.baseRadius || 0), starLabel3D);
@@ -3442,11 +3449,11 @@ function showInfoDrawer(item, type) {
     else featBox.classList.add("hidden");
   }
 
-  drawer.classList.remove("translate-x-full");
+  drawer.classList.remove("translate-x-full", "opacity-0", "pointer-events-none");
   updateTrackingUI();
 }
 
-function closeInfoDrawer() { document.getElementById("planet-drawer")?.classList.add("translate-x-full"); selectedObject = null; updateOrbitHighlight3D(); renderPlanetSelectorStrip(); }
+function closeInfoDrawer() { document.getElementById("planet-drawer")?.classList.add("translate-x-full", "opacity-0", "pointer-events-none"); selectedObject = null; updateOrbitHighlight3D(); renderPlanetSelectorStrip(); }
 function togglePlayPause() { isPlaying = !isPlaying; syncToolbarStates(); }
 function updateSpeed(val) { timeSpeed = parseFloat(val); syncToolbarStates(); }
 function toggleOrbits() { showOrbits = !showOrbits; orbitLines3D.forEach(line => { const isHighlighted = (trackedObject && trackedObject.id === line.userData.planetId) || (selectedObject && selectedObject.id === line.userData.planetId); line.material.opacity = isHighlighted ? 0.96 : (showOrbits ? (line.userData.habitable ? 0.52 : 0.30) : 0); }); syncToolbarStates(); }
