@@ -43,13 +43,13 @@
 
     const profiles = {
       earth:          { ground: "#5aaa45", sky: "#7ab8f5", skyHorizon: "#c0e8ff", atmosphere: "N2/O2", hasClouds: true,  solid: true,  hasTrees: true,  hasWaves: true,  hasDust: false, hasRain: true,  hasStorm: false, wind: 0.4 },
-      temperate_rocky:{ ground: "#3a5a32", sky: "#7ab0e0", skyHorizon: "#b0d0f0", atmosphere: "thin",   hasClouds: true,  solid: true,  hasTrees: true,  hasWaves: false, hasDust: false, hasRain: false, hasStorm: false, wind: 0.3 },
+      temperate_rocky:{ ground: "#5a6a4a", sky: "#7ab0e0", skyHorizon: "#b0d0f0", atmosphere: "thin",   hasClouds: true,  solid: true,  hasTrees: false, hasWaves: false, hasDust: false, hasRain: false, hasStorm: false, wind: 0.3 },
       ocean_world:    { ground: "#0a3a58", sky: "#4a88d0", skyHorizon: "#80b0e8", atmosphere: "H2O",    hasClouds: true,  solid: true,  hasTrees: false, hasWaves: true,  hasDust: false, hasRain: true,  hasStorm: false, wind: 0.6 },
       arid_terran:    { ground: "#8a5830", sky: "#d0b080", skyHorizon: "#e8c8a0", atmosphere: "dust",   hasClouds: false, solid: true,  hasTrees: false, hasWaves: false, hasDust: true,  hasRain: false, hasStorm: false, wind: 0.8 },
       tundra_world:   { ground: "#b8d0dc", sky: "#c0d8e8", skyHorizon: "#e0f0f8", atmosphere: "thin",   hasClouds: false, solid: true,  hasTrees: false, hasWaves: false, hasDust: false, hasRain: false, hasStorm: false, wind: 0.5 },
       mars:           { ground: "#8a3a20", sky: "#e09070", skyHorizon: "#f0b090", atmosphere: "CO2 thin", hasClouds: false, solid: true, hasTrees: false, hasWaves: false, hasDust: true,  hasRain: false, hasStorm: false, wind: 1.2 },
       venus:          { ground: "#a05830", sky: "#f0b050", skyHorizon: "#ffc070", atmosphere: "CO2 thick", hasClouds: true, solid: true, hasTrees: false, hasWaves: false, hasDust: true,  hasRain: false, hasStorm: false, wind: 0.3 },
-      cratered:       { ground: "#3a3a3a", sky: "#000000", skyHorizon: "#080810", atmosphere: "none",   hasClouds: false, solid: true,  hasTrees: false, hasWaves: false, hasDust: false, hasRain: false, hasStorm: false, wind: 0.1 },
+      cratered:       { ground: "#6a6a6a", sky: "#000000", skyHorizon: "#101018", atmosphere: "none",   hasClouds: false, solid: true,  hasTrees: false, hasWaves: false, hasDust: false, hasRain: false, hasStorm: false, wind: 0.1 },
       rocky:          { ground: "#4a3a2a", sky: "#5a7a9a", skyHorizon: "#8aa8c0", atmosphere: "thin",   hasClouds: false, solid: true,  hasTrees: false, hasWaves: false, hasDust: false, hasRain: false, hasStorm: false, wind: 0.3 },
       ice_world:      { ground: "#c8e0ec", sky: "#b0d0e8", skyHorizon: "#e0f0f8", atmosphere: "thin",   hasClouds: false, solid: true,  hasTrees: false, hasWaves: false, hasDust: false, hasRain: false, hasStorm: false, wind: 0.4 },
       lava:           { ground: "#a01810", sky: "#ff5020", skyHorizon: "#ff8040", atmosphere: "hot",    hasClouds: false, solid: true,  hasTrees: false, hasWaves: false, hasDust: true,  hasRain: false, hasStorm: false, wind: 0.5 },
@@ -159,7 +159,7 @@
     surfaceRenderer.setSize(w, h);
     surfaceRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     surfaceRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-    surfaceRenderer.toneMappingExposure = 1.45;
+    surfaceRenderer.toneMappingExposure = 1.65;
 
     surfaceScene = new THREE.Scene();
     // Less fog for Earth so surface is clearer; more for distant/gas
@@ -289,8 +289,8 @@
 
     // Force a bright color so it never renders black
     let starCol = new THREE.Color(profile.starColor || "#ffaa00");
-    if (starCol.getHex() < 0x222222) starCol = new THREE.Color("#ffcc66");
-    starCol.multiplyScalar(3.5);
+    if (starCol.getHex() < 0x333333) starCol = new THREE.Color("#ffcc66");
+    starCol.multiplyScalar(5.0);
 
     const star = new THREE.Mesh(
       new THREE.SphereGeometry(starRadius, 32, 24),
@@ -323,17 +323,19 @@
     }
     surfaceScene.add(makeSoftGlow(starRadius * 5, "rgba(255,255,220,0.55)", 0.45));
 
-    // Lighting: closer = brighter, and never pure black
-    const au = Math.max(0.12, profile.au || 1);
-    const distFactor = Math.max(0.12, Math.min(3.2, 2.0 / (au * au)));
-    const lightIntensity = (profile.atmosphere === "none" ? 2.8 : 1.8) * distFactor;
+    // Lighting: closer planets MUCH brighter, never pure black
+    const au = Math.max(0.08, profile.au || 1);
+    // Aggressive inverse-square with high floor for close-in worlds
+    const distFactor = Math.max(0.25, Math.min(6.0, 3.5 / (au * au)));
+    const lightIntensity = (profile.atmosphere === "none" ? 4.0 : 2.2) * distFactor;
     const sunLight = new THREE.DirectionalLight(profile.starColor || "#ffaa00", lightIntensity);
     sunLight.position.copy(star.position);
     surfaceScene.add(sunLight);
 
-    // Fill light so ground is never pure black
-    surfaceScene.add(new THREE.HemisphereLight(0x88aacc, 0x334455, 0.45));
-    surfaceScene.add(new THREE.AmbientLight(0x607080, 0.35));
+    // Strong fill so ground is always visible (especially airless close planets)
+    const fillIntensity = profile.atmosphere === "none" ? 0.85 : 0.45;
+    surfaceScene.add(new THREE.HemisphereLight(0xaaccdd, 0x445566, fillIntensity));
+    surfaceScene.add(new THREE.AmbientLight(0x708090, 0.5));
 
     // === CLOUDS (moving) ===
     if (profile.hasClouds && !profile.isGas) {
