@@ -35,23 +35,23 @@
     const angularDiameterDeg = angularRadius * 2 * (180 / Math.PI);
 
     const profiles = {
-      earth:          { ground: "#3a5a3a", sky: "#4a90d9", skyHorizon: "#87ceeb", atmosphere: "N2/O2", hasClouds: true,  solid: true  },
-      temperate_rocky:{ ground: "#5a6a4a", sky: "#6aa0d8", skyHorizon: "#a0c8e8", atmosphere: "thin",   hasClouds: true,  solid: true  },
-      ocean_world:    { ground: "#1a4a6a", sky: "#3a78c8", skyHorizon: "#70a0e0", atmosphere: "H2O",    hasClouds: true,  solid: true  },
-      arid_terran:    { ground: "#a07040", sky: "#c8a070", skyHorizon: "#e0c090", atmosphere: "dust",   hasClouds: false, solid: true  },
-      tundra_world:   { ground: "#d0e0e8", sky: "#b0c8d8", skyHorizon: "#d0e0f0", atmosphere: "thin",   hasClouds: false, solid: true  },
-      mars:           { ground: "#a05030", sky: "#d08060", skyHorizon: "#e0a080", atmosphere: "CO2 thin", hasClouds: false, solid: true },
-      venus:          { ground: "#c08040", sky: "#e0a040", skyHorizon: "#f0c060", atmosphere: "CO2 thick", hasClouds: true, solid: true },
-      cratered:       { ground: "#6a6a6a", sky: "#000008", skyHorizon: "#000010", atmosphere: "none",   hasClouds: false, solid: true  },
-      rocky:          { ground: "#6a5a4a", sky: "#4a6a8a", skyHorizon: "#7a9ab8", atmosphere: "thin",   hasClouds: false, solid: true  },
-      ice_world:      { ground: "#e8f0f8", sky: "#a0c0e0", skyHorizon: "#d0e8f8", atmosphere: "thin",   hasClouds: false, solid: true  },
-      lava:           { ground: "#c03010", sky: "#ff6020", skyHorizon: "#ff8040", atmosphere: "hot",    hasClouds: false, solid: true  },
-      jupiter:        { ground: "#c09050", sky: "#d0a060", skyHorizon: "#e0c080", atmosphere: "H/He",   hasClouds: true,  solid: false },
-      gas_giant:      { ground: "#b08040", sky: "#c09050", skyHorizon: "#e0b070", atmosphere: "H/He",   hasClouds: true,  solid: false },
-      saturn:         { ground: "#d0b070", sky: "#e0c890", skyHorizon: "#f0d8a0", atmosphere: "H/He",   hasClouds: true,  solid: false },
-      uranus:         { ground: "#70c0e0", sky: "#60b0d0", skyHorizon: "#a0d8f0", atmosphere: "H/He/CH4", hasClouds: true, solid: false },
-      neptune:        { ground: "#3050a0", sky: "#2040a0", skyHorizon: "#5080d0", atmosphere: "H/He/CH4", hasClouds: true, solid: false },
-      ice_giant:      { ground: "#4080b0", sky: "#3080b0", skyHorizon: "#70b0e0", atmosphere: "H/He/CH4", hasClouds: true, solid: false }
+      earth:          { ground: "#2d4a2d", sky: "#5aa0e0", skyHorizon: "#a0d0f0", atmosphere: "N2/O2", hasClouds: true,  solid: true,  contrast: 1.4 },
+      temperate_rocky:{ ground: "#4a5a3a", sky: "#7ab0e0", skyHorizon: "#b0d0f0", atmosphere: "thin",   hasClouds: true,  solid: true,  contrast: 1.3 },
+      ocean_world:    { ground: "#0a3a5a", sky: "#4a88d0", skyHorizon: "#80b0e8", atmosphere: "H2O",    hasClouds: true,  solid: true,  contrast: 1.5 },
+      arid_terran:    { ground: "#8a6030", sky: "#d0b080", skyHorizon: "#e8c8a0", atmosphere: "dust",   hasClouds: false, solid: true,  contrast: 1.2 },
+      tundra_world:   { ground: "#c0d8e0", sky: "#c0d8e8", skyHorizon: "#e0f0f8", atmosphere: "thin",   hasClouds: false, solid: true,  contrast: 1.1 },
+      mars:           { ground: "#8a4020", sky: "#e09070", skyHorizon: "#f0b090", atmosphere: "CO2 thin", hasClouds: false, solid: true, contrast: 1.3 },
+      venus:          { ground: "#a06030", sky: "#f0b050", skyHorizon: "#ffc070", atmosphere: "CO2 thick", hasClouds: true, solid: true, contrast: 1.4 },
+      cratered:       { ground: "#4a4a4a", sky: "#000000", skyHorizon: "#0a0a12", atmosphere: "none",   hasClouds: false, solid: true,  contrast: 2.0 },
+      rocky:          { ground: "#5a4a3a", sky: "#5a7a9a", skyHorizon: "#8aa8c0", atmosphere: "thin",   hasClouds: false, solid: true,  contrast: 1.3 },
+      ice_world:      { ground: "#d0e8f0", sky: "#b0d0e8", skyHorizon: "#e0f0f8", atmosphere: "thin",   hasClouds: false, solid: true,  contrast: 1.2 },
+      lava:           { ground: "#a02010", sky: "#ff5020", skyHorizon: "#ff8040", atmosphere: "hot",    hasClouds: false, solid: true,  contrast: 1.6 },
+      jupiter:        { ground: "#a07040", sky: "#e0b070", skyHorizon: "#f0c890", atmosphere: "H/He",   hasClouds: true,  solid: false, contrast: 1.2 },
+      gas_giant:      { ground: "#906030", sky: "#d0a060", skyHorizon: "#e8b880", atmosphere: "H/He",   hasClouds: true,  solid: false, contrast: 1.2 },
+      saturn:         { ground: "#c0a060", sky: "#f0d0a0", skyHorizon: "#f8e0b0", atmosphere: "H/He",   hasClouds: true,  solid: false, contrast: 1.1 },
+      uranus:         { ground: "#50a0c0", sky: "#70c0e0", skyHorizon: "#b0e0f0", atmosphere: "H/He/CH4", hasClouds: true, solid: false, contrast: 1.3 },
+      neptune:        { ground: "#204080", sky: "#3060b0", skyHorizon: "#6080d0", atmosphere: "H/He/CH4", hasClouds: true, solid: false, contrast: 1.4 },
+      ice_giant:      { ground: "#306090", sky: "#4080b0", skyHorizon: "#80b0e0", atmosphere: "H/He/CH4", hasClouds: true, solid: false, contrast: 1.3 }
     };
 
     const base = profiles[biome] || profiles.rocky;
@@ -60,7 +60,7 @@
     else if (starTemp < 3800) sky = blendHex(sky, "#ff7040", 0.3);
     else if (starTemp < 4500) sky = blendHex(sky, "#ffb060", 0.2);
 
-    return { ...base, sky, starColor, starTemp, angularDiameterDeg, angularRadius, au, biome, isGas: !base.solid };
+    return { ...base, sky, starColor, starTemp, angularDiameterDeg, angularRadius, au, biome, isGas: !base.solid, contrast: base.contrast || 1.3 };
   }
 
   function parseStarTemp(tempStr) {
@@ -142,7 +142,7 @@
     surfaceRenderer.setSize(w, h);
     surfaceRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     surfaceRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-    surfaceRenderer.toneMappingExposure = 1.15;
+    surfaceRenderer.toneMappingExposure = 1.35;
 
     surfaceScene = new THREE.Scene();
     surfaceScene.fog = new THREE.FogExp2(new THREE.Color(profile.skyHorizon), profile.isGas ? 0.007 : 0.011);
@@ -150,12 +150,12 @@
     surfaceCamera = new THREE.PerspectiveCamera(70, w / h, 0.1, 1800);
     surfaceCamera.position.set(0, 2.4, 0);
 
-    // Ground
-    const groundGeo = new THREE.PlaneGeometry(900, 900, 90, 90);
+    // Ground with stronger contrast
+    const groundGeo = new THREE.PlaneGeometry(900, 900, 100, 100);
     const groundMat = new THREE.MeshStandardMaterial({
       color: profile.ground,
-      roughness: 0.88,
-      metalness: 0.04
+      roughness: 0.92,
+      metalness: 0.02
     });
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.rotation.x = -Math.PI / 2;
@@ -165,19 +165,24 @@
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = pos.getZ(i);
-      const n = Math.sin(x * 0.07) * Math.cos(z * 0.055) * 2.1 + Math.sin(x * 0.22 + z * 0.18) * 0.7;
-      pos.setY(i, n);
+      let n = Math.sin(x * 0.06) * Math.cos(z * 0.05) * 2.4;
+      n += Math.sin(x * 0.18 + z * 0.15) * 0.9;
+      n += Math.sin(x * 0.4 + z * 0.35) * 0.3;
+      if (profile.biome === "earth" || profile.biome === "temperate_rocky") {
+        n += Math.sin(x * 0.9 + z * 0.7) * 0.15;
+      }
+      pos.setY(i, n * (profile.contrast || 1));
     }
     ground.geometry.computeVertexNormals();
 
     // Sky
-    const skyGeo = new THREE.SphereGeometry(850, 32, 22);
+    const skyGeo = new THREE.SphereGeometry(850, 36, 24);
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       uniforms: {
         uTop: { value: new THREE.Color(profile.sky) },
         uHorizon: { value: new THREE.Color(profile.skyHorizon) },
-        uBottom: { value: new THREE.Color(profile.isGas ? profile.sky : "#12121e") }
+        uBottom: { value: new THREE.Color(profile.isGas ? profile.sky : "#0a0a14") }
       },
       vertexShader: `
         varying vec3 vWorldPos;
@@ -195,75 +200,93 @@
         void main() {
           float h = normalize(vWorldPos).y;
           vec3 col = h > 0.0
-            ? mix(uHorizon, uTop, pow(max(h, 0.0), 0.55))
-            : mix(uHorizon, uBottom, pow(max(-h, 0.0), 0.45));
+            ? mix(uHorizon, uTop, pow(max(h, 0.0), 0.5))
+            : mix(uHorizon, uBottom, pow(max(-h, 0.0), 0.4));
           gl_FragColor = vec4(col, 1.0);
         }
       `
     });
     surfaceScene.add(new THREE.Mesh(skyGeo, skyMat));
 
-    // Star with realistic angular size
-    const starDist = 420;
-    const starRadius = Math.max(0.6, starDist * Math.tan(profile.angularRadius));
+    // Star — bigger visual presence + strong glow
+    const starDist = 380;
+    const starRadius = Math.max(1.2, starDist * Math.tan(profile.angularRadius) * 1.8);
     const star = new THREE.Mesh(
-      new THREE.SphereGeometry(starRadius, 28, 20),
+      new THREE.SphereGeometry(starRadius, 32, 24),
       new THREE.MeshBasicMaterial({ color: profile.starColor, toneMapped: false })
     );
-    star.position.set(0, 90, -starDist);
+    star.position.set(0, 110, -starDist);
     surfaceScene.add(star);
 
-    // Glow
-    const glowCanvas = document.createElement("canvas");
-    glowCanvas.width = glowCanvas.height = 128;
-    const gctx = glowCanvas.getContext("2d");
-    const grd = gctx.createRadialGradient(64, 64, 6, 64, 64, 64);
-    grd.addColorStop(0, "rgba(255,255,230,0.95)");
-    grd.addColorStop(0.25, "rgba(255,210,120,0.45)");
-    grd.addColorStop(1, "rgba(255,180,60,0)");
-    gctx.fillStyle = grd;
-    gctx.fillRect(0, 0, 128, 128);
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: new THREE.CanvasTexture(glowCanvas),
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    }));
-    glow.scale.set(starRadius * 7, starRadius * 7, 1);
-    glow.position.copy(star.position);
-    surfaceScene.add(glow);
+    // Stronger multi-layer glow
+    function makeGlow(size, inner, mid) {
+      const c = document.createElement("canvas");
+      c.width = c.height = 256;
+      const ctx = c.getContext("2d");
+      const g = ctx.createRadialGradient(128, 128, 8, 128, 128, 128);
+      g.addColorStop(0, inner);
+      g.addColorStop(0.2, mid);
+      g.addColorStop(1, "rgba(255,200,80,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 256);
+      const spr = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: new THREE.CanvasTexture(c),
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      }));
+      spr.scale.set(size, size, 1);
+      spr.position.copy(star.position);
+      return spr;
+    }
+    surfaceScene.add(makeGlow(starRadius * 12, "rgba(255,255,240,1)", "rgba(255,220,140,0.6)"));
+    surfaceScene.add(makeGlow(starRadius * 22, "rgba(255,240,180,0.7)", "rgba(255,180,80,0.25)"));
 
-    const sunLight = new THREE.DirectionalLight(profile.starColor, profile.isGas ? 1.35 : 1.75);
+    const lightIntensity = profile.atmosphere === "none" ? 2.4 : (profile.isGas ? 1.6 : 2.1);
+    const sunLight = new THREE.DirectionalLight(profile.starColor, lightIntensity);
     sunLight.position.copy(star.position);
     surfaceScene.add(sunLight);
 
-    surfaceScene.add(new THREE.AmbientLight(0x404060, profile.atmosphere === "none" ? 0.04 : 0.22));
+    const ambIntensity = profile.atmosphere === "none" ? 0.08 : 0.28;
+    surfaceScene.add(new THREE.AmbientLight(0x506080, ambIntensity));
 
+    // Better clouds
     if (profile.hasClouds && !profile.isGas) {
-      for (let i = 0; i < 16; i++) {
+      for (let i = 0; i < 22; i++) {
+        const size = 10 + Math.random() * 22;
         const cloud = new THREE.Mesh(
-          new THREE.SphereGeometry(7 + Math.random() * 16, 8, 6),
-          new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.32 + Math.random() * 0.28, roughness: 1 })
+          new THREE.SphereGeometry(size, 10, 8),
+          new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.45 + Math.random() * 0.3,
+            roughness: 1,
+            metalness: 0
+          })
         );
-        cloud.position.set((Math.random() - 0.5) * 320, 30 + Math.random() * 45, (Math.random() - 0.5) * 320);
-        cloud.scale.y = 0.38;
+        cloud.position.set(
+          (Math.random() - 0.5) * 380,
+          35 + Math.random() * 55,
+          (Math.random() - 0.5) * 380
+        );
+        cloud.scale.set(1.6 + Math.random() * 1.2, 0.32, 1.4 + Math.random() * 0.8);
         surfaceScene.add(cloud);
       }
     }
 
     if (profile.isGas) {
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 7; i++) {
         const band = new THREE.Mesh(
-          new THREE.PlaneGeometry(650, 16 + Math.random() * 22),
+          new THREE.PlaneGeometry(700, 20 + Math.random() * 28),
           new THREE.MeshStandardMaterial({
-            color: new THREE.Color(profile.ground).offsetHSL(0, 0, (Math.random() - 0.5) * 0.18),
+            color: new THREE.Color(profile.ground).offsetHSL(0, 0, (Math.random() - 0.5) * 0.22),
             transparent: true,
-            opacity: 0.48
+            opacity: 0.55
           })
         );
         band.rotation.x = -Math.PI / 2;
-        band.position.y = 6 + i * 7;
-        band.position.z = -50 - i * 35;
+        band.position.y = 5 + i * 8;
+        band.position.z = -40 - i * 40;
         surfaceScene.add(band);
       }
     }
@@ -296,8 +319,8 @@
       const p = e.touches ? e.touches[0] : e;
       const dx = p.clientX - lastPointer.x;
       const dy = p.clientY - lastPointer.y;
-      lookYaw -= dx * 0.0042;
-      lookPitch = Math.max(-0.85, Math.min(1.15, lookPitch - dy * 0.0032));
+      lookYaw += dx * 0.0042;
+      lookPitch = Math.max(-0.85, Math.min(1.15, lookPitch + dy * 0.0032));
       lastPointer.x = p.clientX;
       lastPointer.y = p.clientY;
     };
