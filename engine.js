@@ -1537,6 +1537,8 @@ function analyzePlanetComposition(p) {
   const tempK = extractNumberFromField(p.temp, false) || (p.habitable ? 265 : 320);
   const densityGcm3 = (earthM && earthR > 0) ? (earthM / Math.pow(earthR, 3)) * 5.51 : null;
 
+  // ดาวร้อนจัดขนาดเล็ก (เช่น 55 Cnc e) เป็นดาวลาวา ไม่ใช่ดาวน้ำแข็ง
+  if (tempK >= 1100 && earthR < 3.5) return { biome: "lava", tempK, densityGcm3: densityGcm3 || 5.2, waterRatio: 0 };
   if (/gas\s*giant|jovian|jupiter-like|ดาวแก๊สยักษ์|ดาวพฤหัสร้อน/.test(textAll) || earthR >= 6.0 || (earthM && earthM >= 55 && earthR >= 4.2)) return { biome: "gas_giant", tempK, densityGcm3: densityGcm3 || 1.1, waterRatio: 0 };
   if (/neptune-like|mini-neptune|sub-neptune|ice\s*giant|ดาวเนปจูน/.test(textAll) || earthR >= 1.75 || (densityGcm3 !== null && densityGcm3 < 2.8 && earthR >= 1.55)) return { biome: "ice_giant", tempK, densityGcm3: densityGcm3 || 1.9, waterRatio: 0.3 };
   if (tempK >= 850) return { biome: "lava", tempK, densityGcm3: densityGcm3 || 5.2, waterRatio: 0 };
