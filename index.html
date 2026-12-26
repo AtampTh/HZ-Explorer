@@ -22,51 +22,11 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 
   <style>
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background-color: #010206;
-      color: #f8fafc;
-      font-family: 'Sarabun', sans-serif;
-      -webkit-tap-highlight-color: transparent;
-    }
-
     .font-display { font-family: 'Space Grotesk', 'Sarabun', sans-serif; }
-
-    .glass-panel {
-      background: rgba(10, 15, 29, 0.78);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(148, 163, 184, 0.16);
-    }
-
     .custom-scrollbar::-webkit-scrollbar { width: 5px; height: 5px; }
     .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
     .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 9999px; }
     .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.5); }
-
-    #canvas-container-2d, #canvas-container-3d {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-    }
-    #solar2dCanvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      cursor: grab;
-      touch-action: none;
-    }
-    #solar2dCanvas:active { cursor: grabbing; }
-
-    #canvas-container-3d canvas {
-      touch-action: none;
-    }
-
     .label-3d {
       position: absolute;
       transform: translate(-50%, -100%);
@@ -76,19 +36,11 @@
       white-space: nowrap;
       transition: opacity 0.2s ease;
     }
-
     .glow-effect { box-shadow: 0 0 18px rgba(59, 130, 246, 0.45); }
     .track-glow { box-shadow: 0 0 16px rgba(16, 185, 129, 0.55); }
-
-    #hz-preloader {
-      transition: opacity 0.45s ease, visibility 0.45s ease;
-    }
-    @keyframes spinSlow {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
+    #hz-preloader { transition: opacity 0.45s ease, visibility 0.45s ease; }
+    @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     .spin-slow { animation: spinSlow 9s linear infinite; }
-
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
@@ -469,5 +421,31 @@
   <script src="engine.js?v=2026_104"></script>
   <!-- Uncomment if ui_systems.js exists in your repository: -->
   <!-- <script src="ui_systems.js?v=2026_104"></script> -->
+
+  <script>
+    (function () {
+      function hidePreloaderFallback(reason) {
+        const pre = document.getElementById('hz-preloader');
+        if (!pre || pre.dataset.dismissed === '1') return;
+        pre.dataset.dismissed = '1';
+        if (reason) {
+          const statusEl = document.getElementById('loader-status-text');
+          if (statusEl) statusEl.textContent = reason;
+        }
+        pre.style.opacity = '0';
+        pre.style.visibility = 'hidden';
+        setTimeout(() => { pre.style.display = 'none'; }, 500);
+      }
+      window.addEventListener('error', (ev) => {
+        if (ev && ev.target && ev.target.tagName === 'SCRIPT') {
+          const name = (ev.target.src || '').split('/').pop() || 'script';
+          console.warn('Script load failed:', name);
+          setTimeout(() => hidePreloaderFallback('โหลด ' + name + ' ไม่สำเร็จ — ข้ามหน้าโหลด'), 1500);
+        }
+      }, true);
+      window.addEventListener('load', () => setTimeout(() => hidePreloaderFallback(), 2500));
+      setTimeout(() => hidePreloaderFallback('หมดเวลารอ — เปิดหน้าเว็บ'), 8000);
+    })();
+  </script>
 </body>
 </html>
