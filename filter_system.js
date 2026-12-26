@@ -81,11 +81,10 @@ function getStarSpectralClass(sys) {
   const types = [sys?.star?.type, sys?.type];
   for (const t of types) {
     const m = String(t || "").match(/^\s*(?:sd|d)?([OBAFGKM])(?=\d|[\s\-.\/]|$)/);
-    if (m) return m[1];
+    if (m) return m[1] === "O" ? "B" : m[1];
   }
   const temp = parseFloat(String(sys?.star?.temp || "").replace(/[,~\s]/g, ""));
   if (!(temp > 0)) return null;
-  if (temp >= 30000) return "O";
   if (temp >= 10000) return "B";
   if (temp >= 7500) return "A";
   if (temp >= 6000) return "F";
@@ -255,7 +254,8 @@ function renderAdvancedFilterModalBody() {
     { code: "K", label: isEn ? "K-Type (Orange Dwarf)" : "ดาวฤกษ์ K-Type (ดาวแคระส้ม)" },
     { code: "M", label: isEn ? "M-Dwarf (Red Dwarf)" : "ดาวฤกษ์ M-Dwarf (ดาวแคระแดง)" },
     { code: "F", label: isEn ? "F-Type (Yellow-White)" : "ดาวฤกษ์ F-Type (ขาวอมเหลือง)" },
-    { code: "A", label: isEn ? "A-Type (White Star)" : "ดาวฤกษ์ A-Type (ดาวฤกษ์สีขาว)" }
+    { code: "A", label: isEn ? "A-Type (White Star)" : "ดาวฤกษ์ A-Type (ดาวฤกษ์สีขาว)" },
+    { code: "B", label: isEn ? "O/B-Type (Hot Star / sdB)" : "ดาวฤกษ์ O/B-Type (ดาวร้อนจัด / sdB)" }
   ];
 
   const prefixCounts = {};
