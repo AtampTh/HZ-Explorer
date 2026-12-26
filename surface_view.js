@@ -98,22 +98,31 @@
     return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
   }
 
-  // ── Inject button into planet drawer ───────────────────────────────────────
+  // ── Inject button into planet drawer (before subtype box) ──────────────────
   function injectSurfaceButton() {
-    if (document.getElementById("btn-surface-view")) return;
+    let btn = document.getElementById("btn-surface-view");
+    if (btn) return btn;
 
-    const trackBtn = document.getElementById("btn-track-drawer");
-    const parent = trackBtn?.parentElement;
-    if (!parent) return;
+    // Prefer placing before the subtype box if it exists
+    const subtypeBox = document.getElementById("info-subtype-box");
+    const nameEl = document.getElementById("info-name");
+    const container = subtypeBox?.parentElement || nameEl?.parentElement?.parentElement;
+    if (!container) return null;
 
-    const btn = document.createElement("button");
+    btn = document.createElement("button");
     btn.id = "btn-surface-view";
     btn.type = "button";
-    btn.className = "px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all flex items-center gap-1 bg-emerald-600/40 hover:bg-emerald-600/60 border-emerald-400/60 text-emerald-100 shadow-[0_0_10px_rgba(16,185,129,0.35)]";
+    btn.className = "mt-2 mb-1 w-full px-3 py-2 rounded-lg text-xs font-semibold border transition-all flex items-center justify-center gap-2 bg-emerald-600/40 hover:bg-emerald-600/60 border-emerald-400/70 text-emerald-100 shadow-[0_0_12px_rgba(16,185,129,0.4)]";
     btn.innerHTML = `<i class="fa-solid fa-person-hiking"></i> <span>มุมมองจากดาว</span>`;
     btn.title = "มุมมอง first-person จากพื้นผิวดาว";
 
-    parent.insertBefore(btn, trackBtn);
+    if (subtypeBox) {
+      container.insertBefore(btn, subtypeBox);
+    } else if (nameEl && nameEl.parentElement) {
+      nameEl.parentElement.insertAdjacentElement("afterend", btn);
+    } else {
+      container.prepend(btn);
+    }
 
     btn.addEventListener("click", () => {
       if (typeof selectedObject !== "undefined" && selectedObject && typeof currentSystemId !== "undefined") {
@@ -123,21 +132,22 @@
         }
       }
     });
+
+    return btn;
   }
 
-  // Re-inject whenever drawer content is refreshed
+  // Re-inject / show-hide whenever drawer opens
   const _origShow = window.showInfoDrawer;
   if (typeof _origShow === "function") {
     window.showInfoDrawer = function (item, type) {
       _origShow(item, type);
       setTimeout(() => {
-        injectSurfaceButton();
-        const btn = document.getElementById("btn-surface-view");
+        const btn = injectSurfaceButton();
         if (btn) {
-          // Show only for planets
-          btn.style.display = (type === "planet" || type === "moon") ? "" : "none";
+          const isPlanet = type === "planet" || type === "moon" || (item && item !== systemsData?.[currentSystemId]?.star);
+          btn.style.display = isPlanet ? "" : "none";
         }
-      }, 40);
+      }, 60);
     };
   }
 
