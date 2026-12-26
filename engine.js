@@ -3156,7 +3156,7 @@ function build3DScene() {
   const labelsLayer = document.getElementById("labels-container-3d");
   if (labelsLayer) {
     starLabel3D = document.createElement("div");
-    starLabel3D.className = "label-3d font-bold";
+    starLabel3D.className = "label-3d label-3d-tag text-xs font-bold";
     starLabel3D.style.color = sys._featured ? "#fde68a" : "#ffffff";
     const sName = getDisplayStarName(sys);
     starLabel3D.textContent = sys._featured ? `★ ${sName}` : sName;
@@ -3247,7 +3247,7 @@ function build3DScene() {
     planetMeshes3D.push({ data: p, pivot, mesh, cloudMesh, ringMesh, moonMeshes, baseSize, schemSize, realSize, currentWorldRadius: baseSize });
 
     if (labelsLayer) {
-      const lbl = document.createElement("div"); lbl.className = "label-3d"; lbl.textContent = getDisplayPlanetName(p);
+      const lbl = document.createElement("div"); lbl.className = "label-3d label-3d-tag text-[11px]"; lbl.textContent = getDisplayPlanetName(p);
       lbl.onclick = () => showInfoDrawer(p, "planet"); labelsLayer.appendChild(lbl); planetLabels3D.push({ data: p, el: lbl });
     }
   });
@@ -3481,7 +3481,7 @@ function switchViewMode(mode) {
     resize2DCanvas();
   } else {
     c2d?.classList.add("hidden"); c3d?.classList.remove("hidden");
-    if (rulerLayer3D) rulerLayer3D.style.display = "block";
+    if (rulerLayer3D) rulerLayer3D.style.display = "";
     document.getElementById("labels-container-3d")?.classList.remove("hidden");
     btn3d.className = "px-2.5 py-1 text-xs font-semibold rounded-md bg-blue-600 text-white shadow transition-all";
     btn2d.className = "px-2.5 py-1 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all";
