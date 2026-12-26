@@ -162,7 +162,9 @@
     surfaceRenderer.toneMappingExposure = 1.45;
 
     surfaceScene = new THREE.Scene();
-    surfaceScene.fog = new THREE.FogExp2(new THREE.Color(profile.skyHorizon), profile.isGas ? 0.0055 : 0.0085);
+    // Less fog for Earth so surface is clearer; more for distant/gas
+    const fogDensity = profile.biome === "earth" ? 0.0025 : (profile.isGas ? 0.004 : 0.006);
+    surfaceScene.fog = new THREE.FogExp2(new THREE.Color(profile.skyHorizon), fogDensity);
 
     surfaceCamera = new THREE.PerspectiveCamera(72, w / h, 0.1, 2200);
     surfaceCamera.position.set(0, 4.5, 0);
@@ -192,8 +194,8 @@
 
       // Mountains for rocky / earth / mars types — taller
       if (["earth", "temperate_rocky", "rocky", "arid_terran", "mars", "cratered"].includes(profile.biome)) {
-        n += Math.sin(x * 0.012 + 1.1) * Math.cos(z * 0.01) * 14.0 * Math.exp(-dist * 0.0022);
-        n += Math.sin(x * 0.048 + z * 0.042) * 3.6;
+        n += Math.sin(x * 0.012 + 1.1) * Math.cos(z * 0.01) * 16.0 * Math.exp(-dist * 0.002);
+        n += Math.sin(x * 0.048 + z * 0.042) * 4.2;
       }
 
       // Craters for airless — deeper
@@ -278,25 +280,25 @@
     });
     surfaceScene.add(new THREE.Mesh(skyGeo, skyMat));
 
-    // === STAR (bright core, no black center) ===
+    // === STAR (solid bright core) ===
     const starDist = 480;
-    const visualScale = Math.max(0.3, Math.min(2.2, 1.0 / Math.max(0.2, profile.au)));
-    const starRadius = Math.max(0.8, starDist * Math.tan(profile.angularRadius) * visualScale);
+    const visualScale = Math.max(0.35, Math.min(2.0, 1.1 / Math.max(0.2, profile.au)));
+    const starRadius = Math.max(1.0, starDist * Math.tan(profile.angularRadius) * visualScale);
     const star = new THREE.Mesh(
-      new THREE.SphereGeometry(starRadius, 40, 32),
+      new THREE.SphereGeometry(starRadius, 32, 24),
       new THREE.MeshBasicMaterial({ color: profile.starColor, toneMapped: false })
     );
     star.position.set(0, 140, -starDist);
     surfaceScene.add(star);
 
-    // Soft outer glow only
+    // Gentle outer glow only (doesn't cover the core)
     function makeSoftGlow(size, rgba, opacity) {
       const c = document.createElement("canvas");
       c.width = c.height = 256;
       const ctx = c.getContext("2d");
-      const g = ctx.createRadialGradient(128, 128, 20, 128, 128, 128);
-      g.addColorStop(0, rgba);
-      g.addColorStop(0.5, rgba.replace(/[\d.]+\)$/, "0.25)"));
+      const g = ctx.createRadialGradient(128, 128, 40, 128, 128, 128);
+      g.addColorStop(0, "rgba(0,0,0,0)");
+      g.addColorStop(0.3, rgba);
       g.addColorStop(1, "rgba(255,200,100,0)");
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 256, 256);
@@ -311,17 +313,15 @@
       spr.position.copy(star.position);
       return spr;
     }
+    surfaceScene.add(makeSoftGlow(starRadius * 5, "rgba(255,255,200,0.5)", 0.45));
 
-    const glowMul = profile.au < 1.2 ? 7 : 4.5;
-    surfaceScene.add(makeSoftGlow(starRadius * glowMul, "rgba(255,255,230,0.7)", 0.6));
-
-    // Lighting — brighter for airless worlds
-    const distFactor = Math.max(0.3, Math.min(1.6, 1.3 / Math.max(0.3, profile.au)));
-    const lightIntensity = (profile.atmosphere === "none" ? 2.2 : 1.4) * distFactor;
+    // Lighting proportional to real distance (inverse-square-ish)
+    const distFactor = Math.max(0.04, Math.min(2.5, 1.6 / Math.max(0.15, profile.au * profile.au * 0.15)));
+    const lightIntensity = (profile.atmosphere === "none" ? 1.8 : 1.2) * distFactor;
     const sunLight = new THREE.DirectionalLight(profile.starColor, lightIntensity);
     sunLight.position.copy(star.position);
     surfaceScene.add(sunLight);
-    surfaceScene.add(new THREE.AmbientLight(0x506070, profile.atmosphere === "none" ? 0.18 : 0.22));
+    surfaceScene.add(new THREE.AmbientLight(0x405060, profile.atmosphere === "none" ? 0.12 : 0.16));
 
     // === CLOUDS (moving) ===
     if (profile.hasClouds && !profile.isGas) {
