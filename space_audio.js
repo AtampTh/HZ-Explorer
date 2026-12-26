@@ -1,31 +1,26 @@
-// เสียงบรรยากาศอวกาศ สร้างสดด้วย Web Audio (เล่นต่อเนื่อง ไม่มีไฟล์เสียง)
+// เสียงบรรยากาศอวกาศ เล่นไฟล์ space_calm.mp3 วนต่อเนื่องด้วย Web Audio
 (function () {
   let ctx = null, master = null, on = false;
-  const VOLUME = 0.18;
+  const VOLUME = 0.5;
 
   function build() {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     master = ctx.createGain();
     master.gain.value = 0;
     master.connect(ctx.destination);
-    const filter = ctx.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.frequency.value = 900;
-    filter.connect(master);
-    // คอร์ดลากยาว แต่ละเสียงค่อย ๆ ดังเบาไม่พร้อมกัน
-    [110, 164.81, 220.6, 246.94, 329.63, 493.88].forEach((freq, i) => {
-      const osc = ctx.createOscillator(), gain = ctx.createGain();
-      const lfo = ctx.createOscillator(), depth = ctx.createGain();
-      osc.type = i < 2 ? "triangle" : "sine";
-      osc.frequency.value = freq;
-      gain.gain.value = 0.22 / (1 + i * 0.35);
-      lfo.frequency.value = 0.031 + i * 0.017;
-      depth.gain.value = gain.gain.value * 0.85;
-      lfo.connect(depth).connect(gain.gain);
-      osc.connect(gain).connect(filter);
-      osc.start();
-      lfo.start();
-    });
+    fetch("space_calm.mp3")
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then((data) => new Promise((ok, fail) => ctx.decodeAudioData(data, ok, fail)))
+      .then((buffer) => {
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        source.loopStart = 1;   // ไฟล์เผื่อหัวท้ายไว้ด้านละ 1 วินาที ให้วนไร้รอยต่อ
+        source.loopEnd = 193;
+        source.connect(master);
+        source.start(0, 1);
+      })
+      .catch((e) => console.warn("โหลดเสียงไม่ได้", e));
   }
 
   function setOn(value, button) {
