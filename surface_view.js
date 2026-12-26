@@ -95,6 +95,8 @@
   }
 
   function inferBiomeFromData(planet, sys) {
+    // ดาวร้อนจัดขนาดเล็ก (เช่น 55 Cnc e) ให้เป็นดาวลาวา ไม่ใช่ดาวยักษ์
+    if (parseNumber(planet?.temp, 0) >= 1100 && parseNumber(planet?.realRadiusEarth ?? planet?.radius, 99) < 3.5) return "lava";
     if (typeof analyzePlanetComposition === "function") {
       const comp = analyzePlanetComposition(planet);
       if (comp?.biome) return comp.biome;
@@ -424,6 +426,10 @@
     return profile.features;
   }
 
+  const WATER_Y = 0.2;
+  const riverOffset = (x, z) => Math.abs(x - Math.sin(z * 0.025) * 14 - Math.sin(z * 0.008) * 22);
+  const timeUniform = { value: 0 };
+
   function sampleTerrainHeight(x, z, profile) {
     if (profile.oceanOnly || profile.isGas) return 0;
     const f = getTerrainFeatures(profile);
@@ -443,6 +449,10 @@
       const t = Math.hypot(dx, dz) / c.radius;
       if (t < 1) h -= c.depth * (1 - t * t);
       h += c.depth * 0.38 * Math.exp(-Math.pow((t - 1) / 0.24, 2));
+    }
+    if (profile.isEarth) {
+      const k = Math.min(1, Math.max(0, (riverOffset(x, z) - 9) / 12));
+      h = -1.6 + (Math.max(h, 1.1) + 1.6) * k * k * (3 - 2 * k);
     }
     return h;
   }
@@ -680,6 +690,71 @@
     stormBands = [];
   }
 
+  const NOISE_GLSL = `
+    float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+    float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+      return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+1.0), f.x), f.y); }
+    float fbm(vec2 p){ float v = 0.0, a = 0.5; for(int i=0;i<4;i++){ v += a*noise(p); p *= 2.07; a *= 0.5; } return v; }
+  `;
+
+  function createFlowMaterial(profile, isLava) {
+    const light = Math.max(0.4, Math.min(1, Math.pow(profile.irradianceRatio, 0.2)));
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: timeUniform, uSeed: { value: Math.random() * 100 }, uLight: { value: light },
+        uA: { value: new THREE.Color(profile.ground) }, uB: { value: new THREE.Color(profile.secondary) },
+        uFog: { value: new THREE.Color(profile.skyHorizon) }
+      },
+      vertexShader: NOISE_GLSL + `
+        uniform float uTime, uSeed;
+        varying vec3 vW; varying vec3 vView;
+        void main(){
+          vec3 p = position;
+          ${isLava ? "" : "p.z += (fbm(p.xy * 0.035 + uSeed + vec2(uTime * 0.12, 0.0)) - 0.5) * 3.6;"}
+          vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz;
+          vec4 mv = viewMatrix * w; vView = mv.xyz;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: NOISE_GLSL + (isLava ? `
+        uniform float uTime, uSeed;
+        uniform vec3 uFog;
+        varying vec3 vW; varying vec3 vView;
+        void main(){
+          vec2 p = vW.xz * 0.09 + uSeed;
+          p += vec2(fbm(p * 0.8), fbm(p * 0.8 + 7.3)) * 1.6;
+          vec2 i = floor(p), f = fract(p);
+          float d1 = 8.0, d2 = 8.0;
+          for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+            vec2 g = vec2(x, y), o = vec2(hash(i+g), hash(i+g+19.7));
+            float d = length(g + o - f);
+            if(d < d1){ d2 = d1; d1 = d; } else if(d < d2) d2 = d;
+          }
+          float crack = 1.0 - smoothstep(0.02, 0.22, d2 - d1);
+          float river = 1.0 - smoothstep(0.015, 0.07, abs(fbm(p * 0.22 + 3.0) - 0.5));
+          float flow = fbm(p * 2.5 - vec2(uTime * 0.25, uTime * 0.12));
+          float hot = max(crack * (0.45 + flow), river * (0.7 + flow * 0.8));
+          vec3 rock = vec3(0.07, 0.035, 0.03) * (0.6 + fbm(p * 6.0));
+          vec3 lava = mix(vec3(0.75, 0.07, 0.0), vec3(1.0, 0.75, 0.15), smoothstep(0.5, 1.2, hot));
+          vec3 col = mix(rock, lava, clamp(hot, 0.0, 1.0));
+          float fog = 1.0 - exp(-pow(length(vView) * 0.0018, 2.0));
+          gl_FragColor = vec4(mix(col, uFog, fog), 1.0);
+        }` : `
+        uniform float uTime, uSeed, uLight;
+        uniform vec3 uA, uB, uFog;
+        varying vec3 vW; varying vec3 vView;
+        void main(){
+          vec2 p = vW.xz * 0.018 + uSeed;
+          vec2 q = vec2(fbm(p + uTime * 0.05), fbm(p + 5.2 - uTime * 0.04));
+          float n = fbm(p + q * 2.5 + vec2(uTime * 0.09, 0.0));
+          float band = 0.5 + 0.5 * sin(p.y * 3.0 + n * 6.0);
+          vec3 col = mix(uA * 0.65, uB, band);
+          col = mix(col, vec3(1.0, 0.95, 0.85), smoothstep(0.55, 0.8, n) * 0.55);
+          float fog = 1.0 - exp(-pow(length(vView) * 0.0021, 2.0));
+          gl_FragColor = vec4(mix(col * uLight, uFog * uLight, fog), 1.0);
+        }`)
+    });
+  }
+
   function initSurfaceScene(profile) {
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -707,7 +782,7 @@
     // === GROUND / OCEAN ===
     const groundTex = createGroundTexture(profile);
     if (!profile.oceanOnly) {
-      const groundSegments = profile.isGas ? 4 : 260;
+      const groundSegments = profile.isGas ? 220 : 260;
       const groundGeo = new THREE.PlaneGeometry(1400, 1400, groundSegments, groundSegments);
       const pos = groundGeo.attributes.position;
       for (let i = 0; i < pos.count; i++) {
@@ -718,9 +793,8 @@
       groundGeo.computeVertexNormals();
       if (!profile.isGas) paintTerrain(groundGeo, profile);
 
-      const deckLight = Math.max(0.35, Math.min(1, Math.pow(profile.irradianceRatio, 0.2)));
-      const groundMat = profile.isGas
-        ? new THREE.MeshBasicMaterial({ map: createCloudDeckTexture(profile), color: new THREE.Color(deckLight, deckLight, deckLight) })
+      const groundMat = profile.isGas || profile.biome === "lava"
+        ? createFlowMaterial(profile, !profile.isGas)
         : new THREE.MeshStandardMaterial({
         map: groundTex,
         vertexColors: true,
@@ -755,6 +829,16 @@
       waveMat.normalScale.set(0.9, 0.9);
       waveMat.map = waterFoam;
       waveMat.color.multiplyScalar(1.55);
+      if (profile.isEarth) { // น้ำแม่น้ำ: ใส ระลอกเล็ก สะท้อนสีฟ้า
+        waveMat.map = null;
+        waveMat.color.set(0x2f6f73);
+        waveMat.emissive.set(profile.skyHorizon).multiplyScalar(0.12);
+        waveMat.roughness = 0.14;
+        waveMat.metalness = 0.3;
+        waveMat.opacity = 0.8;
+        waveMat.normalScale.set(0.35, 0.35);
+        waterNormal.repeat.set(110, 110);
+      }
       waveMesh = new THREE.Mesh(waveGeo, waveMat);
       waveMesh.rotation.x = -Math.PI / 2;
       waveMesh.position.y = profile.oceanOnly ? 0 : 0.2;
@@ -766,7 +850,7 @@
       for (let i = 0; i < 65; i++) {
         const tx = (Math.random() - 0.5) * 650;
         const tz = (Math.random() - 0.5) * 650;
-        if (Math.hypot(tx, tz) < 16) continue;
+        if (Math.hypot(tx, tz) < 16 || riverOffset(tx, tz) < 20) continue;
         const tree = createTree();
         tree.position.set(tx, sampleTerrainHeight(tx, tz, profile), tz);
         surfaceScene.add(tree);
@@ -811,7 +895,7 @@
         uTop: { value: new THREE.Color(profile.sky) },
         uHorizon: { value: new THREE.Color(profile.skyHorizon) },
         uBottom: { value: new THREE.Color(profile.isGas ? profile.sky : "#05070d") },
-        uIrradiance: { value: profile.atmosphere === "none" ? 0.05 : Math.max(0.08, Math.min(1.4, Math.pow(profile.irradianceRatio, 0.25))) }
+        uIrradiance: { value: profile.atmosphere === "none" ? 0.05 : Math.max(0.08, Math.min(1.0, Math.pow(profile.irradianceRatio, 0.25))) }
       },
       vertexShader: `
         varying vec3 vWorldPos;
@@ -842,11 +926,11 @@
     const starDist = 560;
     const clampedDeg = Math.max(0.18, Math.min(24, profile.angularDiameterDeg || 0.53));
     const starRadius = Math.max(2.2, starDist * Math.tan((clampedDeg * 0.5) * (Math.PI / 180)));
-    const starCoreColor = new THREE.Color(profile.starColor).lerp(new THREE.Color(0xffffff), 0.45);
+    const starCoreColor = new THREE.Color(profile.starColor).lerp(new THREE.Color(0xffffff), 0.85);
 
     const star = new THREE.Mesh(
       new THREE.SphereGeometry(starRadius, 32, 24),
-      new THREE.MeshBasicMaterial({ color: starCoreColor, fog: false })
+      new THREE.MeshBasicMaterial({ color: starCoreColor, fog: false, toneMapped: false })
     );
     star.position.set(0, 155, -starDist);
     surfaceScene.add(star);
@@ -859,11 +943,17 @@
       opacity: haloOpacity,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      fog: false
+      fog: false,
+      toneMapped: false
     }));
     haloSprite.scale.set(starRadius * 5.2, starRadius * 5.2, 1);
     haloSprite.position.copy(star.position);
     surfaceScene.add(haloSprite);
+    const core = new THREE.Sprite(haloSprite.material.clone()); // แสงจ้ารอบดวง
+    core.material.opacity = 0.9;
+    core.scale.set(starRadius * 2.8, starRadius * 2.8, 1);
+    core.position.copy(star.position);
+    surfaceScene.add(core);
 
     // === LIGHTING ===
     const sunLight = new THREE.DirectionalLight(new THREE.Color(profile.starColor).lerp(new THREE.Color(0xffffff), 0.45), profile.directLightIntensity);
@@ -1021,6 +1111,7 @@
       if (!surfaceActive || !surfaceRenderer) return;
       surfaceAnimId = requestAnimationFrame(loop);
       t += 0.016;
+      timeUniform.value = t;
       windOffset += 0.02;
 
       const profile = currentProfile;
@@ -1040,7 +1131,7 @@
       if (profile) {
         const groundY = sampleTerrainHeight(surfaceCamera.position.x, surfaceCamera.position.z, profile);
         const eyeHeight = profile.oceanOnly ? 2.4 : profile.biome === "cratered" ? 9 : 4.2;
-        surfaceCamera.position.y = groundY + eyeHeight;
+        surfaceCamera.position.y = profile.isEarth ? Math.max(groundY, WATER_Y) + 2.4 : groundY + eyeHeight;
       }
 
       clouds.forEach((c) => {
@@ -1050,9 +1141,10 @@
 
       if (waveMesh) {
         const wp = waveMesh.geometry.attributes.position;
-        const amp = profile?.oceanOnly ? 0.75 : 0.25;
+        const amp = profile?.oceanOnly ? 0.75 : 0.06;
         const maps = waveMesh.material;
-        if (maps.normalMap) { maps.normalMap.offset.set(t * 0.012, t * 0.028); maps.map.offset.copy(maps.normalMap.offset); }
+        if (maps.normalMap) { maps.normalMap.offset.set(profile.isEarth ? 0 : t * 0.012, profile.isEarth ? t * 0.45 : t * 0.028);
+          if (maps.map) maps.map.offset.copy(maps.normalMap.offset); }
         for (let i = 0; i < wp.count; i++) {
           const x = wp.getX(i);
           const z = -wp.getY(i);
